@@ -17,6 +17,7 @@ import {
   type JobStatus,
 } from '../../../src/surfaces/tui/job-registry.js';
 import { Catch } from './catch-boundary.js';
+import { press } from './helpers/keys.js';
 
 /** Sonda que expõe `jobs` como texto plano, uma linha por job (`id:status`). */
 function Probe() {
@@ -67,7 +68,7 @@ describe('TUI: useJobRegistry — unitário', () => {
         <Registrar />
       </JobRegistryProvider>,
     );
-    stdin.write('x');
+    await press(stdin, 'x');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('job-a:pending,job-b:processing');
     });
@@ -87,10 +88,10 @@ describe('TUI: useJobRegistry — unitário', () => {
         <Registrar />
       </JobRegistryProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('job-a:pending'));
 
-    stdin.write('2');
+    await press(stdin, '2');
     await vi.waitFor(() => expect(lastFrame()).toBe('job-a:processing'));
   });
 
@@ -111,10 +112,10 @@ describe('TUI: useJobRegistry — unitário', () => {
         <Updater />
       </JobRegistryProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('job-a:pending,job-b:processing'));
 
-    stdin.write('2');
+    await press(stdin, '2');
     await vi.waitFor(() => expect(lastFrame()).toBe('job-a:done,job-b:processing'));
   });
 
@@ -132,11 +133,10 @@ describe('TUI: useJobRegistry — unitário', () => {
         <Updater />
       </JobRegistryProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('job-a:pending'));
 
-    expect(() => stdin.write('2')).not.toThrow();
-    await new Promise((resolve) => setImmediate(resolve));
+    await expect(press(stdin, '2')).resolves.toBeUndefined();
     expect(lastFrame()).toBe('job-a:pending');
   });
 
@@ -169,10 +169,9 @@ describe('fixes do review #125: GC, patch e transições', () => {
         <Harness />
       </JobRegistryProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('j1:done'));
-    stdin.write('2');
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await press(stdin, '2');
     expect(lastFrame()).toBe('j1:done');
   });
 
@@ -191,9 +190,9 @@ describe('fixes do review #125: GC, patch e transições', () => {
         <Harness />
       </JobRegistryProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('j1:processing:-:-'));
-    stdin.write('2');
+    await press(stdin, '2');
     await vi.waitFor(() => expect(lastFrame()).toBe('j1:processing:40:transcrevendo áudio'));
   });
 
@@ -218,7 +217,7 @@ describe('fixes do review #125: GC, patch e transições', () => {
         <Harness />
       </JobRegistryProvider>,
     );
-    stdin.write('x');
+    await press(stdin, 'x');
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       expect(frame).toContain('ativo-ok');

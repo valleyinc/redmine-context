@@ -31,6 +31,7 @@ import { ExportScreen } from '../../../../src/surfaces/tui/screens/export.js';
 import * as loadedIssueModule from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { symbols } from '../../../../src/surfaces/tui/symbols.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press, typeText } from '../helpers/keys.js';
 
 /** Caractere Tab (0x09). */
 const TAB = String.fromCharCode(0x09);
@@ -160,18 +161,22 @@ describe('TUI: ExportScreen — formulário (idle)', () => {
     const nav = navMock();
     const { stdin, lastFrame } = renderExport(nav);
 
-    // Tab move o foco para o destino — espera o PONTEIRO de foco, não só o
-    // rótulo (que existe o tempo todo), senão o `b` chega antes do campo ativar.
-    stdin.write(TAB);
+    // Tab move o foco para o destino. O ponteiro no frame sai antes de o campo
+    // assinar o teclado; `typeText` espera o campo ativo (`isTyping()`).
+    await press(stdin, TAB);
     await vi.waitFor(() => {
       const destinoLine = (lastFrame() ?? '').split('\n').find((line) => line.includes('Destino:'));
       expect(destinoLine).toContain(symbols.pointer);
     });
 
-    stdin.write('bu');
+    // `b` SOZINHO: 'bu' de uma vez chegaria como colagem (input === 'bu') e o
+    // atalho `input === 'b'` nunca dispararia, com ou sem a guarda.
+    await typeText(stdin, 'b');
+    await press(stdin, 'u');
 
-    // A tela continua de pé e nenhuma navegação aconteceu.
-    await vi.waitFor(() => expect(lastFrame() ?? '').toContain('Exportar bundle'));
+    // As teclas chegaram ao campo, a tela continua de pé e nada navegou.
+    await vi.waitFor(() => expect(lastFrame() ?? '').toContain(`${process.cwd()}bu`));
+    expect(lastFrame() ?? '').toContain('Exportar bundle');
     expect(nav.pop).not.toHaveBeenCalled();
   });
 
@@ -180,7 +185,7 @@ describe('TUI: ExportScreen — formulário (idle)', () => {
     mockExportState({ status: 'idle' });
     const { lastFrame, stdin } = renderExport();
 
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       const jsonLine = frame.split('\n').find((line) => line.includes('JSON (.json)'));
@@ -193,18 +198,15 @@ describe('TUI: ExportScreen — formulário (idle)', () => {
     const { runExport } = mockExportState({ status: 'idle' });
     const { lastFrame, stdin } = renderExport();
 
-    stdin.write('j'); // md -> json
+    await press(stdin, 'j'); // md -> json
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       const jsonLine = frame.split('\n').find((line) => line.includes('JSON (.json)'));
       expect(jsonLine).toContain(symbols.pointerSmall);
     });
-    // Reason (mesma observação de `home-selection.test.tsx`): o `useInput()`
-    // do Ink resubscreve seu listener num efeito passivo separado do commit
-    // que atualiza o frame — um tick extra garante que a resubscrição (com o
-    // `selectedIndex` já em 1) rodou antes do Enter.
-    await new Promise((resolve) => setImmediate(resolve));
-    stdin.write(ENTER);
+    // `press` do `j` já devolveu com o `useInput` reassinado (`selectedIndex`
+    // em 1); um tick de `setImmediate` não garantia isso sob carga (#352).
+    await press(stdin, ENTER);
 
     await vi.waitFor(() => {
       expect(runExport).toHaveBeenCalledWith('json', process.cwd());
@@ -216,19 +218,19 @@ describe('TUI: ExportScreen — formulário (idle)', () => {
     const { runExport } = mockExportState({ status: 'idle' });
     const { lastFrame, stdin } = renderExport();
 
-    stdin.write(TAB);
+    await press(stdin, TAB);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       const destinoLine = frame.split('\n').find((line) => line.includes('Destino:'));
       expect(destinoLine).toContain(symbols.pointer);
     });
-    stdin.write('/tmp/saida');
+    await typeText(stdin, '/tmp/saida');
 
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(`${process.cwd()}/tmp/saida`);
     });
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(runExport).toHaveBeenCalledWith('md', `${process.cwd()}/tmp/saida`);
     });
@@ -243,12 +245,12 @@ describe('TUI: ExportScreen — progresso', () => {
     expect(lastFrame()).toContain('Exportando');
   });
 
-  it('"b" não volta durante a exportação (evita interromper a gravação)', () => {
+  it('"b" não volta durante a exportação (evita interromper a gravação)', async () => {
     mockIssue(ISSUE);
     mockExportState({ status: 'exporting' });
     const nav = navMock();
     const { stdin } = renderExport(nav);
-    stdin.write('b');
+    await press(stdin, 'b');
     expect(nav.pop).not.toHaveBeenCalled();
   });
 });
@@ -270,12 +272,12 @@ describe('TUI: ExportScreen — sucesso', () => {
     expect(frame).toContain('b');
   });
 
-  it('"b" volta ao detalhe (pop)', () => {
+  it('"b" volta ao detalhe (pop)', async () => {
     mockIssue(ISSUE);
     mockExportState({ status: 'success', files: [{ format: 'md', path: '/tmp/saida/88.md' }] });
     const nav = navMock();
     const { stdin } = renderExport(nav);
-    stdin.write('b');
+    await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
   });
 });
@@ -290,11 +292,11 @@ describe('TUI: ExportScreen — erro de escrita', () => {
     expect(frame).toContain('permissão');
   });
 
-  it('"r" chama reset() para tentar de novo', () => {
+  it('"r" chama reset() para tentar de novo', async () => {
     mockIssue(ISSUE);
     const { reset } = mockExportState({ status: 'error', message: 'ENOENT: no such file or directory' });
     const { stdin } = renderExport();
-    stdin.write('r');
+    await press(stdin, 'r');
     expect(reset).toHaveBeenCalledOnce();
   });
 });

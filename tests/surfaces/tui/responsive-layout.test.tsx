@@ -54,6 +54,7 @@ vi.mock('../../../src/index.js', async (importOriginal) => {
 import type { Issue } from '../../../src/index.js';
 import * as core from '../../../src/index.js';
 import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/tui/navigation.js';
+import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import * as useExportBundleModule from '../../../src/surfaces/tui/hooks/use-export-bundle.js';
 import type { ExportBundleState } from '../../../src/surfaces/tui/hooks/use-export-bundle.js';
 import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
@@ -69,6 +70,7 @@ import * as loadedIssueModule from '../../../src/surfaces/tui/screens/loaded-iss
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { WelcomeScreen } from '../../../src/surfaces/tui/screens/welcome.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
+import { press, typeText } from './helpers/keys.js';
 import { renderAtWidth, visibleLineWidths } from './render-at-width.js';
 
 const WIDTHS = [80, 60] as const;
@@ -96,6 +98,7 @@ function expectNoLineOverflow(frame: string | undefined, width: number): void {
 }
 
 afterEach(() => {
+  resetTypingGuard();
   vi.mocked(useMyIssuesModule.useMyIssues).mockReset();
   vi.mocked(useIssueSearchModule.useIssueSearch).mockReset();
   vi.mocked(useIssueDetailModule.useIssueDetail).mockReset();
@@ -311,7 +314,7 @@ describe('Layout responsivo — ExportScreen', () => {
     cleanup();
   });
 
-  it('digitar um destino comprido (Tab + texto) não estoura a largura em 60 colunas', () => {
+  it('digitar um destino comprido (Tab + texto) não estoura a largura em 60 colunas', async () => {
     mockExport({ status: 'idle' });
     const { lastFrame, stdin, cleanup } = renderAtWidth(
       <ThemeProvider>
@@ -324,8 +327,11 @@ describe('Layout responsivo — ExportScreen', () => {
       60,
     );
 
-    stdin.write('\t'); // Tab: alterna para o campo de destino
-    stdin.write(LONG_PATH);
+    await press(stdin, '\t'); // Tab: alterna para o campo de destino
+    // Sem esperar o campo ativo, o texto se perdia e a medição abaixo era do
+    // formulário vazio; o fim do caminho no frame prova que ele entrou.
+    await typeText(stdin, LONG_PATH);
+    await vi.waitFor(() => expect(lastFrame()).toContain('nome-bem-comprido/exportacoes'));
 
     expectNoLineOverflow(lastFrame(), 60);
     cleanup();

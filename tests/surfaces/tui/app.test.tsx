@@ -4,12 +4,10 @@
  * evolução (TDD): a tela inicial é a de boas-vindas e a navegação entre
  * telas troca o componente renderizado.
  *
- * Ink liga o listener de input (`useInput`) num `useEffect` — passive effects
- * são flushed de forma assíncrona (fora do tick síncrono de `render()`), e o
- * próprio repaint do stdout também é batched. Por isso as asserções após
- * `stdin.write()` usam `vi.waitFor`: fazem polling do frame em vez de
- * assumir atualização síncrona (evita acoplar o teste ao número exato de
- * ticks internos do Ink).
+ * Ink liga o listener de input (`useInput`) num `useEffect`. Depois de um
+ * commit disparado por tecla, esses efeitos rodam fora do tick e o handler da
+ * tela nova chega depois do frame dela. As teclas passam por `press`
+ * (`./helpers/keys.ts`), que só devolve com a árvore assentada (#352).
  */
 import { cleanup, render } from 'ink-testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +16,7 @@ import { TOOL_NAME, TOOL_VERSION } from '../../../src/index.js';
 import { App, borderStyleFor } from '../../../src/surfaces/tui/app.js';
 import { SCREENS } from '../../../src/surfaces/tui/screen.js';
 import { symbols } from '../../../src/surfaces/tui/symbols.js';
+import { press } from './helpers/keys.js';
 
 // Reason (M2-12, #35): telas novas (doctor/config) mantêm um `setInterval`
 // (checagem de conectividade) ou promises pendentes entre testes; sem
@@ -42,7 +41,7 @@ describe('TUI: roteador de telas', () => {
 
   it('navega para a tela de atalhos ao pressionar "?" e troca o componente', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write('?');
+    await press(stdin, '?');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Atalhos');
     });
@@ -51,21 +50,19 @@ describe('TUI: roteador de telas', () => {
 
   it('volta para a tela de boas-vindas ao pressionar "b" na tela de atalhos', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write('?');
+    await press(stdin, '?');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Atalhos');
     });
-    // Reenvio no polling: 'b' pode cair na janela de resubscribe do useInput
-    // sob carga; na welcome 'b' é no-op, então reenviar é seguro.
+    await press(stdin, 'b');
     await vi.waitFor(() => {
-      stdin.write('b');
       expect(lastFrame()).toContain(TOOL_NAME);
     });
   });
 
   it('navega para o doctor ao pressionar "d" na tela de boas-vindas (M2-12, #35)', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write('d');
+    await press(stdin, 'd');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(SCREENS.doctor.title);
     });
@@ -73,15 +70,15 @@ describe('TUI: roteador de telas', () => {
 
   it('navega para a configuração ao pressionar "c" na tela de boas-vindas (M2-12, #35)', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write('c');
+    await press(stdin, 'c');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(SCREENS.config.title);
     });
   });
 
-  it('atalho global "q" encerra a TUI em qualquer tela', () => {
+  it('atalho global "q" encerra a TUI em qualquer tela', async () => {
     const { stdin } = render(<App />);
-    expect(() => stdin.write('q')).not.toThrow();
+    await expect(press(stdin, 'q')).resolves.toBeUndefined();
   });
 });
 
@@ -95,7 +92,7 @@ describe('TUI: breadcrumb fixo reflete a pilha de navegação', () => {
     const { lastFrame, stdin } = render(<App />);
     expect(lastFrame()).not.toContain(symbols.pointerSmall);
 
-    stdin.write('?');
+    await press(stdin, '?');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(symbols.pointerSmall);
     });
@@ -104,13 +101,13 @@ describe('TUI: breadcrumb fixo reflete a pilha de navegação', () => {
 
   it('Esc desempilha (pop) e o breadcrumb volta a mostrar só a tela inicial', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write('?');
+    await press(stdin, '?');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Atalhos');
     });
     expect(lastFrame()).toContain(symbols.pointerSmall);
 
-    stdin.write(ESC_KEY);
+    await press(stdin, ESC_KEY);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(TOOL_NAME);
     });
@@ -121,7 +118,7 @@ describe('TUI: breadcrumb fixo reflete a pilha de navegação', () => {
 describe('TUI: duplo Ctrl+C para sair', () => {
   it('primeira pressão de Ctrl+C mostra o aviso "Ctrl+C de novo para sair" sem encerrar', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write(CTRL_C);
+    await press(stdin, CTRL_C);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Ctrl+C de novo para sair');
     });
@@ -131,19 +128,19 @@ describe('TUI: duplo Ctrl+C para sair', () => {
 
   it('segunda pressão de Ctrl+C dentro da janela não lança erro (encerra o app)', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write(CTRL_C);
+    await press(stdin, CTRL_C);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Ctrl+C de novo para sair');
     });
-    expect(() => stdin.write(CTRL_C)).not.toThrow();
+    await expect(press(stdin, CTRL_C)).resolves.toBeUndefined();
   });
 });
 
 describe('TUI: "/" reservado para a busca', () => {
-  it('não navega nem quebra o app (nenhuma tela de busca ainda, M2-07)', () => {
+  it('não navega nem quebra o app (nenhuma tela de busca ainda, M2-07)', async () => {
     const { lastFrame, stdin } = render(<App />);
     const before = lastFrame();
-    expect(() => stdin.write('/')).not.toThrow();
+    await expect(press(stdin, '/')).resolves.toBeUndefined();
     expect(lastFrame()).toBe(before);
   });
 });

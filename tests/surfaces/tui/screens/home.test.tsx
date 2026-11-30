@@ -40,6 +40,7 @@ import { NavigationProvider, type NavigationValue } from '../../../../src/surfac
 import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home-selection.js';
 import { HomeScreen } from '../../../../src/surfaces/tui/screens/home.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press, typeText } from '../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -139,11 +140,11 @@ describe('TUI: HomeScreen — erro de rede', () => {
     expect(lastFrame()).toContain('r');
   });
 
-  it('"r" chama retry()', () => {
+  it('"r" chama retry()', async () => {
     const retry = vi.fn();
     mockState({ status: 'error-network', message: 'network unreachable' }, retry);
     const { stdin } = renderHome();
-    stdin.write('r');
+    await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();
   });
 });
@@ -165,11 +166,11 @@ describe('TUI: HomeScreen — abandono do re-login (fix do review #120)', () => 
     expect(lastFrame()).toContain('pressione r');
   });
 
-  it('"r" chama retry() a partir do estado "auth-aborted"', () => {
+  it('"r" chama retry() a partir do estado "auth-aborted"', async () => {
     const retry = vi.fn();
     mockState({ status: 'auth-aborted', message: 'login cancelado — pressione r para tentar de novo' }, retry);
     const { stdin } = renderHome();
-    stdin.write('r');
+    await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();
   });
 });
@@ -195,7 +196,7 @@ describe('TUI: HomeScreen — lista com issues', () => {
     mockState({ status: 'loaded', issues: ISSUES });
     const { lastFrame, stdin } = renderHome();
     const before = lastFrame();
-    stdin.write(ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => {
       expect(lastFrame()).not.toBe(before);
     });
@@ -205,7 +206,7 @@ describe('TUI: HomeScreen — lista com issues', () => {
     mockState({ status: 'loaded', issues: ISSUES });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(nav.push).toHaveBeenCalledWith('issue-detail');
     });
@@ -219,7 +220,7 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     mockState({ status: 'loaded', issues: ISSUES });
     const { lastFrame, stdin } = renderHome();
     expect(lastFrame()).not.toContain('digite para buscar');
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('digite para buscar');
     });
@@ -229,12 +230,12 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     mockState({ status: 'loaded', issues: ISSUES });
     const spy = mockSearchState();
     const { lastFrame, stdin } = renderHome();
-    stdin.write('/');
+    await press(stdin, '/');
     // Espera o campo estar de fato montado/ativo (não só que o hook tenha
     // sido chamado — ele já é chamado em TODO render, mesmo sem busca aberta).
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
 
-    stdin.write('bug');
+    await typeText(stdin, 'bug');
     await vi.waitFor(() => {
       expect(spy).toHaveBeenLastCalledWith('bug', 'open');
     });
@@ -253,7 +254,7 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
       warnings: [],
     });
     const { lastFrame, stdin } = renderHome();
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('assunto de teste');
     });
@@ -275,7 +276,7 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
       warnings: ['Busca full-text indisponível (404 not found); exibindo apenas os filtros estruturados.'],
     });
     const { lastFrame, stdin } = renderHome();
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('indispon');
     });
@@ -290,7 +291,7 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     const { lastFrame, stdin } = renderHome();
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
-    stdin.write('f');
+    await press(stdin, 'f');
 
     await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
     const frame = lastFrame() ?? '';
@@ -309,12 +310,12 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     const { lastFrame, stdin } = renderHome();
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
-    stdin.write('f');
+    await press(stdin, 'f');
     await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
 
     // Sobe uma posição: de "Abertas" para "Todas".
-    stdin.write('k');
-    stdin.write(ENTER);
+    await press(stdin, 'k');
+    await press(stdin, ENTER);
 
     await vi.waitFor(() => expect(lastFrame()).toContain('[Todas]'));
     expect(useMyIssuesModule.useMyIssues).toHaveBeenLastCalledWith(
@@ -331,9 +332,9 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     const { lastFrame, stdin } = renderHome(nav);
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
-    stdin.write('f');
+    await press(stdin, 'f');
     await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
 
     await vi.waitFor(() => expect(lastFrame()).not.toContain('Filtrar por status'));
     expect(nav.push).not.toHaveBeenCalled();
@@ -345,7 +346,7 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     const { lastFrame, stdin } = renderHome();
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
-    stdin.write('f');
+    await press(stdin, 'f');
     await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
     expect(consumeEscapeInterceptor()).toBe(true);
 
@@ -359,11 +360,11 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     const { lastFrame, stdin } = renderHome();
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
-    stdin.write('f');
+    await press(stdin, 'f');
     await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
     // Desce de "Abertas" para "Fechadas".
-    stdin.write('j');
-    stdin.write(ENTER);
+    await press(stdin, 'j');
+    await press(stdin, ENTER);
 
     await vi.waitFor(() => expect(lastFrame()).toContain('[Fechadas]'));
     expect(useMyIssuesModule.useMyIssues).toHaveBeenLastCalledWith(
@@ -380,14 +381,14 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
     // Escolhe "Fechadas" no seletor.
-    stdin.write('f');
+    await press(stdin, 'f');
     await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
-    stdin.write('j');
-    stdin.write(ENTER);
+    await press(stdin, 'j');
+    await press(stdin, ENTER);
     await vi.waitFor(() => expect(lastFrame()).toContain('[Fechadas]'));
 
     // Abre a busca e fecha com Esc, sem tocar no filtro.
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
     expect(consumeEscapeInterceptor()).toBe(true);
 
@@ -423,11 +424,11 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     it('setas movem o cursor entre os resultados', async () => {
       buscaCom(ITENS);
       const { lastFrame, stdin } = renderHome();
-      stdin.write('/');
+      await press(stdin, '/');
       await vi.waitFor(() => expect(lastFrame()).toContain('Primeiro resultado'));
 
       // O primeiro começa selecionado; a seta move para o segundo.
-      stdin.write(ARROW_DOWN);
+      await press(stdin, ARROW_DOWN);
       await vi.waitFor(() => {
         const linha = (lastFrame() ?? '').split('\n').find((l) => l.includes('Segundo resultado'));
         expect(linha).toContain(symbols.pointerSmall);
@@ -438,11 +439,11 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
       buscaCom(ITENS);
       const nav = navMock();
       const { lastFrame, stdin } = renderHome(nav);
-      stdin.write('/');
+      await press(stdin, '/');
       await vi.waitFor(() => expect(lastFrame()).toContain('Primeiro resultado'));
 
-      stdin.write(ARROW_DOWN);
-      stdin.write(ENTER);
+      await press(stdin, ARROW_DOWN);
+      await press(stdin, ENTER);
 
       await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith('issue-detail'));
     });
@@ -452,10 +453,10 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
       buscaCom([]);
       const nav = navMock();
       const { lastFrame, stdin } = renderHome(nav);
-      stdin.write('/');
+      await press(stdin, '/');
       await vi.waitFor(() => expect(lastFrame()).toContain('nenhuma issue encontrada'));
 
-      stdin.write(ENTER);
+      await press(stdin, ENTER);
 
       await vi.waitFor(() => expect(lastFrame()).toContain('nenhuma issue encontrada'));
       expect(nav.push).not.toHaveBeenCalled();
@@ -466,10 +467,10 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     mockState({ status: 'loaded', issues: ISSUES });
     mockSearchState();
     const { lastFrame, stdin } = renderHome();
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
 
-    stdin.write('f');
+    await typeText(stdin, 'f');
     await vi.waitFor(() => expect(lastFrame()).toMatch(/Buscar: f/));
     // O filtro permaneceu no default e o SELETOR não abriu — dentro do campo,
     // "f" é texto.
@@ -483,7 +484,7 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     const spy = mockSearchState({ status: 'idle' }, clear);
     const { lastFrame, stdin } = renderHome();
 
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
     const callsBeforeEscape = spy.mock.calls.length;
 
@@ -521,7 +522,7 @@ describe('TUI: HomeScreen — painel de jobs (#34)', () => {
     mockState({ status: 'loaded', issues: [] });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    stdin.write('t');
+    await press(stdin, 't');
     await vi.waitFor(() => {
       expect(nav.push).toHaveBeenCalledWith('jobs');
     });
@@ -532,10 +533,10 @@ describe('TUI: HomeScreen — painel de jobs (#34)', () => {
     const spy = mockSearchState();
     const nav = navMock();
     const { lastFrame, stdin } = renderHome(nav);
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
 
-    stdin.write('t');
+    await typeText(stdin, 't');
     await vi.waitFor(() => {
       expect(spy).toHaveBeenLastCalledWith('t', 'open');
     });

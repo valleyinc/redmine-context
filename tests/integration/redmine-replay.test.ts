@@ -81,8 +81,13 @@ const REPLAY_API_KEY = 'offline-replay-key';
  * Constrói uma `Response` mínima no formato que o client HTTP consome
  * (`ok`/`status`/`statusText` + `json()` para JSON ou `body` para binário).
  */
+/** Status 2xx, como o `ok` do fetch. */
+function isSuccess(interaction: RecordedInteraction): boolean {
+  return interaction.status >= 200 && interaction.status < 300;
+}
+
 function responseFor(interaction: RecordedInteraction): Response {
-  const ok = interaction.status >= 200 && interaction.status < 300;
+  const ok = isSuccess(interaction);
   if (interaction.bodyKind === 'base64') {
     const bytes = new Uint8Array(Buffer.from(String(interaction.body), 'base64'));
     return {
@@ -121,7 +126,7 @@ function recordedByRequest(interactions: RecordedInteraction[]): Record<string, 
   const recorded: Record<string, RecordedInteraction> = {};
   for (const interaction of interactions) {
     const key = requestKey(interaction.path, interaction.query);
-    if (recorded[key] === undefined || interaction.status < 300) {
+    if (recorded[key] === undefined || isSuccess(interaction)) {
       recorded[key] = interaction;
     }
   }
@@ -191,7 +196,7 @@ describe('replay offline das fixtures do Redmine seedado (M5-06 #81)', () => {
     vi.restoreAllMocks();
   });
 
-  it('grava as 20 interações do plano (#260) e nenhuma requisição tocou a rede', () => {
+  it('tem as 20 interações do plano (#260)', () => {
     expect(FIXTURE.schemaVersion).toBe('1.0');
     expect(FIXTURE.interactions).toHaveLength(20);
     expect(FIXTURE.baseIssueIds).toHaveLength(3);
@@ -201,6 +206,7 @@ describe('replay offline das fixtures do Redmine seedado (M5-06 #81)', () => {
   it('replaya a gravação do admin quando o request também foi gravado sem admin', () => {
     const recorded = recordedByRequest(FIXTURE.interactions);
     expect(recorded[requestKey('/custom_fields.json', {})]?.case).toBe('custom fields com admin');
+    expect(recorded[requestKey('/users/7.json', {})]?.status).toBe(200);
   });
 
   // Caso esperado: cada issue empacota Markdown determinístico com as strings do seed.
@@ -270,6 +276,7 @@ describe.each(['4.x', '5.x'])('replay offline da variante sintética %s (#262)',
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('tem as 20 interações da gravação 6.x', () => {

@@ -178,7 +178,7 @@ function crossSurfaceDeps(): McpServerDeps {
   return {
     fetchIssueBundle: fetchIssueBundle as unknown as McpServerDeps['fetchIssueBundle'],
     searchIssues: vi.fn() as unknown as McpServerDeps['searchIssues'],
-    fetchLastIssues: vi.fn() as unknown as McpServerDeps['fetchLastIssues'],
+    fetchLastIssues: vi.fn<NonNullable<McpServerDeps['fetchLastIssues']>>(),
     fetchAttachmentText: fetchAttachmentText as unknown as McpServerDeps['fetchAttachmentText'],
     resolveApiKey: vi.fn(async () => 'api-key') as unknown as McpServerDeps['resolveApiKey'],
     env: { REDMINE_URL: INSTANCE_URL } as NodeJS.ProcessEnv,

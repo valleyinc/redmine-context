@@ -6,15 +6,33 @@
 // de segredo por "[REDACTED]" e a URL base real pelo placeholder canônico. O corpo
 // é montado pelo tipo da requisição; corpo inválido falha nomeando URL, caso e quem
 // chamou, sem copiar o corpo para a mensagem.
+//
+// Dados pessoais (D10, #261): mail/login/api_key e as datas de sessão saem do
+// arquivo, e todo `user`/`group` vira `{id, name}` — de /users/:id (que traz
+// firstname/lastname, sem `name`) e das memberships. Datas que o Redmine carimba
+// na subida do stack viram uma linha do tempo fixa indexada pelo `id` do objeto:
+// os ids de uma base recém-seedada são sempre os mesmos e crescem com a criação,
+// então a ordem dos journals se mantém e duas regravações dão o mesmo arquivo. Uma
+// ordenação dos carimbos reais não serviria: o seed inteiro cabe em 1–2 s e os
+// empates mudam de uma subida para outra.
 
 /** Placeholder estável que substitui a URL base real nas fixtures versionadas. */
 export const CANONICAL_BASE = 'https://redmine.example';
 const REDACTED = '[REDACTED]';
 /** Nomes de campo cujo VALOR é redigido (palavra inteira entre `_` ou nas pontas). */
 const SECRET_KEY = /(^|_)(api_?key|token|password|passwd|authorization|secret)($|_)/i;
+/** Campos de dado pessoal que não entram no arquivo. */
+const PERSONAL_KEYS = { mail: true, login: true, api_key: true, last_login_on: true, passwd_changed_on: true };
+/** Quem vira só `{id, name}`. */
+const PERSON_KEYS = { user: true, group: true };
+/** Carimbos da subida do stack; start_date é o dia da criação (padrão do Redmine, o seed não o fixa). */
+const VOLATILE_DATES = { created_on: 'datetime', updated_on: 'datetime', closed_on: 'datetime', start_date: 'date' };
+/** Início da linha do tempo fixa: o objeto de id N fica em 2026-01-01 + N minutos. */
+const TIMELINE_START = Date.UTC(2026, 0, 1);
+const MINUTE = 60_000;
 
 /**
- * Redige recursivamente os campos de segredo e reescreve a URL base real.
+ * Redige segredos, tira dados pessoais, fixa as datas voláteis e reescreve a URL base real.
  * @param {unknown} value
  * @param {string} base URL base real, sem barra final
  * @returns {unknown}
@@ -27,10 +45,22 @@ export function redact(value, base) {
     return value.map((item) => redact(item, base));
   }
   if (value !== null && typeof value === 'object') {
+    const record = /** @type {Record<string, any>} */ (value);
     /** @type {Record<string, unknown>} */
     const out = {};
-    for (const key in value) {
-      out[key] = SECRET_KEY.test(key) ? REDACTED : redact(value[key], base);
+    for (const key in record) {
+      const field = record[key];
+      if (PERSONAL_KEYS[key]) {
+        continue;
+      }
+      if (PERSON_KEYS[key] && field !== null && typeof field === 'object') {
+        out[key] = { id: field.id, name: field.name ?? `${field.firstname} ${field.lastname}` };
+      } else if (VOLATILE_DATES[key] && typeof field === 'string') {
+        const instant = new Date(TIMELINE_START + (record.id ?? 0) * MINUTE).toISOString();
+        out[key] = VOLATILE_DATES[key] === 'date' ? instant.slice(0, 10) : instant.replace('.000Z', 'Z');
+      } else {
+        out[key] = SECRET_KEY.test(key) ? REDACTED : redact(field, base);
+      }
     }
     return out;
   }

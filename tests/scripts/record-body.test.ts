@@ -47,9 +47,9 @@ describe('redact', () => {
 
 describe('recordedBody', () => {
   it('JSON: corpo parseado e redigido', () => {
-    const got = { text: JSON.stringify({ user: { api_key: 'k' } }) };
+    const got = { text: JSON.stringify({ attachment: { token: 'k' } }) };
 
-    expect(recordedBody(json, url, got, BASE)).toEqual({ bodyKind: 'json', body: { user: { api_key: '[REDACTED]' } } });
+    expect(recordedBody(json, url, got, BASE)).toEqual({ bodyKind: 'json', body: { attachment: { token: '[REDACTED]' } } });
   });
 
   it('JSON: corpo vazio (403/404 do Redmine) vira null', () => {
@@ -169,6 +169,10 @@ describe('datas voláteis', () => {
         { id: 2, created_on: '2026-01-01T00:02:00Z', updated_on: '2026-01-01T00:02:00Z' },
       ],
     });
+  });
+
+  it('objeto sem id fica no início da linha do tempo', () => {
+    expect(redact({ created_on: '2026-11-27T20:44:35Z' }, BASE)).toEqual({ created_on: '2026-01-01T00:00:00Z' });
   });
 
   it('é estável entre regravações: carimbos reais diferentes, mesmo arquivo', () => {

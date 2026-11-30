@@ -278,6 +278,26 @@ describe('ensureSeedUsers', () => {
     expect(logged).toContain('membership seed-ana (rc-fixtures): já existe');
   });
 
+  it('2º projeto com seed-bruno já membro: re-execução loga "já existe" e não faz POST', async () => {
+    seededRoutes(3, null);
+
+    await ensureSeedUsers('rc-fixtures', 12);
+
+    expect(calls.filter((c) => c.path === '/projects/rc-fixtures-2/memberships.json')).toEqual([]);
+    const logged = stderr.mock.calls.map((c) => String(c[0])).join('');
+    expect(logged).toContain('membership seed-bruno (rc-fixtures-2): já existe');
+  });
+
+  it('POST de membership no 2º projeto falha: lança nomeando o projeto e o status', async () => {
+    seededRoutes(3, null);
+    routes[MEMBERS_LIST_2] = { status: 200, body: { memberships: [] } };
+    routes['POST /projects/rc-fixtures-2/memberships.json'] = { status: 422, body: { errors: ['Role cannot be empty'] } };
+
+    await expect(ensureSeedUsers('rc-fixtures', 12)).rejects.toThrow(
+      'POST /projects/rc-fixtures-2/memberships.json falhou: status 422 — {"errors":["Role cannot be empty"]}',
+    );
+  });
+
   it('seed-carla ativa, sem journal e já atribuída: grava o journal e bloqueia, uma vez cada', async () => {
     seededRoutes(1, null);
     routes[JOURNALS] = { status: 200, body: { issue: { id: 12, assigned_to: { id: 23 }, journals: [] } } };

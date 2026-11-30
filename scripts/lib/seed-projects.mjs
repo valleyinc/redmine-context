@@ -92,13 +92,14 @@ export async function ensureProjectFixtures() {
     /** @type {ProjectIds} */
     const ids = { id: project.id, versions: {}, categories: {} };
     for (const collection in COLLECTIONS) {
-      const { kind, path, key } = COLLECTIONS[/** @type {Collection} */ (collection)];
-      for (const name of fixtures[/** @type {Collection} */ (collection)]) {
+      const collectionKey = /** @type {Collection} */ (collection);
+      const { kind, path, key } = COLLECTIONS[collectionKey];
+      for (const name of fixtures[collectionKey]) {
         const entity = await ensureByMarker(kind, name, async () => {
           const newEntity = { name };
           return create(`/projects/${identifier}/${path}.json`, key, newEntity);
         }, identifier);
-        ids[/** @type {Collection} */ (collection)][name] = entity.id;
+        ids[collectionKey][name] = entity.id;
       }
     }
     projects[identifier] = ids;
@@ -120,7 +121,8 @@ export async function assertProjectFixtures() {
     }
     const projectId = project.json?.project?.id;
     for (const collection in COLLECTIONS) {
-      const { kind, path } = COLLECTIONS[/** @type {Collection} */ (collection)];
+      const collectionKey = /** @type {Collection} */ (collection);
+      const { kind, path } = COLLECTIONS[collectionKey];
       const got = await api('GET', `/projects/${identifier}/${path}.json`);
       if (got.status !== 200) {
         throw new Error(`ASSERT ${identifier}: GET ${path} esperado 200, obtido ${got.status}`);
@@ -132,7 +134,7 @@ export async function assertProjectFixtures() {
           present[item.name] = true;
         }
       }
-      for (const name of PROJECT_FIXTURES[/** @type {ProjectIdentifier} */ (identifier)][/** @type {Collection} */ (collection)]) {
+      for (const name of PROJECT_FIXTURES[/** @type {ProjectIdentifier} */ (identifier)][collectionKey]) {
         if (!present[name]) {
           throw new Error(`ASSERT ${identifier}: ${kind} '${name}' ausente`);
         }

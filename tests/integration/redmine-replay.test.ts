@@ -12,6 +12,9 @@
  * rede, o teste falha. Cross-SO: as fixtures não carregam paths de filesystem e o
  * download grava num diretório temporário do próprio SO.
  *
+ * As variantes 4.x/5.x SINTÉTICAS (#262) rodam o mesmo fluxo num bloco próprio,
+ * sobre `interactions.synthetic.json` filtrado por versão (#263).
+ *
  * Também prova a AUSÊNCIA de segredos no arquivo versionado (nenhuma api_key,
  * Authorization, senha ou `?key=` real) — requisito crítico do #81.
  */
@@ -24,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  clearEnumerationsCache,
   createHttpClient,
   fetchIssueBundle,
   getIssue,
@@ -38,6 +42,8 @@ const FIXTURE_PATH = fileURLToPath(new URL('../fixtures/redmine-e2e/interactions
 
 /** Uma interação HTTP gravada (uma requisição + a resposta esperada). */
 interface RecordedInteraction {
+  case: string; // caso de origem da gravação (#260)
+  synthetic?: string; // 4.x || 5.x, só no arquivo sintético (#262)
   method: string;
   path: string;
   query: Record<string, string>;
@@ -59,6 +65,14 @@ interface FixtureDoc {
 /** Texto bruto do arquivo (para a asserção de ausência de segredos). */
 const RAW = readFileSync(FIXTURE_PATH, 'utf8');
 const FIXTURE = JSON.parse(RAW) as FixtureDoc;
+
+/** Variantes 4.x/5.x SINTÉTICAS derivadas da gravação 6.x (#262), separadas por versão. */
+const SYNTHETIC_PATH = fileURLToPath(new URL('../fixtures/redmine-e2e/interactions.synthetic.json', import.meta.url));
+const SYNTHETIC = JSON.parse(readFileSync(SYNTHETIC_PATH, 'utf8')) as FixtureDoc;
+const SYNTHETIC_BY_VERSION: Record<string, RecordedInteraction[]> = { '4.x': [], '5.x': [] };
+for (const interaction of SYNTHETIC.interactions) {
+  SYNTHETIC_BY_VERSION[interaction.synthetic ?? '']?.push(interaction);
+}
 
 /** api_key sintética: o replay é offline, o valor nunca sai da máquina. */
 const REPLAY_API_KEY = 'offline-replay-key';
@@ -91,21 +105,37 @@ function responseFor(interaction: RecordedInteraction): Response {
   } as unknown as Response;
 }
 
-/** Todas as chaves de `query` da interação batem com a URL requisitada. */
-function queryMatches(interaction: RecordedInteraction, url: URL): boolean {
-  return Object.entries(interaction.query).every(([k, v]) => url.searchParams.get(k) === v);
+/** Chave do request no índice das gravações: caminho + query em ordem estável. */
+function requestKey(path: string, query: URLSearchParams | Record<string, string>): string {
+  const sorted = new URLSearchParams(query);
+  sorted.sort();
+  return `${path}?${sorted.toString()}`;
 }
 
 /**
- * `fetch` stub dirigido pelas fixtures: casa por método + pathname + query. Uma
- * requisição sem correspondência LANÇA — garante o replay 100% offline.
+ * Indexa as gravações por request, uma vez. O mesmo request pode estar gravado
+ * duas vezes (#260: admin 200 × não-admin 403/404); o replay fala como admin,
+ * então a gravação 2xx ganha.
  */
-function makeReplayFetch(): ReturnType<typeof vi.fn> {
+function recordedByRequest(interactions: RecordedInteraction[]): Record<string, RecordedInteraction> {
+  const recorded: Record<string, RecordedInteraction> = {};
+  for (const interaction of interactions) {
+    const key = requestKey(interaction.path, interaction.query);
+    if (recorded[key] === undefined || interaction.status < 300) {
+      recorded[key] = interaction;
+    }
+  }
+  return recorded;
+}
+
+/**
+ * `fetch` stub dirigido pelas gravações: casa por caminho + query (só GET é
+ * gravado). Uma requisição sem gravação LANÇA — garante o replay 100% offline.
+ */
+function makeReplayFetch(recorded: Record<string, RecordedInteraction>): ReturnType<typeof vi.fn> {
   return vi.fn(async (input: unknown): Promise<Response> => {
     const url = input instanceof URL ? input : new URL(String(input));
-    const match = FIXTURE.interactions.find(
-      (i) => i.method === 'GET' && i.path === url.pathname && queryMatches(i, url),
-    );
+    const match = recorded[requestKey(url.pathname, url.searchParams)];
     if (match === undefined) {
       throw new Error(`replay offline: requisição não gravada — ${url.pathname}${url.search}`);
     }
@@ -133,12 +163,14 @@ const NEEDLES: Record<number, string[]> = {
     'Comentário de fixture na issue base 1',
     'Alta',
     'fixture-note.txt',
+    'fixture-error.png',
   ],
   [FIXTURE.baseIssueIds[1] ?? 0]: [
     'RC Fixture: issue base 2',
     'Issue base 2 gerada pelo seed',
     'Comentário de fixture na issue base 2',
     'Média',
+    'Responsável: ∅ → Carla Seed (#7)',
   ],
   [FIXTURE.baseIssueIds[2] ?? 0]: [
     'RC Fixture: issue base 3',
@@ -150,7 +182,8 @@ const NEEDLES: Record<number, string[]> = {
 
 describe('replay offline das fixtures do Redmine seedado (M5-06 #81)', () => {
   beforeEach(() => {
-    vi.stubGlobal('fetch', makeReplayFetch());
+    clearEnumerationsCache();
+    vi.stubGlobal('fetch', makeReplayFetch(recordedByRequest(FIXTURE.interactions)));
   });
 
   afterEach(() => {
@@ -158,10 +191,16 @@ describe('replay offline das fixtures do Redmine seedado (M5-06 #81)', () => {
     vi.restoreAllMocks();
   });
 
-  it('grava 4 interações e nenhuma requisição tocou a rede (stub dirigido por fixtures)', () => {
+  it('grava as 20 interações do plano (#260) e nenhuma requisição tocou a rede', () => {
     expect(FIXTURE.schemaVersion).toBe('1.0');
-    expect(FIXTURE.interactions).toHaveLength(4);
+    expect(FIXTURE.interactions).toHaveLength(20);
     expect(FIXTURE.baseIssueIds).toHaveLength(3);
+  });
+
+  // Mesmo request gravado com admin (200) e não-admin (403): o replay fala como admin.
+  it('replaya a gravação do admin quando o request também foi gravado sem admin', () => {
+    const recorded = recordedByRequest(FIXTURE.interactions);
+    expect(recorded[requestKey('/custom_fields.json', {})]?.case).toBe('custom fields com admin');
   });
 
   // Caso esperado: cada issue empacota Markdown determinístico com as strings do seed.
@@ -217,6 +256,32 @@ describe('replay offline das fixtures do Redmine seedado (M5-06 #81)', () => {
     await expect(drain(fetchIssueBundle({ ...baseOpts, issueId: 99999, format: 'md' }))).rejects.toThrow(
       /replay offline: requisição não gravada/,
     );
+  });
+});
+
+// O bundle de hoje só chama o detalhe da issue e as enumerações; memberships,
+// /users/:id e o resto do plano ficam gravados para o M8/M9. Por isso o 403 das
+// memberships no 4.x ainda não tem degradação a provar aqui.
+describe.each(['4.x', '5.x'])('replay offline da variante sintética %s (#262)', (version) => {
+  beforeEach(() => {
+    clearEnumerationsCache();
+    vi.stubGlobal('fetch', makeReplayFetch(recordedByRequest(SYNTHETIC_BY_VERSION[version] ?? [])));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tem as 20 interações da gravação 6.x', () => {
+    expect(SYNTHETIC_BY_VERSION[version]).toHaveLength(20);
+  });
+
+  it.each(SYNTHETIC.baseIssueIds)('empacota a issue base %s com as strings do seed', async (id) => {
+    const result = await drain(fetchIssueBundle({ ...baseOpts, issueId: id, format: 'md' }));
+
+    for (const needle of NEEDLES[id] ?? []) {
+      expect(result.content).toContain(needle);
+    }
   });
 });
 

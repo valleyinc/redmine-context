@@ -72,7 +72,7 @@ async function assertAttachmentOverLimitSkipped(issueId, apiKey) {
   const http = createHttpClient({ baseUrl: BASE, apiKey, insecure: true });
   const issue = normalizeIssue(await getIssue(http, issueId));
   const attachment = (issue.attachments ?? []).find(
-    (/** @type {any} */ a) => a.filename === ATTACH_FILENAME,
+    (/** @type {{ filename: string }} */ a) => a.filename === ATTACH_FILENAME,
   );
   if (!attachment) fail(`anexo "${ATTACH_FILENAME}" não encontrado na issue ${issueId} (seed ok?)`);
   if (!(attachment.filesize > 1)) fail(`anexo com filesize inesperado (${attachment.filesize}); teste de limite inviável`);
@@ -103,7 +103,7 @@ async function main() {
     const r = await cliIssue(id, apiKey);
     if (r.code !== 0) fail(`CLI issue ${id} saiu ${r.code}: ${r.stderr}`);
     cliBundles[id] = r.stdout;
-    grepAll(`CLI issue ${id}`, r.stdout, expects[id]);
+    grepAll(`CLI issue ${id}`, r.stdout, expects[id] ?? fail(`sem expectativas para a issue ${id}`));
   }
 
   // 2) MCP == CLI (byte-idêntico) para as 3 issues.

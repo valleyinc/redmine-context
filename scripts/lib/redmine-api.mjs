@@ -11,6 +11,8 @@
 //   REDMINE_URL (http://localhost:3080), REDMINE_ADMIN_USER (admin),
 //   REDMINE_ADMIN_PASSWORD (admin)
 
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+
 /** URL base do Redmine de teste, sem barra final. */
 export const BASE = (process.env.REDMINE_URL ?? 'http://localhost:3080').replace(/\/+$/, '');
 /** Login do admin usado no Basic auth. */
@@ -30,7 +32,7 @@ export function sleep(/** @type {number} */ ms) {
  * Requisição em BASE + path com o corpo já lido, tudo sob o mesmo timeout.
  * Estouro do prazo (na resposta ou no corpo) vira erro com método, caminho e prazo.
  * @param {string} path
- * @param {{ method?: string, headers?: Record<string, string>, body?: string | Buffer, admin?: boolean, binary?: boolean, timeoutMs?: number }} [opts]
+ * @param {{ method?: string, headers?: Record<string, string>, body?: string | Buffer | undefined, admin?: boolean, binary?: boolean, timeoutMs?: number | undefined }} [opts]
  *   admin: acrescenta o Basic auth do admin; binary: lê o corpo como bytes em vez de texto
  * @returns {Promise<{ status: number, statusText: string, ok: boolean, text?: string, bytes?: Buffer }>}
  */
@@ -38,8 +40,16 @@ export async function redmineFetch(path, opts = {}) {
   const method = opts.method ?? 'GET';
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const headers = opts.admin ? { ...opts.headers, Authorization: AUTH } : opts.headers;
+  /** @type {RequestInit} */
+  const init = { method, signal: AbortSignal.timeout(timeoutMs) };
+  if (headers !== undefined) {
+    init.headers = headers;
+  }
+  if (opts.body !== undefined) {
+    init.body = opts.body;
+  }
   try {
-    const res = await fetch(BASE + path, { method, headers, body: opts.body, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(BASE + path, init);
     const got = { status: res.status, statusText: res.statusText, ok: res.ok };
     if (opts.binary) {
       return { ...got, bytes: Buffer.from(await res.arrayBuffer()) };
@@ -61,7 +71,7 @@ export async function redmineFetch(path, opts = {}) {
  * @param {string} path
  * @param {unknown} [body]
  * @param {{ timeoutMs?: number }} [opts]
- * @returns {Promise<{ status: number, ok: boolean, json: any, text: string }>}
+ * @returns {Promise<{ status: number, ok: boolean, json: Json, text: string }>}
  */
 export async function api(method, path, body, opts = {}) {
   const request = {
@@ -73,6 +83,7 @@ export async function api(method, path, body, opts = {}) {
   };
   const got = await redmineFetch(path, request);
   const text = got.text ?? '';
+  /** @type {Json} */
   let json = null;
   if (text.trim()) {
     try {

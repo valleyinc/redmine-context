@@ -22,6 +22,8 @@ import { BASE, api } from './redmine-api.mjs';
 
 export { BASE, api, sleep } from './redmine-api.mjs';
 
+/** @typedef {any} Json corpo JSON cru (REST do Redmine ou mensagem JSON-RPC do MCP), sem esquema */
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** Raiz do repo (scripts/lib → ../..). */
 export const ROOT = join(HERE, '..', '..');
@@ -90,8 +92,12 @@ export function run(cmd, args, opts = {}) {
   });
 }
 
-/** Aborta o passo atual com erro (sai != 0). */
-export function fail(/** @type {string} */ msg) {
+/**
+ * Aborta o passo atual com erro (sai != 0).
+ * @param {string} msg
+ * @returns {never}
+ */
+export function fail(msg) {
   throw new Error(msg);
 }
 
@@ -112,12 +118,15 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
     return key;
   }
 
-  /** Resolve os ids das 3 fixtures por subject (na ordem base 1..3). */
+  /**
+   * Resolve os ids das 3 fixtures por subject (na ordem base 1..3).
+   * @returns {Promise<[number, number, number]>}
+   */
   async function resolveIds() {
     const got = await api('GET', '/issues.json?project_id=rc-fixtures&status_id=*&limit=100');
     if (got.status !== 200) fail(`GET issues falhou: status ${got.status} — o seed rodou?`);
     const bySubject = new Map(
-      (got.json?.issues ?? []).map((/** @type {any} */ i) => [i.subject, i.id]),
+      (got.json?.issues ?? []).map((/** @type {Json} */ i) => [i.subject, i.id]),
     );
     const ids = SUBJECTS.map((s) => {
       const id = bySubject.get(s);
@@ -125,7 +134,8 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       return id;
     });
     log(`ids das fixtures: base1=${ids[0]}, base2=${ids[1]}, base3=${ids[2]}`);
-    return ids;
+    // SUBJECTS tem 3 entradas e cada id passou pelo typeof acima.
+    return /** @type {[number, number, number]} */ (ids);
   }
 
   /**
@@ -186,7 +196,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       });
 
       let buf = '';
-      /** @type {Map<number, (msg: any) => void>} */
+      /** @type {Map<number, (msg: Json) => void>} */
       const pending = new Map();
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
@@ -194,7 +204,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       }, MCP_TIMEOUT_MS);
 
       const send = (/** @type {unknown} */ obj) => child.stdin.write(JSON.stringify(obj) + '\n');
-      /** @type {{ (method: string, params: unknown): Promise<any>, next: number }} */
+      /** @type {{ (method: string, params: unknown): Promise<Json>, next: number }} */
       const request = Object.assign(
         (/** @type {string} */ method, /** @type {unknown} */ params) =>
           new Promise((res) => {
@@ -240,7 +250,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
         if (call.error) throw new Error(`tools/call falhou: ${JSON.stringify(call.error)}`);
         const content = call.result?.content ?? [];
         const text = content
-          .map((/** @type {any} */ c) => (c.type === 'text' ? (c.text ?? '') : ''))
+          .map((/** @type {Json} */ c) => (c.type === 'text' ? (c.text ?? '') : ''))
           .join('');
         clearTimeout(timer);
         child.stdin.end();
@@ -299,7 +309,8 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
  * Expectativas de conteúdo por issue, derivadas das fixtures do seed.mjs.
  * Conjunto CANÔNICO (interseção do que ambos os runners já asseravam — evita o
  * drift do gap #87 sem introduzir asserção nova que pudesse quebrar o CI).
- * @param {number[]} ids
+ * @param {[number, number, number]} ids
+ * @returns {Record<number, string[]>}
  */
 export function expectationsFor(ids) {
   const [id1, id2, id3] = ids;

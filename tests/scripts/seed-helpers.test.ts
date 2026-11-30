@@ -197,6 +197,15 @@ describe('api', () => {
 
     expect(result).toEqual({ status: 422, ok: false, json: null, text: 'não é json' });
   });
+
+  it('vem do cliente único com timeout: o seed não pendura num Redmine travado (#343)', async () => {
+    responses['/x'] = { status: 200, body: '{}' };
+
+    await api('GET', '/x');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
 });
 
 describe('putIssue', () => {
@@ -234,6 +243,17 @@ describe('uploadBytes', () => {
     responses['/uploads.json'] = { status: 201, body: JSON.stringify({ upload: { token: '7.abc' } }) };
 
     expect(await uploadBytes(Buffer.from('oi'))).toBe('7.abc');
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/octet-stream');
+    expect((init.headers as Record<string, string>).Authorization).toMatch(/^Basic /);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('corpo que trava depois dos headers: erro de timeout com método e caminho (#343)', async () => {
+    const timeout = () => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+    vi.stubGlobal('fetch', vi.fn(async () => ({ status: 201, statusText: 'Created', ok: true, text: timeout })));
+
+    await expect(uploadBytes(Buffer.from('oi'))).rejects.toThrow(/^POST \/uploads\.json: sem resposta em \d+ms$/);
   });
 
   it('status diferente de 201: lança', async () => {

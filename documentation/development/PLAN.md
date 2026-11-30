@@ -71,7 +71,7 @@ idioma auto-detect + override (`por+eng` no tesseract) · limites 100 MB/20 min 
   contra snapshots determinísticos; requisições não gravadas **lançam** (prova o
   isolamento de rede). Testes de ausência de segredos por grep. Roda em `npm test`,
   logo na matriz mac/win do `ci.yml` (#77) — sem workflow novo.
-- **Regravar:** ver README §"Replay OFFLINE via fixtures gravadas".
+- **Regravar:** ver [Regravar as fixtures](../guides/ambiente-de-teste.md#regravar-as-fixtures-passo-a-passo) no guia do ambiente de teste.
 
 ## Release & versionamento — Changesets (#85 / M5-10)
 

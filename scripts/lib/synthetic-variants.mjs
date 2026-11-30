@@ -29,6 +29,7 @@ const FIELDS_ADDED = {
   issues: { total_estimated_hours: 5.0, spent_hours: 5.0, total_spent_hours: 5.0 }, // #34857 (5.0.0), só na LISTA
   journals: { updated_on: 6.0, updated_by: 6.0 }, // #40449 (6.0.0)
   attachments: { digest: Infinity }, // nenhum changelog o expõe e a gravação 6.x não o traz: nunca garantido
+  attachment: { digest: Infinity }, // o mesmo, na resposta avulsa de /attachments/:id
   trackers: { description: 4.1, enabled_standard_fields: 5.0 }, // #442 (4.1.0, sem item de API: incerto) e #35505 (5.0.0)
   issue_statuses: { description: 5.1 }, // #2568 (5.1.0, sem item de API: incerto)
   issue_priorities: { active: 4.1 }, // #31559 (4.1.0)
@@ -89,8 +90,18 @@ export function syntheticVariants(recording) {
     }
     if (version === '4.x') {
       for (const request of MEMBERSHIP_REQUESTS) {
-        const forbidden = { status: 403, statusText: 'Forbidden', bodyKind: 'json', body: null };
-        interactions.push({ synthetic: version, case: request.case, method: 'GET', path: request.path, query: request.query, ...forbidden });
+        const forbidden = {
+          synthetic: version,
+          case: request.case,
+          method: 'GET',
+          path: request.path,
+          query: request.query,
+          status: 403,
+          statusText: 'Forbidden',
+          bodyKind: 'json',
+          body: null,
+        };
+        interactions.push(forbidden);
       }
     }
   }
@@ -110,4 +121,12 @@ export function syntheticVariants(recording) {
     attachment: recording.attachment,
     interactions,
   };
+}
+
+/**
+ * Texto do arquivo sintético, como o script o grava (2 espaços, newline final).
+ * @param {Parameters<typeof syntheticVariants>[0]} recording
+ */
+export function serializedVariants(recording) {
+  return JSON.stringify(syntheticVariants(recording), null, 2) + '\n';
 }

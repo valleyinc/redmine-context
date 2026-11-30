@@ -31,6 +31,7 @@ import type {
   Journal,
   RedmineRef,
 } from '../contract.js';
+import { neutralizeFence } from './fence.js';
 import {
   journalDetailLabel,
   journalDetailValue,
@@ -65,23 +66,6 @@ const ABSENT_VALUE = '∅';
 const UNKNOWN_REF = '(desconhecido)';
 /** Placeholder para ref opcional ausente (distinto de degradada). */
 const ABSENT_REF = '(nenhum)';
-
-/**
- * Neutraliza tentativas de fuga da fence embutidas no conteúdo não confiável.
- *
- * Reason: um valor do Redmine pode conter literalmente `</untrusted-content>`
- * para "fechar" a fence e injetar instruções fora dela. Inserimos um espaço de
- * largura zero após o `<` de qualquer tag de fence, preservando o texto visível
- * mas quebrando o token — de forma determinística.
- *
- * @param text - Conteúdo bruto derivado do Redmine.
- * @returns Texto com tokens de fence defangados.
- */
-function neutralizeFence(text: string): string {
-  // Tolerante a espaços internos: "< /untrusted-content >" também fecharia o
-  // fence aos olhos de um LLM — normaliza qualquer variante.
-  return text.replace(/<\s*(\/?)\s*untrusted-content\s*>/gi, '<​$1untrusted-content>');
-}
 
 /**
  * Isola conteúdo não confiável num bloco `<untrusted-content>` de várias linhas.

@@ -121,11 +121,13 @@ async function projectMemberIds(project) {
 async function ensureMemberships(project, names, ids, roleId) {
   const memberIds = await projectMemberIds(project);
   for (const name of names) {
-    if (memberIds[/** @type {number} */ (ids[name])]) {
+    const userId = ids[name];
+    if (userId === undefined) throw new Error(`membership ${name} (${project}): usuário sem id`);
+    if (memberIds[userId]) {
       log(`membership ${name} (${project}): já existe`);
       continue;
     }
-    const membership = { user_id: ids[name], role_ids: [roleId] };
+    const membership = { user_id: userId, role_ids: [roleId] };
     await call('POST', `/projects/${project}/memberships.json`, { membership }, 201);
     log(`membership ${name} (${project}): criada`);
   }

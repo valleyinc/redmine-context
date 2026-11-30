@@ -11,16 +11,8 @@
  * handler velho (closure com o estado anterior). Sob carga a janela cresce e o
  * teste falha (#350). Esperar o frame não basta — ele sai antes dos efeitos.
  *
- * Três portas, uma por situação:
- *
- * - {@link press}: escreve dentro de `act()`, que só devolve depois de o React
- *   assentar (render + efeitos). A tecla seguinte encontra os handlers já
- *   reassinados. Cobre toda sequência dirigida pelo teclado.
- * - {@link typeText}: campo de texto. Espera `isTyping()` (o campo ativou a
- *   guarda no mesmo flush em que assinou o `useInput`) e então escreve.
- * - {@link pressUntil}: commit vindo de PROMISE (não de tecla) que ninguém
- *   assentou. Reenvia a tecla a cada poll até a condição valer — só para tecla
- *   que é no-op no estado anterior (reenviar não pode mudar o resultado).
+ * Portas: {@link press} (sequências de teclado), {@link typeText} (campo de
+ * texto) e {@link pressUntil} (commit vindo de promise).
  */
 import { act } from 'react';
 import { expect, vi } from 'vitest';
@@ -31,9 +23,6 @@ import { isTyping } from '../../../../src/surfaces/tui/hooks/use-typing-guard.js
 export interface KeyboardStdin {
   write(data: string): void;
 }
-
-/** `act()` exige o ambiente marcado; ligado só durante a chamada, para não cobrar `act` do resto do teste. */
-type ActEnvironment = typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
 
 /**
  * Escreve `keys` e espera o React assentar: render e efeitos pós-commit
@@ -50,7 +39,8 @@ type ActEnvironment = typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean |
  * await press(stdin, 'k'); // o seletor aberto pelo `f` já recebe o `k`
  */
 export async function press(stdin: KeyboardStdin, keys: string): Promise<void> {
-  const env = globalThis as ActEnvironment;
+  // `act()` exige o ambiente marcado; ligado só durante a chamada, para não cobrar `act` do resto do teste.
+  const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined };
   const previous = env.IS_REACT_ACT_ENVIRONMENT;
   env.IS_REACT_ACT_ENVIRONMENT = true;
   try {

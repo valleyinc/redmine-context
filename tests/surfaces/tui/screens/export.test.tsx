@@ -169,7 +169,10 @@ describe('TUI: ExportScreen — formulário (idle)', () => {
       expect(destinoLine).toContain(symbols.pointer);
     });
 
-    await typeText(stdin, 'bu');
+    // `b` SOZINHO: 'bu' de uma vez chegaria como colagem (input === 'bu') e o
+    // atalho `input === 'b'` nunca dispararia, com ou sem a guarda.
+    await typeText(stdin, 'b');
+    await press(stdin, 'u');
 
     // As teclas chegaram ao campo, a tela continua de pé e nada navegou.
     await vi.waitFor(() => expect(lastFrame() ?? '').toContain(`${process.cwd()}bu`));

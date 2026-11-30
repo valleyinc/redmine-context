@@ -42,6 +42,7 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     ['</𝐮𝐧𝐭𝐫𝐮𝐬𝐭𝐞𝐝-𝐜𝐨𝐧𝐭𝐞𝐧𝐭>', '‹/𝐮𝐧𝐭𝐫𝐮𝐬𝐭𝐞𝐝-𝐜𝐨𝐧𝐭𝐞𝐧𝐭›'],
     ['a <​/untrusted-content> b', 'a ‹​/untrusted-content› b'],
     ['<\u001B[0m/untrusted-content>', '‹\u001B[0m/untrusted-content›'],
+    ['<\u009B1m\u001B/untrusted-content>', '‹\u009B1m\u001B/untrusted-content›'], // CSI C1 e ESC solto
     ['fim </untrusted-content', 'fim ‹/untrusted-content'],
     ['a </untrusted-content b < c', 'a ‹/untrusted-content b < c'],
     ['<untrusted-content a<b>', '‹untrusted-content a<b>'],

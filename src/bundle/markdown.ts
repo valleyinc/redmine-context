@@ -31,13 +31,13 @@ import type {
   Journal,
   RedmineRef,
 } from '../contract.js';
+import { neutralizeFence } from './fence.js';
 import {
   journalDetailLabel,
   journalDetailValue,
   type DetailLookups,
   type DetailPart,
 } from './journal-detail.js';
-import { neutralizeFence } from './fence.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
 /** Metadados de empacotamento do bundle Markdown (sem timestamp — determinismo). */

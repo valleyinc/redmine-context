@@ -9,9 +9,27 @@ export const ptBR = {
   'section.description': 'Descrição',
   'section.history': 'Histórico',
   'section.relations': 'Relações',
+  'field.subject': 'Assunto', // atributo; section.subject é o título da seção
+  'field.description': 'Descrição',
+  'field.project': 'Projeto',
+  'field.tracker': 'Tracker',
   'field.status': 'Status',
   'field.priority': 'Prioridade',
+  'field.author': 'Autor',
   'field.assignee': 'Responsável',
+  'field.category': 'Categoria',
+  'field.version': 'Versão',
+  'field.parent': 'Issue pai',
+  'field.child': 'Sub-issue',
+  'field.doneRatio': 'Progresso',
+  'field.startDate': 'Início',
+  'field.dueDate': 'Prazo',
+  'field.estimatedHours': 'Estimativa',
+  'field.isPrivate': 'Privada',
+  'detail.customField': 'campo', // campo #19, quando o id não resolve para nome
+  'detail.attachment': 'Anexo', // Anexo #12
+  'detail.relation': 'Relação', // Relação (blocks)
+  'detail.issue': 'issue', // issue #42
   'empty.none': '(nenhum)',
   'empty.noDescription': '(sem descrição)',
   'search.title': 'Resultados da busca',

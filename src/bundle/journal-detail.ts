@@ -19,6 +19,7 @@
  */
 
 import type { Issue, JournalDetail, RedmineRef } from '../contract.js';
+import { t, type MessageKey } from '../i18n/index.js';
 
 /**
  * Dicionários `id → nome` para resolver os ids HISTÓRICOS de um journal.
@@ -94,29 +95,30 @@ export interface DetailPart {
 }
 
 /**
- * Rótulos legíveis dos atributos padrão do Redmine.
+ * Chave do catálogo para cada atributo padrão do Redmine (`status_id` → `field.status`).
  *
  * Vocabulário fixo da ferramenta (não conteúdo da instância), portanto texto
- * confiável.
+ * confiável. Tipado como `MessageKey`: chave fora do catálogo não compila.
+ * Exportado só para o teste — fora de `src/index.ts`.
  */
-const ATTR_LABELS: Record<string, string> = {
-  subject: 'Assunto',
-  description: 'Descrição',
-  project_id: 'Projeto',
-  tracker_id: 'Tracker',
-  status_id: 'Status',
-  priority_id: 'Prioridade',
-  author_id: 'Autor',
-  assigned_to_id: 'Responsável',
-  category_id: 'Categoria',
-  fixed_version_id: 'Versão',
-  parent_id: 'Issue pai',
-  child_id: 'Sub-issue',
-  done_ratio: 'Progresso',
-  start_date: 'Início',
-  due_date: 'Prazo',
-  estimated_hours: 'Estimativa',
-  is_private: 'Privada',
+export const ATTR_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
+  subject: 'field.subject',
+  description: 'field.description',
+  project_id: 'field.project',
+  tracker_id: 'field.tracker',
+  status_id: 'field.status',
+  priority_id: 'field.priority',
+  author_id: 'field.author',
+  assigned_to_id: 'field.assignee',
+  category_id: 'field.category',
+  fixed_version_id: 'field.version',
+  parent_id: 'field.parent',
+  child_id: 'field.child',
+  done_ratio: 'field.doneRatio',
+  start_date: 'field.startDate',
+  due_date: 'field.dueDate',
+  estimated_hours: 'field.estimatedHours',
+  is_private: 'field.isPrivate',
 };
 
 /** Atributos cujo valor é o número de OUTRA issue (não um id de enumeração). */
@@ -224,21 +226,22 @@ export function journalDetailLabel(detail: JournalDetail, issue: Issue): DetailP
     const name = customFieldName(issue, detail.name);
     // Nome definido pelo admin da instância: conteúdo derivado.
     if (name !== undefined) return { text: name, trusted: false };
-    return { text: `campo #${detail.name}`, trusted: idToken(detail.name) !== undefined };
+    return { text: `${t('detail.customField')} #${detail.name}`, trusted: idToken(detail.name) !== undefined };
   }
   if (detail.property === 'attachment') {
     const id = idToken(detail.name);
     return id === undefined
-      ? { text: `Anexo ${detail.name}`, trusted: false }
-      : { text: `Anexo #${id}`, trusted: true };
+      ? { text: `${t('detail.attachment')} ${detail.name}`, trusted: false }
+      : { text: `${t('detail.attachment')} #${id}`, trusted: true };
   }
   if (detail.property === 'relation') {
     return RELATION_TYPES.has(detail.name)
-      ? { text: `Relação (${detail.name})`, trusted: true }
+      ? { text: `${t('detail.relation')} (${detail.name})`, trusted: true }
       : { text: detail.name, trusted: false };
   }
-  const label = ATTR_LABELS[detail.name];
-  return label === undefined ? { text: detail.name, trusted: false } : { text: label, trusted: true };
+  // `hasOwn`: um nome como `constructor` não pode cair no prototype do objeto.
+  const key = Object.hasOwn(ATTR_LABEL_KEYS, detail.name) ? ATTR_LABEL_KEYS[detail.name] : undefined;
+  return key === undefined ? { text: detail.name, trusted: false } : { text: t(key), trusted: true };
 }
 
 /**
@@ -270,7 +273,7 @@ export function journalDetailValue(
 
   // Um detail `relation` registra a issue do outro lado da relação.
   if (detail.property === 'relation') {
-    return id === undefined ? { text: flat, trusted: false } : { text: `issue #${id}`, trusted: true };
+    return id === undefined ? { text: flat, trusted: false } : { text: `${t('detail.issue')} #${id}`, trusted: true };
   }
   if (detail.property !== 'attr') return { text: flat, trusted: false };
 
@@ -278,7 +281,7 @@ export function journalDetailValue(
     return id === undefined ? { text: flat, trusted: false } : { text: `${id}%`, trusted: true };
   }
   if (ISSUE_REF_ATTRS.has(detail.name)) {
-    return id === undefined ? { text: flat, trusted: false } : { text: `issue #${id}`, trusted: true };
+    return id === undefined ? { text: flat, trusted: false } : { text: `${t('detail.issue')} #${id}`, trusted: true };
   }
 
   // Dicionário da instância primeiro: resolve QUALQUER id, inclusive o valor
@@ -295,7 +298,7 @@ export function journalDetailValue(
     // superfícies — mantém a política existente em vez de criar uma nova.
     return { text: `${ref.name} (#${id})`, trusted: true };
   }
-  if (id !== undefined && ATTR_LABELS[detail.name] !== undefined && detail.name.endsWith('_id')) {
+  if (id !== undefined && Object.hasOwn(ATTR_LABEL_KEYS, detail.name) && detail.name.endsWith('_id')) {
     return { text: `#${id}`, trusted: true };
   }
   return { text: flat, trusted: false };

@@ -1,4 +1,4 @@
-# CI base — matriz 3 SOs (typecheck + lint + unit tests) — issue #77 (M5-04)
+# CI base — matriz 3 SOs (typecheck de src e tests + lint + unit tests) — issue #77 (M5-04), tests no #342
 #
 # Cada entrada da matriz gera um status check separado no PR:
 #   ci (ubuntu-latest) · ci (macos-latest) · ci (windows-latest)
@@ -66,6 +66,10 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+        shell: bash
+
+      - name: Typecheck (tests)
+        run: npm run typecheck:tests
         shell: bash
 
       - name: Lint

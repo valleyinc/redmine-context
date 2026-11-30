@@ -118,7 +118,8 @@ subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`
 Ao final, asserções via `GET` validam as contagens e a **matriz completa**,
 falhando com o nome de todos os casos ausentes (o processo sai com código
 `!= 0`). O seed imprime uma linha `[seed] contagens: {...}` (issues, journals,
-anexos, usuários, versões, categorias, memberships dos 2 projetos), e o `npm run ci:e2e:up` roda o seed
+anexos, usuários, versões, categorias e memberships — 5 memberships: 4 no
+`rc-fixtures` e 1 no `rc-fixtures-2`), e o `npm run ci:e2e:up` roda o seed
 **duas vezes** e falha se essa linha mudar entre as execuções.
 
 Config via ambiente (defaults combinam com o compose de teste; as três

@@ -394,8 +394,8 @@ subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`
   (com `seed-bruno`) e memberships de `seed-ana`, `seed-carla` e do grupo no
   `rc-fixtures`. A `seed-carla` é bloqueada (`status: 3`) depois do
   `[seed:responsavel-1]` — o Redmine não atribui a bloqueado — e re-execuções
-  não a reatribuem nem a desbloqueiam; numa base antiga, com ela já bloqueada sem a
-  1ª troca, o seed falha antes de qualquer escrita pedindo `down -v`.
+  não a reatribuem nem a desbloqueiam; numa base antiga, com ela já bloqueada
+  sem a 1ª troca, o seed falha antes de qualquer escrita pedindo `down -v`.
 - **Versões e categorias**: `[seed] v1.0`, `[seed] v2.0`, `[seed] Backend` e
   `[seed] Frontend` no `rc-fixtures`; `[seed] P2 v1.0`, `[seed] P2 v2.0`,
   `[seed] P2 Infra` e `[seed] P2 Docs` no `rc-fixtures-2`.
@@ -624,7 +624,8 @@ docker compose -p rc-record -f docker/docker-compose.yml down -v
   escreve o arquivo. Recrie a base (`down -v` + `ci:e2e:up`) e grave de novo;
   se persistir, a mudança é de contrato (permissão do papel, versão do
   Redmine): ajuste `scripts/lib/record-plan.mjs` **e**
-  `tests/scripts/record-plan.test.ts` juntos — nunca edite o `interactions.json` à mão.
+  `tests/scripts/record-plan.test.ts` juntos — nunca edite o
+  `interactions.json` à mão.
 - **Snapshots.** Se o bundle mudou de propósito, atualize os do replay com
   `npx vitest run tests/integration/redmine-replay.test.ts -u` e revise o diff.
   Commite `tests/fixtures/redmine-e2e` (e `tests/integration/__snapshots__`, se

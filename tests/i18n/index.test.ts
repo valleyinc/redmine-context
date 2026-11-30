@@ -20,8 +20,8 @@ describe('i18n: catálogo pt-BR e t()', () => {
   });
 
   it('nenhuma chave do catálogo tem rótulo vazio', () => {
-    for (const key of Object.keys(ptBR) as MessageKey[]) {
-      expect(t(key).trim()).not.toBe('');
+    for (const key in ptBR) {
+      expect(t(key as MessageKey).trim()).not.toBe('');
     }
   });
 

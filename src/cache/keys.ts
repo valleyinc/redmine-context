@@ -8,8 +8,9 @@
  * 1. o cálculo do `instance_hash` a partir da URL da instância
  *    ({@link instanceHash}); e
  * 2. a origem do `digest` — usa `attachment.digest` quando presente e, como
- *    FALLBACK para Redmine < 4.x (que não expõe `digest`), deriva um digest
- *    DETERMINÍSTICO de `(id, filesize, created_on)`.
+ *    FALLBACK (a API REST não costuma expor `digest`: nem a gravação 6.x o
+ *    traz, então é o caminho normal), deriva um digest DETERMINÍSTICO de
+ *    `(id, filesize, created_on)`.
  *
  * A chave attachment-level NÃO depende de `updated_on` da issue: o builder sequer
  * o recebe. Assim, editar a issue (novo `updated_on`, comentários) invalida só a
@@ -51,15 +52,15 @@ export interface ExtractorConfig {
 export interface BuildAttachmentKeyInput {
   /** URL base da instância Redmine — vira `instanceHash` na chave. */
   instanceUrl: string;
-  /** Anexo do contrato; `digest` pode faltar em Redmine < 4.x. */
+  /** Anexo do contrato; `digest` costuma faltar na API REST (inclusive 6.x). */
   attachment: Attachment;
   /** Configuração do extrator — ver {@link ExtractorConfig}. */
   extractor: ExtractorConfig;
 }
 
 /**
- * Deriva um digest DETERMINÍSTICO de um anexo sem `digest` (fallback Redmine
- * < 4.x): SHA-256 hex de `(id, filesize, created_on)` separados por NUL.
+ * Deriva um digest DETERMINÍSTICO de um anexo sem `digest` (fallback — o
+ * caminho normal, já que a API REST não costuma expor `digest`): SHA-256 hex de `(id, filesize, created_on)` separados por NUL.
  *
  * O resultado é hex puro (64 chars), estável entre execuções e distinto sempre
  * que qualquer um dos três campos muda — servindo como identidade de conteúdo
@@ -80,7 +81,7 @@ export function deriveAttachmentDigest(attachment: Attachment): string {
 /**
  * Monta a {@link AttachmentCacheKey} de um anexo para uma configuração de
  * extrator (ADR-004). Usa `attachment.digest` quando presente; caso ausente
- * (`undefined` ou `""`, típico de Redmine < 4.x), cai no fallback determinístico
+ * (`undefined` ou `""` — o comum na API REST, inclusive 6.x), cai no fallback determinístico
  * de {@link deriveAttachmentDigest}.
  *
  * @param input - Ver {@link BuildAttachmentKeyInput}.

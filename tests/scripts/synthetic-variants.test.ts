@@ -100,7 +100,9 @@ describe('rótulo synthetic', () => {
   });
 
   it('o arquivo sintético versionado é, byte a byte, o que o gerador produz da gravação real', () => {
-    expect(readFileSync(fixturePath('interactions.synthetic.json'), 'utf8')).toBe(serializedVariants(REAL));
+    // O checkout do Windows pode trocar LF por CRLF; o resto (indentação, ordem, newline final) é comparado.
+    const onDisk = readFileSync(fixturePath('interactions.synthetic.json'), 'utf8').replace(/\r\n/g, '\n');
+    expect(onDisk).toBe(serializedVariants(REAL));
   });
 
   it('cada rótulo case aparece uma vez só por versão, inclusive com memberships gravadas', () => {

@@ -58,6 +58,7 @@
     "e2e:ci": "node scripts/e2e-ci.mjs",
     "ci:e2e:up": "bash scripts/ci-e2e-up.sh",
     "record:fixtures": "node scripts/record-fixtures.mjs",
+    "synthetic:fixtures": "node scripts/synthetic-fixtures.mjs",
     "changeset": "changeset",
     "version": "changeset version",
     "release": "changeset publish"

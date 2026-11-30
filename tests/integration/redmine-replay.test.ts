@@ -77,15 +77,15 @@ for (const interaction of SYNTHETIC.interactions) {
 /** api_key sintética: o replay é offline, o valor nunca sai da máquina. */
 const REPLAY_API_KEY = 'offline-replay-key';
 
-/**
- * Constrói uma `Response` mínima no formato que o client HTTP consome
- * (`ok`/`status`/`statusText` + `json()` para JSON ou `body` para binário).
- */
 /** Status 2xx, como o `ok` do fetch. */
 function isSuccess(interaction: RecordedInteraction): boolean {
   return interaction.status >= 200 && interaction.status < 300;
 }
 
+/**
+ * Constrói uma `Response` mínima no formato que o client HTTP consome
+ * (`ok`/`status`/`statusText` + `json()` para JSON ou `body` para binário).
+ */
 function responseFor(interaction: RecordedInteraction): Response {
   const ok = isSuccess(interaction);
   if (interaction.bodyKind === 'base64') {

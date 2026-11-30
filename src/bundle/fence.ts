@@ -11,7 +11,7 @@
 /** Entidades nomeadas decodificadas: delimitadores e as invisíveis, de espaço ou de hífen. */
 const NAMED = {
   lt: '<', gt: '>', sol: '/', bsol: '\\', nvlt: '<', nvgt: '>', // nvlt/nvgt trazem U+20D2, que a dobra descartaria
-  shy: '', zerowidthspace: '', zwj: '', zwnj: '', nobreak: '', // invisíveis
+  shy: '\u00AD', zerowidthspace: '\u200B', zwj: '\u200D', zwnj: '\u200C', nobreak: '\u2060', // invisíveis: o caractere real, que cada leitura trata
   tab: '\t', newline: '\n', nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ', hyphen: '-', dash: '-', minus: '-',
 } as const;
 /** Entidade nomeada ou numérica; `;` opcional, como os navegadores aceitam. Linear: uma varredura por `&`. */
@@ -25,7 +25,7 @@ const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
 /** Unidade só de controle invisível: na leitura crua vira espaço, porque o tokenizer do LLM separa nela. */
 const INVISIBLE = /^(?:[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc})+$/u;
-const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/u;
+const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}|&/u; // & pode ser entidade de invisível
 const DROP = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu;
 const HYPHEN = /\p{Pd}/gu;
 /** Sósias das letras do nome, da barra, de traços e do espaço. PARCIAL: o resto é risco aceito (ADR-006). */

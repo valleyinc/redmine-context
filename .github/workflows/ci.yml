@@ -1,4 +1,4 @@
-# CI base — matriz 3 SOs (typecheck de src e tests + lint + unit tests) — issue #77 (M5-04), tests no #342
+# CI base — matriz 3 SOs (typecheck de src, tests e scripts + lint + unit tests) — issue #77 (M5-04), tests no #342
 #
 # Cada entrada da matriz gera um status check separado no PR:
 #   ci (ubuntu-latest) · ci (macos-latest) · ci (windows-latest)

@@ -1,4 +1,4 @@
 ---
 ---
 
-Typecheck de tests/ (#342): script `typecheck:tests` e passo no CI; sem mudança no pacote publicado.
+Typecheck de tests/ e scripts/*.mjs (#342): script `typecheck:tests` e passo no CI; sem mudança no pacote publicado.

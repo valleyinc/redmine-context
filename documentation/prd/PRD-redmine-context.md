@@ -44,12 +44,13 @@ Bundle de contexto (Markdown + JSON) com a issue completa — descrição, hist�
 - Como dev em qualquer SO, `npx redmine-context` funciona sem toolchain de compilação; CI verde na matriz macOS/Linux/Windows.
 
 ### M6 — Bundle legível (ADR-006)
+**Mapeamento:** o M6 do PRD é o plano inteiro; no GitHub ele se divide em M6 seed, M7 fences, M8–M9 nomes, M10 prompts e M11 i18n.
 - **US1 — Nomes no lugar de códigos.** Como dev, leio o histórico sem decodificar números. ✔ nenhum `(#id)` nem id interno (status, usuário, campo, journal) no bundle, por asserção de regex — exceções explícitas: referência a issue no formato `#N — assunto` e id de anexo no formato `(id N)`, que a tool `get_attachment_text` usa; journal identificado por data local + autor; o que não resolve vira texto neutro; 403/404 nunca derrubam o bundle; cache quente segue < 30 s.
 - **US2 — Fences por seção.** Como dev ou LLM, leio cada seção corrida, com a mesma proteção. ✔ uma `<untrusted-content>` por seção (bundle de referência: 26 → ≤ 8) + nota de topo; testes de fuga e de forja de estrutura passam.
 - **US3 — Compatibilidade.** Como integrador, nada quebra. ✔ JSON `schema_version` 1.1 só aditivo; MCP × CLI byte-a-byte; replay verde com fixtures 6.x reais e variantes 4.x/5.x sintéticas.
 - **US4 — Idioma.** Como dev de outro país, recebo os rótulos no meu idioma. ✔ pt-BR, en e es por env/config, padrão pt-BR; conteúdo da instância não é traduzido; catálogo com paridade testada.
 - **US5 — Slash commands.** Como dev em qualquer harness MCP, digito `/issue 123`. ✔ prompts `issue`, `last`, `search` em `prompts/list` com nomes e argumentos congelados; harness sem prompts segue com as tools; matriz de suporte no README.
-- **US6 — Ambiente reproduzível.** Como mantenedor, reproduzo os casos difíceis sem a instância real. ✔ seed Docker cria usuário bloqueado, CF removido, trocas de projeto/versão/categoria e anexo; E2E confere antes e depois.
+- **US6 — Ambiente reproduzível.** Como mantenedor, reproduzo os casos difíceis sem a instância real. ✔ seed Docker cria usuário bloqueado, CF desvinculado do tracker (o `campo #id` do bundle), trocas de status/tracker/prioridade/projeto/versão/categoria/responsável e anexo +/−; o CI roda o seed 2× com contagens idênticas e confere a matriz completa (`assertSeedMatrix`).
 
 ## Métricas de sucesso
 

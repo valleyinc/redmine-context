@@ -16,10 +16,12 @@ const NAMED = {
 } as const;
 /** Entidade nomeada ou numérica; `;` opcional, como os navegadores aceitam. Linear: uma varredura por `&`. */
 const ENTITY = new RegExp(`&(?:(${Object.keys(NAMED).join('|')})|#(x[0-9a-f]+|\\d+));?`, 'iy');
-/** Leituras de uma sequência de terminal: some a CSI inteira (o que o terminal pinta) ou só o introdutor (o que o LLM lê). */
+/** Leituras de uma sequência de terminal: some a CSI inteira (o terminal), só o introdutor, ou só o ESC/C1 como Cc (texto cru, null). */
 const CSI_FULL = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
 const CSI_INTRO = /\u001B\[|\u009B/y;
 const HAS_CSI = /[\u001B\u009B]/;
+const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
+const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
 const DROP = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu;
 const HYPHEN = /\p{Pd}/gu;
@@ -82,11 +84,11 @@ function codePointAt(text: string, at: number): Unit {
   return { value: text.slice(at, at + length), length };
 }
 
-/** Unidade em `at`: entidade, sequência de terminal (leitura `csi`) ou code point. */
-function unitAt(text: string, at: number, csi: RegExp): Unit {
+/** Unidade em `at`: entidade, sequência de terminal (leitura `csi`; null = crua) ou code point. */
+function unitAt(text: string, at: number, csi: RegExp | null): Unit {
   const head = text[at];
   if (head === '&') return entityAt(text, at) ?? codePointAt(text, at);
-  if (head === '\u001B' || head === '\u009B') return sequenceAt(csi, text, at) ?? codePointAt(text, at);
+  if (csi && (head === '\u001B' || head === '\u009B')) return sequenceAt(csi, text, at) ?? codePointAt(text, at);
   return codePointAt(text, at);
 }
 
@@ -107,7 +109,7 @@ function foldUnit(value: string): string {
  * origem (`view.length === origin.length`). ASCII imprimível passa direto; o
  * resto é memoizado por chamada (o Map morre com ela).
  */
-function fold(text: string, csi: RegExp): { view: string; origin: number[] } {
+function fold(text: string, csi: RegExp | null): { view: string; origin: number[] } {
   let view = '';
   const origin: number[] = [];
   const memo = new Map<string, string>();
@@ -132,7 +134,7 @@ function fold(text: string, csi: RegExp): { view: string; origin: number[] } {
 }
 
 /** Anota em `glyphs` (início da unidade no original → glifo) os delimitadores que a leitura `csi` acha. */
-function markDelimiters(text: string, csi: RegExp, glyphs: Map<number, string>): void {
+function markDelimiters(text: string, csi: RegExp | null, glyphs: Map<number, string>): void {
   const { view, origin } = fold(text, csi);
   const atView = new Map<number, string>(); // posição na visão → glifo
   for (const m of view.matchAll(FENCE_TAG)) {
@@ -146,24 +148,53 @@ function markDelimiters(text: string, csi: RegExp, glyphs: Map<number, string>):
   }
 }
 
+/** CSIs (leitura inteira) com uma troca DENTRO: o ESC/C1 deles vira U+241B e o CSI deixa de existir. */
+function brokenSequences(text: string, ordered: Array<[number, string]>): Array<[number, string]> {
+  const broken = new Set<number>();
+  const spans = text.matchAll(CSI_SPANS);
+  let span = spans.next();
+  for (const [at] of ordered) {
+    while (!span.done && span.value.index + span.value[0].length <= at) span = spans.next();
+    if (!span.done && span.value.index < at) broken.add(span.value.index);
+  }
+  return [...broken].map((at) => [at, '\u241B']);
+}
+
+/** Uma passada: detecta nas leituras e troca os delimitadores (e o ESC/C1 dos CSIs atingidos). */
+function swapDelimiters(text: string): string {
+  const glyphs = new Map<number, string>(); // início da unidade no original → glifo
+  markDelimiters(text, CSI_FULL, glyphs);
+  if (HAS_CSI.test(text)) {
+    markDelimiters(text, CSI_INTRO, glyphs);
+    markDelimiters(text, null, glyphs);
+  }
+  if (glyphs.size === 0) return text;
+  const ordered = [...glyphs].sort(([a], [b]) => a - b);
+  const swaps = [...ordered, ...brokenSequences(text, ordered)].sort(([a], [b]) => a - b);
+  let out = '';
+  let cursor = 0;
+  for (const [at, glyph] of swaps) {
+    if (at < cursor) continue; // unidade já trocada
+    out += text.slice(cursor, at) + glyph;
+    cursor = at + unitAt(text, at, null).length;
+  }
+  return out + text.slice(cursor);
+}
+
 /**
  * Neutraliza tentativas de abrir ou fechar a fence dentro do conteúdo.
+ *
+ * Com sequências de terminal, quebrar um CSI muda a leitura dos vizinhos; uma
+ * passada confere a saída e, se ainda houver tag, todo ESC/C1 vira U+241B e a
+ * troca roda sobre o texto sem sequências (uma leitura só). No máximo três
+ * passadas lineares, sem laço até ponto fixo.
  *
  * @param text - Conteúdo bruto derivado do Redmine.
  * @returns O mesmo texto, com os delimitadores de cada tag trocados por U+2039/U+203A.
  */
 export function neutralizeFence(text: string): string {
   if (!MAY_OPEN.test(text)) return text;
-  const glyphs = new Map<number, string>();
-  markDelimiters(text, CSI_FULL, glyphs);
-  if (HAS_CSI.test(text)) markDelimiters(text, CSI_INTRO, glyphs);
-  if (glyphs.size === 0) return text;
-  let out = '';
-  let cursor = 0;
-  for (const [at, glyph] of [...glyphs].sort(([a], [b]) => a - b)) {
-    if (at < cursor) continue; // unidade já trocada
-    out += text.slice(cursor, at) + glyph;
-    cursor = at + unitAt(text, at, CSI_INTRO).length;
-  }
-  return out + text.slice(cursor);
+  const out = swapDelimiters(text);
+  if (out === text || !HAS_CSI.test(text) || swapDelimiters(out) === out) return out;
+  return swapDelimiters(text.replace(ESC_OR_C1, '\u241B'));
 }

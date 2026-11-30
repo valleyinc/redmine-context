@@ -1,41 +1,48 @@
 /**
  * Neutralização de fuga da fence `<untrusted-content>` (ADR-006, decisão 2).
  *
- * A detecção roda numa visão dobrada do texto, unidade a unidade (code point,
- * entidade HTML ou sequência ANSI); a troca acontece no texto ORIGINAL e só nos
- * delimitadores da tag casada: `<` vira `‹` (U+2039) e `>` vira `›` (U+203A).
+ * A detecção roda em visões dobradas do texto, unidade a unidade (code point,
+ * entidade HTML ou sequência de terminal); a troca acontece no texto ORIGINAL e
+ * só nos delimitadores da tag casada: `<` vira U+2039 e `>` vira U+203A (aspas angulares simples).
  * A normalização serve só para detectar: aplicada à saída, mudaria texto
  * legítimo (m², ﬁ, katakana de meia largura) e divergiria do bundle JSON.
  */
 
 /** Entidades nomeadas decodificadas: delimitadores e as invisíveis, de espaço ou de hífen. */
 const NAMED = {
-  lt: '<', gt: '>', sol: '/', nvlt: '<', nvgt: '>', // nvlt/nvgt trazem U+20D2, que a dobra descartaria
+  lt: '<', gt: '>', sol: '/', bsol: '\\', nvlt: '<', nvgt: '>', // nvlt/nvgt trazem U+20D2, que a dobra descartaria
   shy: '', zerowidthspace: '', zwj: '', zwnj: '', nobreak: '', // invisíveis
-  tab: '\t', nbsp: ' ', hyphen: '-', dash: '-', minus: '-',
+  tab: '\t', newline: '\n', nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ', hyphen: '-', dash: '-', minus: '-',
 } as const;
 /** Entidade nomeada ou numérica; `;` opcional, como os navegadores aceitam. Linear: uma varredura por `&`. */
 const ENTITY = new RegExp(`&(?:(${Object.keys(NAMED).join('|')})|#(x[0-9a-f]+|\\d+));?`, 'iy');
-/** Sequência CSI do terminal (`ESC [ ... m` e afins): invisível num terminal. */
-const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
+/** Leituras de uma sequência de terminal: some a CSI inteira (o que o terminal pinta) ou só o introdutor (o que o LLM lê). */
+const CSI_FULL = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
+const CSI_INTRO = /\u001B\[|\u009B/y;
+const HAS_CSI = /[\u001B\u009B]/;
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
 const DROP = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu;
-const HYPHEN = /[\p{Pd}−]/gu;
-/** Sósias das letras de "untrusted-content", da barra e do espaço (cirílico, grego, armênio). */
-const LOOKALIKES = new Map<string, string>([
-  ...[...'еЕΕ'].map((c) => [c, 'e'] as const),
-  ...[...'оОοΟօ'].map((c) => [c, 'o'] as const),
-  ...[...'сСϲϹ'].map((c) => [c, 'c'] as const),
-  ...[...'ѕЅ'].map((c) => [c, 's'] as const),
-  ...[...'υս'].map((c) => [c, 'u'] as const),
-  ...[...'ոΝ'].map((c) => [c, 'n'] as const),
-  ...[...'ТΤ'].map((c) => [c, 't'] as const),
-  ['ԁ', 'd'],
-  ...[...'⁄∕⧸'].map((c) => [c, '/'] as const),
-  ['⠀', ' '],
-]);
+const HYPHEN = /\p{Pd}/gu;
+/** Sósias das letras do nome, da barra, de traços e do espaço. PARCIAL: o resto é risco aceito (ADR-006). */
+const LOOKALIKES = new Map<string, string>();
+for (const [ascii, lookalikes] of Object.entries({
+  e: '\u0435\u0415\u0395\u04BD\uA4F0\u1D07', // cirílico, grego, Lisu, versalete
+  o: '\u043E\u041E\u03BF\u039F\u0585\u2C9F\uA4F3\u1D0F', // cirílico, grego, armênio, copta, Lisu, versalete
+  c: '\u0441\u0421\u03F2\u03F9\uA4DA\u1D04',
+  s: '\u0455\u0405\uA731\uA4E2',
+  u: '\u03C5\u057D\uA4F4\u1D1C',
+  n: '\u0578\u039D\uA4E0\u0274',
+  t: '\u0422\u03A4\uA4D4\u1D1B\u0167',
+  r: '\u0433\uA4E3\u0280',
+  d: '\u0501\uA4D3\u1D05',
+  '-': '\u2212\u2043\u2796\u203E\u2500\u30FC\u4E00', // menos, traços que não são Pd, katakana U+30FC, ideograma U+4E00
+  '/': '\u2044\u2215\u29F8\u2571\u27CB',
+  ' ': '\u2800', // braille em branco
+})) {
+  for (const c of lookalikes) LOOKALIKES.set(c, ascii);
+}
 /** Só estes produzem `<` na visão dobrada: atalho para o texto comum. */
-const MAY_OPEN = /[<&≮﹤＜]/;
+const MAY_OPEN = /[<&\u226E\uFE64\uFF1C]/;
 /**
  * Regex do D4 sem o `\s*\/?\s*` (quadrático numa sequência de espaços), aceitando
  * barras repetidas e `\` (a forma `<\/` do JSON), `[^<>]` (um `<` interno abre o
@@ -61,10 +68,10 @@ function entityAt(text: string, at: number): Unit | null {
   return { value: String.fromCodePoint(cp), length: raw.length };
 }
 
-/** Sequência CSI em `at`, ou null: some da visão. */
-function csiAt(text: string, at: number): Unit | null {
-  CSI.lastIndex = at;
-  const m = CSI.exec(text);
+/** Sequência de terminal em `at` segundo a leitura `csi`, ou null: some da visão. */
+function sequenceAt(csi: RegExp, text: string, at: number): Unit | null {
+  csi.lastIndex = at;
+  const m = csi.exec(text);
   return m ? { value: '', length: m[0].length } : null;
 }
 
@@ -75,18 +82,24 @@ function codePointAt(text: string, at: number): Unit {
   return { value: text.slice(at, at + length), length };
 }
 
-function unitAt(text: string, at: number): Unit {
+/** Unidade em `at`: entidade, sequência de terminal (leitura `csi`) ou code point. */
+function unitAt(text: string, at: number, csi: RegExp): Unit {
   const head = text[at];
   if (head === '&') return entityAt(text, at) ?? codePointAt(text, at);
-  if (head === '\u001B' || head === '\u009B') return csiAt(text, at) ?? codePointAt(text, at);
+  if (head === '\u001B' || head === '\u009B') return sequenceAt(csi, text, at) ?? codePointAt(text, at);
   return codePointAt(text, at);
 }
 
-/** Dobra de uma unidade: NFKD → sem DROP → hífens e sósias para ASCII. */
-function foldUnit(value: string): string {
+/** Troca cada sósia pelo ASCII que ele imita. */
+function unmask(value: string): string {
   let out = '';
-  for (const c of value.normalize('NFKD').replace(DROP, '').replace(HYPHEN, '-')) out += LOOKALIKES.get(c) ?? c;
+  for (const c of value) out += LOOKALIKES.get(c) ?? c;
   return out;
+}
+
+/** Dobra de uma unidade: sósias → NFKD → sem DROP → hífens → sósias de novo (a NFKD desmonta U+203E em espaço + marca). */
+function foldUnit(value: string): string {
+  return unmask(unmask(value).normalize('NFKD').replace(DROP, '').replace(HYPHEN, '-'));
 }
 
 /**
@@ -94,7 +107,7 @@ function foldUnit(value: string): string {
  * origem (`view.length === origin.length`). ASCII imprimível passa direto; o
  * resto é memoizado por chamada (o Map morre com ela).
  */
-function fold(text: string): { view: string; origin: number[] } {
+function fold(text: string, csi: RegExp): { view: string; origin: number[] } {
   let view = '';
   const origin: number[] = [];
   const memo = new Map<string, string>();
@@ -105,9 +118,12 @@ function fold(text: string): { view: string; origin: number[] } {
       origin.push(i++);
       continue;
     }
-    const unit = unitAt(text, i);
+    const unit = unitAt(text, i, csi);
     let folded = memo.get(unit.value);
-    if (folded === undefined) memo.set(unit.value, (folded = foldUnit(unit.value)));
+    if (folded === undefined) {
+      folded = foldUnit(unit.value);
+      memo.set(unit.value, folded);
+    }
     view += folded;
     for (let k = 0; k < folded.length; k++) origin.push(i);
     i += unit.length;
@@ -115,28 +131,39 @@ function fold(text: string): { view: string; origin: number[] } {
   return { view, origin };
 }
 
+/** Anota em `glyphs` (início da unidade no original → glifo) os delimitadores que a leitura `csi` acha. */
+function markDelimiters(text: string, csi: RegExp, glyphs: Map<number, string>): void {
+  const { view, origin } = fold(text, csi);
+  const atView = new Map<number, string>(); // posição na visão → glifo
+  for (const m of view.matchAll(FENCE_TAG)) {
+    atView.set(m.index, '\u2039');
+    if (m[0].endsWith('>')) atView.set(m.index + m[0].length - 1, '\u203A');
+  }
+  if (atView.size === 0) return;
+  for (const [pos, at] of origin.entries()) {
+    const glyph = atView.get(pos);
+    if (glyph !== undefined) glyphs.set(at, glyph);
+  }
+}
+
 /**
  * Neutraliza tentativas de abrir ou fechar a fence dentro do conteúdo.
  *
  * @param text - Conteúdo bruto derivado do Redmine.
- * @returns O mesmo texto, com os delimitadores de cada tag trocados por `‹`/`›`.
+ * @returns O mesmo texto, com os delimitadores de cada tag trocados por U+2039/U+203A.
  */
 export function neutralizeFence(text: string): string {
   if (!MAY_OPEN.test(text)) return text;
-  const { view, origin } = fold(text);
-  const glyphAt = new Map<number, string>(); // posição na visão → glifo
-  for (const m of view.matchAll(FENCE_TAG)) {
-    glyphAt.set(m.index, '‹');
-    if (m[0].endsWith('>')) glyphAt.set(m.index + m[0].length - 1, '›');
-  }
-  if (glyphAt.size === 0) return text;
+  const glyphs = new Map<number, string>();
+  markDelimiters(text, CSI_FULL, glyphs);
+  if (HAS_CSI.test(text)) markDelimiters(text, CSI_INTRO, glyphs);
+  if (glyphs.size === 0) return text;
   let out = '';
   let cursor = 0;
-  for (const [pos, at] of origin.entries()) {
-    const glyph = glyphAt.get(pos);
-    if (glyph === undefined || at < cursor) continue; // at < cursor: unidade já trocada
+  for (const [at, glyph] of [...glyphs].sort(([a], [b]) => a - b)) {
+    if (at < cursor) continue; // unidade já trocada
     out += text.slice(cursor, at) + glyph;
-    cursor = at + unitAt(text, at).length;
+    cursor = at + unitAt(text, at, CSI_INTRO).length;
   }
   return out + text.slice(cursor);
 }

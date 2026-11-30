@@ -27,11 +27,13 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    NFKC e cobre atributos, sinais de menor e maior de largura cheia, entidades HTML e
    caracteres de largura zero.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
-   `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre uma visão só de detecção (NFKD sem
-   `\p{M}`, sem Cc/Cf exceto `\t\n\r` e sem sequências ANSI, hífens `\p{Pd}` e `−` como `-`,
-   sósias de letras e barras); desvios do texto acima: `>` opcional, `[^<>]`, barras repetidas e
-   `\`, NFKD no lugar de NFKC. O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`.
-   Entidade em dois níveis (`&amp;lt;`) é risco aceito.
+   `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
+   `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI
+   têm duas leituras, a CSI inteira some ou só o introdutor some, e vale o que qualquer uma achar.
+   Desvios do texto acima: `>` opcional, `[^<>]`, barras repetidas e `\`, NFKD no lugar de NFKC.
+   O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`. O mapa de sósias é PARCIAL
+   (letras do nome, barras, traços e espaço já encontrados); sósia fora dele e entidade em dois
+   níveis (`&amp;lt;`) são riscos aceitos.
 3. **Dois níveis de confiança**: nomes de enumerações que só o admin define (status, tracker,
    prioridade) podem ficar fora da fence. Nomes que usuários ou gerentes editam (usuário,
    projeto, versão, categoria, custom field) passam por sanitização (uma linha, sem caracteres

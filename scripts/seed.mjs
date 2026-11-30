@@ -3,11 +3,15 @@
 //
 // seed.mjs — Seed de fixtures ricas no Redmine via REST API.
 //
-// Cria 1 projeto (identifier fixo `rc-fixtures`) e 3 issues enriquecidas.
+// Cria 1 projeto (identifier fixo `rc-fixtures`), 3 issues base enriquecidas e
+// issues temáticas para o histórico (ver as fixtures abaixo).
 // É idempotente: cada recurso é verificado via GET antes de qualquer POST/PUT,
 // então re-execuções não duplicam nada (nem journals, relations ou anexos).
-// Ao final, asserções via GET validam as contagens e o processo sai com código
-// != 0 se algo estiver errado.
+// Projeto e journal usam a idempotência por marca de scripts/lib/seed-helpers.mjs.
+// Ao final, asserções via GET validam as contagens, a matriz completa
+// (scripts/lib/seed-matrix.mjs) confere cada caso do plano e o processo sai com
+// código != 0 se algo estiver errado. A linha `contagens:` é a que o CI compara
+// entre duas execuções seguidas (scripts/ci-e2e-up.sh).
 //
 // Fixtures geradas (o que cada issue ganha):
 //   issue base 1 → journal (comentário), custom field Severidade=Alta,
@@ -19,6 +23,8 @@
 //                  alvo da relation vinda da issue base 1.
 //   issue base 3 → journal (comentário), custom field Severidade=Baixa,
 //                  é FILHA (child) da issue base 1.
+//   trocas de estado → status/tracker/prioridade (scripts/lib/seed-changes.mjs).
+//   anexos no histórico → anexo adicionado e removido (scripts/lib/seed-attachments.mjs).
 //
 // O custom field 'Severidade' (list) não é criável pela REST API
 // (POST /custom_fields.json não existe), então é criado via SQL idempotente no
@@ -35,15 +41,14 @@
 //
 // Infra script (fora de src/): não usa console. Loga em stderr via helper.
 
-import { existsSync, readFileSync } from 'node:fs';
-
-/** Loga uma linha em stderr (o eslint proíbe console; isto é script de infra). */
-const log = (msg) => process.stderr.write(`[seed] ${msg}\n`);
-
-const BASE = (process.env.REDMINE_URL ?? 'http://localhost:3080').replace(/\/+$/, '');
-const USER = process.env.REDMINE_ADMIN_USER ?? 'admin';
-const PASS = process.env.REDMINE_ADMIN_PASSWORD ?? 'admin';
-const AUTH = 'Basic ' + Buffer.from(`${USER}:${PASS}`).toString('base64');
+import { BASE, USER, api, ensureByMarker, getIssue, log, putIssue } from './lib/seed-helpers.mjs';
+import { ensureAttachmentHistory, ensureFixtureAttachments } from './lib/seed-attachments.mjs';
+import { assertStateChanges, ensureStateChanges } from './lib/seed-changes.mjs';
+import { ensureUnlinkedCustomField } from './lib/seed-cf-unlinked.mjs';
+import { assertProjectFixtures, ensureProjectFixtures } from './lib/seed-projects.mjs';
+import { assertSeedMatrix } from './lib/seed-matrix.mjs';
+import { assertSeedUsers, ensureSeedUsers } from './lib/seed-users.mjs';
+import { seedMoves } from './lib/seed-moves.mjs';
 
 const PROJECT_ID = 'rc-fixtures';
 const PROJECT_NAME = 'RC Fixtures';
@@ -51,12 +56,6 @@ const PROJECT_NAME = 'RC Fixtures';
 const CUSTOM_FIELD_NAME = 'Severidade';
 // Prefixo que marca um journal criado pelo seed (chave de idempotência).
 const JOURNAL_MARKER = '[seed]';
-const ATTACH_FILENAME = 'fixture-note.txt';
-// Anexo de imagem (print de stack trace) — dá ao OCR material real para extrair.
-// Versionado no repo; gerado por `demo/make-fixture-image.py`. Ausente => o seed
-// apenas avisa e segue (degradação graciosa; nenhuma asserção depende dele).
-const ATTACH_IMAGE_FILENAME = 'fixture-error.png';
-const ATTACH_IMAGE_PATH = new URL('../demo/fixture-error.png', import.meta.url);
 
 /**
  * Fixtures determinísticas: `subject` é a chave de idempotência; `severity` e
@@ -84,35 +83,6 @@ const ISSUES = [
 ];
 
 /**
- * Chama a REST API do Redmine com Basic auth.
- * @param {string} method
- * @param {string} path
- * @param {unknown} [body]
- * @returns {Promise<{ status: number, ok: boolean, json: any, text: string }>}
- */
-async function api(method, path, body) {
-  const res = await fetch(BASE + path, {
-    method,
-    headers: {
-      Authorization: AUTH,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-  }
-  return { status: res.status, ok: res.ok, json, text };
-}
-
-/**
  * Preflight: falha alto se a auth admin não funciona.
  *
  * O ambiente (docker/docker-compose.yml) já deixa a API utilizável sem passo
@@ -132,46 +102,43 @@ async function preflightAuth() {
   log(`preflight ok: autenticado como ${me.json.user.login} (id ${me.json.user.id})`);
 }
 
-/** Garante o projeto `rc-fixtures` (GET antes de POST). */
+/** Garante o projeto `rc-fixtures` (marca = identifier). */
 async function ensureProject() {
-  const got = await api('GET', `/projects/${PROJECT_ID}.json`);
-  if (got.status === 200) {
-    log(`projeto ${PROJECT_ID} já existe (id ${got.json?.project?.id})`);
-    return;
-  }
-  if (got.status !== 404) {
-    throw new Error(`GET projeto inesperado: status ${got.status} — ${got.text}`);
-  }
-  const created = await api('POST', '/projects.json', {
-    project: {
-      name: PROJECT_NAME,
-      identifier: PROJECT_ID,
-      description: 'Projeto de fixtures do redmine-context (seed base M1-02.2).',
-      is_public: true,
-    },
+  await ensureByMarker('project', PROJECT_ID, async () => {
+    const created = await api('POST', '/projects.json', {
+      project: {
+        name: PROJECT_NAME,
+        identifier: PROJECT_ID,
+        description: 'Projeto de fixtures do redmine-context (seed base M1-02.2).',
+        is_public: true,
+      },
+    });
+    if (created.status !== 201) {
+      throw new Error(`POST projeto falhou: status ${created.status} — ${created.text}`);
+    }
+    return created.json?.project;
   });
-  if (created.status !== 201) {
-    throw new Error(`POST projeto falhou: status ${created.status} — ${created.text}`);
-  }
-  log(`projeto ${PROJECT_ID} criado (id ${created.json?.project?.id})`);
 }
 
 /**
- * Lista os subjects das issues do projeto (todas as páginas necessárias).
- * @returns {Promise<Set<string>>}
+ * Ids das issues do projeto por subject (chave de idempotência das issues).
+ * @returns {Promise<Map<string, number>>}
  */
-async function existingSubjects() {
+async function issueIdsBySubject() {
   const got = await api('GET', `/issues.json?project_id=${PROJECT_ID}&status_id=*&limit=100`);
   if (got.status !== 200) {
     throw new Error(`GET issues falhou: status ${got.status} — ${got.text}`);
   }
-  const list = Array.isArray(got.json?.issues) ? got.json.issues : [];
-  return new Set(list.map((/** @type {{ subject: string }} */ i) => i.subject));
+  const ids = new Map();
+  for (const issue of got.json?.issues ?? []) {
+    ids.set(issue.subject, issue.id);
+  }
+  return ids;
 }
 
 /** Garante as 3 issues fixas (busca por subject antes de criar). */
 async function ensureIssues() {
-  const present = await existingSubjects();
+  const present = await issueIdsBySubject();
   for (const issue of ISSUES) {
     if (present.has(issue.subject)) {
       log(`issue já existe: "${issue.subject}"`);
@@ -192,39 +159,20 @@ async function ensureIssues() {
 }
 
 /**
- * GET de uma issue com includes opcionais (ex.: 'journals,attachments').
- * @param {number} id
- * @param {string} [include]
- * @returns {Promise<any>} objeto `issue`
- */
-async function getIssue(id, include) {
-  const q = include ? `?include=${include}` : '';
-  const got = await api('GET', `/issues/${id}.json${q}`);
-  if (got.status !== 200) {
-    throw new Error(`GET issue ${id} falhou: status ${got.status} — ${got.text}`);
-  }
-  return got.json.issue;
-}
-
-/**
  * Resolve os ids das ISSUES fixas na ordem definida (casando por subject).
- * @returns {Promise<number[]>} ids alinhados ao array ISSUES
+ * @returns {Promise<[number, number, number]>} ids alinhados ao array ISSUES
  */
 async function resolveIssueIds() {
-  const got = await api('GET', `/issues.json?project_id=${PROJECT_ID}&status_id=*&limit=100`);
-  if (got.status !== 200) {
-    throw new Error(`GET issues falhou: status ${got.status} — ${got.text}`);
-  }
-  const bySubject = new Map(
-    (got.json?.issues ?? []).map((/** @type {{ subject: string, id: number }} */ i) => [i.subject, i.id]),
-  );
-  return ISSUES.map((issue) => {
+  const bySubject = await issueIdsBySubject();
+  const ids = ISSUES.map((issue) => {
     const id = bySubject.get(issue.subject);
     if (typeof id !== 'number') {
       throw new Error(`não achei o id da issue "${issue.subject}" para enriquecer`);
     }
     return id;
   });
+  // ISSUES tem 3 entradas e cada id passou pelo typeof acima.
+  return /** @type {[number, number, number]} */ (ids);
 }
 
 /** Descobre o id do custom field 'Severidade' (criado via SQL no one-shot). */
@@ -243,28 +191,6 @@ async function severidadeFieldId() {
 }
 
 /**
- * Adiciona um comentário (journal) via PUT notes — só se ainda não houver um
- * journal do seed (marcado por JOURNAL_MARKER). Idempotente.
- * @param {number} id
- * @param {string} note
- */
-async function ensureJournal(id, note) {
-  const issue = await getIssue(id, 'journals');
-  const has = (issue.journals ?? []).some(
-    (/** @type {{ notes?: string }} */ j) => typeof j.notes === 'string' && j.notes.includes(JOURNAL_MARKER),
-  );
-  if (has) {
-    log(`issue ${id}: journal já presente`);
-    return;
-  }
-  const put = await api('PUT', `/issues/${id}.json`, { issue: { notes: note } });
-  if (put.status !== 204 && put.status !== 200) {
-    throw new Error(`PUT journal issue ${id} falhou: status ${put.status} — ${put.text}`);
-  }
-  log(`issue ${id}: journal criado`);
-}
-
-/**
  * Define o valor do custom field Severidade se ainda não estiver no valor
  * esperado. Idempotente.
  * @param {number} id
@@ -278,10 +204,7 @@ async function ensureCustomField(id, fieldId, value) {
     log(`issue ${id}: Severidade já = ${value}`);
     return;
   }
-  const put = await api('PUT', `/issues/${id}.json`, { issue: { custom_fields: [{ id: fieldId, value }] } });
-  if (put.status !== 204 && put.status !== 200) {
-    throw new Error(`PUT custom field issue ${id} falhou: status ${put.status} — ${put.text}`);
-  }
+  await putIssue(id, { custom_fields: [{ id: fieldId, value }] }, 'custom field');
   log(`issue ${id}: Severidade = ${value}`);
 }
 
@@ -296,10 +219,7 @@ async function ensureParent(childId, parentId) {
     log(`issue ${childId}: parent já = ${parentId}`);
     return;
   }
-  const put = await api('PUT', `/issues/${childId}.json`, { issue: { parent_issue_id: parentId } });
-  if (put.status !== 204 && put.status !== 200) {
-    throw new Error(`PUT parent issue ${childId} falhou: status ${put.status} — ${put.text}`);
-  }
+  await putIssue(childId, { parent_issue_id: parentId }, 'parent');
   log(`issue ${childId}: parent = ${parentId}`);
 }
 
@@ -333,57 +253,6 @@ async function ensureRelation(fromId, toId, type) {
 }
 
 /**
- * Faz upload de bytes (octet-stream) e retorna o token.
- * @param {Buffer} bytes
- * @returns {Promise<string>}
- */
-async function uploadBytes(bytes) {
-  const res = await fetch(BASE + '/uploads.json', {
-    method: 'POST',
-    headers: {
-      Authorization: AUTH,
-      'Content-Type': 'application/octet-stream',
-      Accept: 'application/json',
-    },
-    body: bytes,
-  });
-  const text = await res.text();
-  if (res.status !== 201) {
-    throw new Error(`POST upload falhou: status ${res.status} — ${text}`);
-  }
-  const token = text ? JSON.parse(text)?.upload?.token : null;
-  if (!token) {
-    throw new Error('POST upload não retornou token');
-  }
-  return token;
-}
-
-/**
- * Anexa um arquivo à issue, se ainda não houver um com esse nome.
- * Idempotente (só faz upload quando vai realmente anexar).
- * @param {number} id
- * @param {string} filename
- * @param {Buffer} bytes
- * @param {string} [contentType] default 'text/plain'
- */
-async function ensureAttachment(id, filename, bytes, contentType = 'text/plain') {
-  const issue = await getIssue(id, 'attachments');
-  const has = (issue.attachments ?? []).some((/** @type {{ filename: string }} */ a) => a.filename === filename);
-  if (has) {
-    log(`issue ${id}: anexo ${filename} já presente`);
-    return;
-  }
-  const token = await uploadBytes(bytes);
-  const put = await api('PUT', `/issues/${id}.json`, {
-    issue: { uploads: [{ token, filename, content_type: contentType }] },
-  });
-  if (put.status !== 204 && put.status !== 200) {
-    throw new Error(`PUT anexo issue ${id} falhou: status ${put.status} — ${put.text}`);
-  }
-  log(`issue ${id}: anexo ${filename} criado`);
-}
-
-/**
  * Enriquece as 3 issues com journals, custom fields, parent/child, relation e
  * anexo — tudo idempotente. Ver o mapa de fixtures no topo do arquivo.
  * @param {number[]} ids ids alinhados ao array ISSUES
@@ -404,7 +273,10 @@ async function enrichIssues(ids) {
     if (id === undefined || fx === undefined) {
       continue;
     }
-    await ensureJournal(id, `${JOURNAL_MARKER} ${fx.note}`);
+    // Journal do seed = notes começando com JOURNAL_MARKER.
+    await ensureByMarker('journal', JOURNAL_MARKER, async () => {
+      await putIssue(id, { notes: `${JOURNAL_MARKER} ${fx.note}` }, 'journal');
+    }, id);
     await ensureCustomField(id, fieldId, fx.severity);
   }
 
@@ -412,20 +284,8 @@ async function enrichIssues(ids) {
   await ensureParent(id3, id1);
   await ensureRelation(id1, id2, 'relates');
 
-  // Anexo de texto na issue 1.
-  await ensureAttachment(
-    id1,
-    ATTACH_FILENAME,
-    Buffer.from('Anexo de fixture gerado pelo seed (rc-fixtures).\n', 'utf8'),
-  );
-
-  // Anexo de imagem na issue 1 (material do OCR). Opcional: se o arquivo não
-  // estiver presente, avisa e segue — nenhuma asserção depende dele.
-  if (existsSync(ATTACH_IMAGE_PATH)) {
-    await ensureAttachment(id1, ATTACH_IMAGE_FILENAME, readFileSync(ATTACH_IMAGE_PATH), 'image/png');
-  } else {
-    log(`aviso: ${ATTACH_IMAGE_FILENAME} não encontrado — anexo de imagem pulado`);
-  }
+  // Anexos de texto e imagem na issue 1 (scripts/lib/seed-attachments.mjs).
+  await ensureFixtureAttachments(id1);
 }
 
 /**
@@ -492,10 +352,20 @@ async function main() {
   log(`alvo: ${BASE} (usuário ${USER})`);
   await preflightAuth();
   await ensureProject();
+  await ensureProjectFixtures();
   await ensureIssues();
   const ids = await resolveIssueIds();
   await enrichIssues(ids);
+  await ensureStateChanges(PROJECT_ID);
+  await ensureAttachmentHistory(PROJECT_ID);
+  const seedUserIds = await ensureSeedUsers(PROJECT_ID, ids[1]);
   const total = await assertSeed();
+  await assertProjectFixtures();
+  await assertSeedUsers(PROJECT_ID, seedUserIds);
+  await assertStateChanges(PROJECT_ID);
+  await seedMoves();
+  await ensureUnlinkedCustomField(PROJECT_ID);
+  log(`contagens: ${JSON.stringify(await assertSeedMatrix())}`);
   log(`seed concluído. issues no projeto: ${total}`);
 }
 

@@ -32,6 +32,8 @@ const settingsMock = {
   getInstanceUrl: vi.fn().mockResolvedValue(undefined),
   setInstanceUrl: vi.fn().mockResolvedValue(undefined),
   clearInstanceUrl: vi.fn().mockResolvedValue(undefined),
+  getPaletteId: vi.fn().mockResolvedValue(undefined),
+  setPaletteId: vi.fn().mockResolvedValue(undefined),
 } satisfies SettingsStore;
 
 const BASE_URL = 'https://redmine.example';

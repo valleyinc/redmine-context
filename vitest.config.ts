@@ -12,7 +12,10 @@ export default defineConfig({
     fileParallelism: false,
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.{ts,tsx}'],
+      // scripts/lib entra no threshold desde o gap #320 (seed, E2E e gravação
+      // de fixtures), com piso próprio de 90 além do global (#343). Em e2e-shared.mjs
+      // só o cliente MCP stdio real fica fora, via comentário v8 ignore no código.
+      include: ['src/**/*.{ts,tsx}', 'scripts/lib/**/*.mjs'],
       // Arquivos só de tipos/interfaces não têm código executável; o v8 os conta
       // como 0% e polui o relatório (gap #87, NIT). Sem impacto no threshold real.
       exclude: ['src/**/types.ts'],
@@ -21,6 +24,7 @@ export default defineConfig({
         functions: 80,
         branches: 80,
         statements: 80,
+        'scripts/lib/**': { lines: 90, functions: 90, branches: 90, statements: 90 },
       },
     },
   },

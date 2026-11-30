@@ -1,0 +1,2284 @@
+{
+  "schemaVersion": "1.0",
+  "synthetic": true,
+  "generatedWith": "scripts/synthetic-fixtures.mjs",
+  "derivedFrom": "tests/fixtures/redmine-e2e/interactions.json",
+  "note": "SINTÉTICO: NÃO é gravação de Redmine 4.x/5.x real (#262). Derivado da gravação 6.x tests/fixtures/redmine-e2e/interactions.json por scripts/lib/synthetic-variants.mjs: 4.x modela o 4.0 e 5.x o 5.0, sem os campos que entraram depois (fonte de cada um no gerador); digest fora de todo anexo; no 4.x as memberships dos projetos do seed dão 403 (não-admin sem manage_members). Regerar depois de regravar a 6.x: npm run synthetic:fixtures.",
+  "baseUrl": "https://redmine.example",
+  "baseIssueIds": [
+    1,
+    2,
+    3
+  ],
+  "attachment": {
+    "issueId": 1,
+    "attachmentId": 1,
+    "filename": "fixture-note.txt",
+    "downloadPath": "/attachments/download/1/fixture-note.txt"
+  },
+  "interactions": [
+    {
+      "synthetic": "4.x",
+      "case": "detalhe da issue base 1",
+      "method": "GET",
+      "path": "/issues/1.json",
+      "query": {
+        "include": "journals,attachments,relations,children"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue": {
+          "id": 1,
+          "project": {
+            "id": 1,
+            "name": "RC Fixtures"
+          },
+          "tracker": {
+            "id": 1,
+            "name": "Bug"
+          },
+          "status": {
+            "id": 1,
+            "name": "New"
+          },
+          "priority": {
+            "id": 2,
+            "name": "Normal"
+          },
+          "author": {
+            "id": 1,
+            "name": "Redmine Admin"
+          },
+          "subject": "RC Fixture: issue base 1",
+          "description": "Issue base 1 gerada pelo seed (rc-fixtures). Texto simples para smoke tests.",
+          "start_date": "2026-01-01",
+          "due_date": null,
+          "done_ratio": 0,
+          "is_private": false,
+          "estimated_hours": null,
+          "total_estimated_hours": 0,
+          "spent_hours": 0,
+          "total_spent_hours": 0,
+          "custom_fields": [
+            {
+              "id": 1,
+              "name": "Severidade",
+              "value": "Alta"
+            }
+          ],
+          "created_on": "2026-01-01T00:01:00Z",
+          "updated_on": "2026-01-01T00:02:00Z",
+          "closed_on": null,
+          "children": [
+            {
+              "id": 3,
+              "tracker": {
+                "id": 1,
+                "name": "Bug"
+              },
+              "subject": "RC Fixture: issue base 3"
+            }
+          ],
+          "attachments": [
+            {
+              "id": 1,
+              "filename": "fixture-note.txt",
+              "filesize": 49,
+              "content_type": "text/plain",
+              "description": "",
+              "content_url": "https://redmine.example/attachments/download/1/fixture-note.txt",
+              "author": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "created_on": "2026-01-01T00:01:00Z"
+            },
+            {
+              "id": 2,
+              "filename": "fixture-error.png",
+              "filesize": 39258,
+              "content_type": "image/png",
+              "description": "",
+              "content_url": "https://redmine.example/attachments/download/2/fixture-error.png",
+              "thumbnail_url": "https://redmine.example/attachments/thumbnail/2",
+              "author": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "created_on": "2026-01-01T00:02:00Z"
+            }
+          ],
+          "relations": [
+            {
+              "id": 1,
+              "issue_id": 1,
+              "issue_to_id": 2,
+              "relation_type": "relates",
+              "delay": null
+            }
+          ],
+          "journals": [
+            {
+              "id": 1,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).",
+              "created_on": "2026-01-01T00:01:00Z",
+              "private_notes": false,
+              "details": []
+            },
+            {
+              "id": 2,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:02:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "cf",
+                  "name": "1",
+                  "old_value": "",
+                  "new_value": "Alta"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:08:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attr",
+                  "name": "child_id",
+                  "old_value": null,
+                  "new_value": "3"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:09:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "relation",
+                  "name": "relates",
+                  "old_value": null,
+                  "new_value": "2"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:11:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attachment",
+                  "name": "1",
+                  "old_value": null,
+                  "new_value": "fixture-note.txt"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:12:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attachment",
+                  "name": "2",
+                  "old_value": null,
+                  "new_value": "fixture-error.png"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "detalhe da issue base 2",
+      "method": "GET",
+      "path": "/issues/2.json",
+      "query": {
+        "include": "journals,attachments,relations,children"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue": {
+          "id": 2,
+          "project": {
+            "id": 1,
+            "name": "RC Fixtures"
+          },
+          "tracker": {
+            "id": 1,
+            "name": "Bug"
+          },
+          "status": {
+            "id": 1,
+            "name": "New"
+          },
+          "priority": {
+            "id": 2,
+            "name": "Normal"
+          },
+          "author": {
+            "id": 1,
+            "name": "Redmine Admin"
+          },
+          "assigned_to": {
+            "id": 7,
+            "name": "Carla Seed"
+          },
+          "subject": "RC Fixture: issue base 2",
+          "description": "Issue base 2 gerada pelo seed (rc-fixtures). Descrição com **markdown** leve.",
+          "start_date": "2026-01-01",
+          "due_date": null,
+          "done_ratio": 0,
+          "is_private": false,
+          "estimated_hours": null,
+          "total_estimated_hours": null,
+          "spent_hours": 0,
+          "total_spent_hours": 0,
+          "custom_fields": [
+            {
+              "id": 1,
+              "name": "Severidade",
+              "value": "Média"
+            }
+          ],
+          "created_on": "2026-01-01T00:02:00Z",
+          "updated_on": "2026-01-01T00:03:00Z",
+          "closed_on": null,
+          "attachments": [],
+          "relations": [
+            {
+              "id": 1,
+              "issue_id": 1,
+              "issue_to_id": 2,
+              "relation_type": "relates",
+              "delay": null
+            }
+          ],
+          "journals": [
+            {
+              "id": 3,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed] Comentário de fixture na issue base 2 (alvo da relation).",
+              "created_on": "2026-01-01T00:03:00Z",
+              "private_notes": false,
+              "details": []
+            },
+            {
+              "id": 4,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:04:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "cf",
+                  "name": "1",
+                  "old_value": "",
+                  "new_value": "Média"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:10:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "relation",
+                  "name": "relates",
+                  "old_value": null,
+                  "new_value": "1"
+                }
+              ]
+            },
+            {
+              "id": 21,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed-users] Atribuída a seed-carla antes do bloqueio.",
+              "created_on": "2026-01-01T00:21:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attr",
+                  "name": "assigned_to_id",
+                  "old_value": null,
+                  "new_value": "7"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "detalhe da issue base 3",
+      "method": "GET",
+      "path": "/issues/3.json",
+      "query": {
+        "include": "journals,attachments,relations,children"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue": {
+          "id": 3,
+          "project": {
+            "id": 1,
+            "name": "RC Fixtures"
+          },
+          "tracker": {
+            "id": 1,
+            "name": "Bug"
+          },
+          "status": {
+            "id": 1,
+            "name": "New"
+          },
+          "priority": {
+            "id": 2,
+            "name": "Normal"
+          },
+          "author": {
+            "id": 1,
+            "name": "Redmine Admin"
+          },
+          "parent": {
+            "id": 1
+          },
+          "subject": "RC Fixture: issue base 3",
+          "description": "Issue base 3 gerada pelo seed (rc-fixtures). Usada para validar contagens via GET.",
+          "start_date": "2026-01-01",
+          "due_date": null,
+          "done_ratio": 0,
+          "is_private": false,
+          "estimated_hours": null,
+          "total_estimated_hours": null,
+          "spent_hours": 0,
+          "total_spent_hours": 0,
+          "custom_fields": [
+            {
+              "id": 1,
+              "name": "Severidade",
+              "value": "Baixa"
+            }
+          ],
+          "created_on": "2026-01-01T00:03:00Z",
+          "updated_on": "2026-01-01T00:04:00Z",
+          "closed_on": null,
+          "attachments": [],
+          "journals": [
+            {
+              "id": 5,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed] Comentário de fixture na issue base 3 (child da issue base 1).",
+              "created_on": "2026-01-01T00:05:00Z",
+              "private_notes": false,
+              "details": []
+            },
+            {
+              "id": 6,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:06:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "cf",
+                  "name": "1",
+                  "old_value": "",
+                  "new_value": "Baixa"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:07:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attr",
+                  "name": "parent_id",
+                  "old_value": null,
+                  "new_value": "1"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "download do anexo de texto da issue base 1",
+      "method": "GET",
+      "path": "/attachments/download/1/fixture-note.txt",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "base64",
+      "body": "QW5leG8gZGUgZml4dHVyZSBnZXJhZG8gcGVsbyBzZWVkIChyYy1maXh0dXJlcykuCg=="
+    },
+    {
+      "synthetic": "4.x",
+      "case": "enumeração de status",
+      "method": "GET",
+      "path": "/issue_statuses.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_statuses": [
+          {
+            "id": 1,
+            "name": "New",
+            "is_closed": false
+          },
+          {
+            "id": 2,
+            "name": "In Progress",
+            "is_closed": false
+          },
+          {
+            "id": 3,
+            "name": "Resolved",
+            "is_closed": false
+          },
+          {
+            "id": 4,
+            "name": "Feedback",
+            "is_closed": false
+          },
+          {
+            "id": 5,
+            "name": "Closed",
+            "is_closed": true
+          },
+          {
+            "id": 6,
+            "name": "Rejected",
+            "is_closed": true
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "enumeração de trackers",
+      "method": "GET",
+      "path": "/trackers.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "trackers": [
+          {
+            "id": 1,
+            "name": "Bug",
+            "default_status": {
+              "id": 1,
+              "name": "New"
+            }
+          },
+          {
+            "id": 2,
+            "name": "Feature",
+            "default_status": {
+              "id": 1,
+              "name": "New"
+            }
+          },
+          {
+            "id": 3,
+            "name": "Support",
+            "default_status": {
+              "id": 1,
+              "name": "New"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "enumeração de prioridades",
+      "method": "GET",
+      "path": "/enumerations/issue_priorities.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_priorities": [
+          {
+            "id": 1,
+            "name": "Low",
+            "is_default": false
+          },
+          {
+            "id": 2,
+            "name": "Normal",
+            "is_default": true
+          },
+          {
+            "id": 3,
+            "name": "High",
+            "is_default": false
+          },
+          {
+            "id": 4,
+            "name": "Urgent",
+            "is_default": false
+          },
+          {
+            "id": 5,
+            "name": "Immediate",
+            "is_default": false
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "versões do 1º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures/versions.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "versions": [
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] v1.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "created_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z"
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] v2.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "created_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "versões do 2º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures-2/versions.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "versions": [
+          {
+            "id": 3,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 v1.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "created_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z"
+          },
+          {
+            "id": 4,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 v2.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "created_on": "2026-01-01T00:04:00Z",
+            "updated_on": "2026-01-01T00:05:00Z"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "categorias do 1º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures/issue_categories.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_categories": [
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] Backend"
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] Frontend"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "categorias do 2º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures-2/issue_categories.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_categories": [
+          {
+            "id": 4,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 Docs"
+          },
+          {
+            "id": 3,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 Infra"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "usuário ativo (seed-ana)",
+      "method": "GET",
+      "path": "/users/5.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "user": {
+          "id": 5,
+          "name": "Ana Seed"
+        }
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "usuário bloqueado (seed-carla) visto pelo admin",
+      "method": "GET",
+      "path": "/users/7.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "user": {
+          "id": 7,
+          "name": "Carla Seed"
+        }
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "usuário bloqueado (seed-carla) visto por não-admin",
+      "method": "GET",
+      "path": "/users/7.json",
+      "query": {},
+      "status": 404,
+      "statusText": "Not Found",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "4.x",
+      "case": "usuário com id inexistente",
+      "method": "GET",
+      "path": "/users/999999.json",
+      "query": {},
+      "status": 404,
+      "statusText": "Not Found",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "4.x",
+      "case": "custom fields com admin",
+      "method": "GET",
+      "path": "/custom_fields.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "custom_fields": [
+          {
+            "id": 1,
+            "name": "Severidade",
+            "customized_type": "issue",
+            "field_format": "list",
+            "regexp": "",
+            "min_length": 0,
+            "max_length": 0,
+            "is_required": false,
+            "is_filter": true,
+            "searchable": true,
+            "multiple": false,
+            "default_value": "",
+            "visible": true,
+            "possible_values": [
+              {
+                "value": "Baixa",
+                "label": "Baixa"
+              },
+              {
+                "value": "Média",
+                "label": "Média"
+              },
+              {
+                "value": "Alta",
+                "label": "Alta"
+              }
+            ],
+            "trackers": [
+              {
+                "id": 1,
+                "name": "Bug"
+              },
+              {
+                "id": 2,
+                "name": "Feature"
+              },
+              {
+                "id": 3,
+                "name": "Support"
+              }
+            ],
+            "roles": []
+          },
+          {
+            "id": 2,
+            "name": "[seed] CF desvinculado",
+            "customized_type": "issue",
+            "field_format": "string",
+            "regexp": "",
+            "min_length": null,
+            "max_length": null,
+            "is_required": false,
+            "is_filter": false,
+            "searchable": false,
+            "multiple": false,
+            "default_value": null,
+            "visible": true,
+            "trackers": [],
+            "roles": []
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "custom fields sem admin",
+      "method": "GET",
+      "path": "/custom_fields.json",
+      "query": {},
+      "status": 403,
+      "statusText": "Forbidden",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "4.x",
+      "case": "assuntos das issues base numa chamada",
+      "method": "GET",
+      "path": "/issues.json",
+      "query": {
+        "issue_id": "1,2,3",
+        "status_id": "*"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issues": [
+          {
+            "id": 3,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "tracker": {
+              "id": 1,
+              "name": "Bug"
+            },
+            "status": {
+              "id": 1,
+              "name": "New"
+            },
+            "priority": {
+              "id": 2,
+              "name": "Normal"
+            },
+            "author": {
+              "id": 1,
+              "name": "Redmine Admin"
+            },
+            "parent": {
+              "id": 1
+            },
+            "subject": "RC Fixture: issue base 3",
+            "description": "Issue base 3 gerada pelo seed (rc-fixtures). Usada para validar contagens via GET.",
+            "start_date": "2026-01-01",
+            "due_date": null,
+            "done_ratio": 0,
+            "is_private": false,
+            "estimated_hours": null,
+            "custom_fields": [
+              {
+                "id": 1,
+                "name": "Severidade",
+                "value": "Baixa"
+              }
+            ],
+            "created_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z",
+            "closed_on": null
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "tracker": {
+              "id": 1,
+              "name": "Bug"
+            },
+            "status": {
+              "id": 1,
+              "name": "New"
+            },
+            "priority": {
+              "id": 2,
+              "name": "Normal"
+            },
+            "author": {
+              "id": 1,
+              "name": "Redmine Admin"
+            },
+            "assigned_to": {
+              "id": 7,
+              "name": "Carla Seed"
+            },
+            "subject": "RC Fixture: issue base 2",
+            "description": "Issue base 2 gerada pelo seed (rc-fixtures). Descrição com **markdown** leve.",
+            "start_date": "2026-01-01",
+            "due_date": null,
+            "done_ratio": 0,
+            "is_private": false,
+            "estimated_hours": null,
+            "custom_fields": [
+              {
+                "id": 1,
+                "name": "Severidade",
+                "value": "Média"
+              }
+            ],
+            "created_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z",
+            "closed_on": null
+          },
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "tracker": {
+              "id": 1,
+              "name": "Bug"
+            },
+            "status": {
+              "id": 1,
+              "name": "New"
+            },
+            "priority": {
+              "id": 2,
+              "name": "Normal"
+            },
+            "author": {
+              "id": 1,
+              "name": "Redmine Admin"
+            },
+            "subject": "RC Fixture: issue base 1",
+            "description": "Issue base 1 gerada pelo seed (rc-fixtures). Texto simples para smoke tests.",
+            "start_date": "2026-01-01",
+            "due_date": null,
+            "done_ratio": 0,
+            "is_private": false,
+            "estimated_hours": null,
+            "custom_fields": [
+              {
+                "id": 1,
+                "name": "Severidade",
+                "value": "Alta"
+              }
+            ],
+            "created_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z",
+            "closed_on": null
+          }
+        ],
+        "total_count": 3,
+        "offset": 0,
+        "limit": 25
+      }
+    },
+    {
+      "synthetic": "4.x",
+      "case": "memberships do 1º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures/memberships.json",
+      "query": {
+        "offset": "0",
+        "limit": "100"
+      },
+      "status": 403,
+      "statusText": "Forbidden",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "4.x",
+      "case": "memberships do 2º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures-2/memberships.json",
+      "query": {
+        "offset": "0",
+        "limit": "100"
+      },
+      "status": 403,
+      "statusText": "Forbidden",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "5.x",
+      "case": "detalhe da issue base 1",
+      "method": "GET",
+      "path": "/issues/1.json",
+      "query": {
+        "include": "journals,attachments,relations,children"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue": {
+          "id": 1,
+          "project": {
+            "id": 1,
+            "name": "RC Fixtures"
+          },
+          "tracker": {
+            "id": 1,
+            "name": "Bug"
+          },
+          "status": {
+            "id": 1,
+            "name": "New",
+            "is_closed": false
+          },
+          "priority": {
+            "id": 2,
+            "name": "Normal"
+          },
+          "author": {
+            "id": 1,
+            "name": "Redmine Admin"
+          },
+          "subject": "RC Fixture: issue base 1",
+          "description": "Issue base 1 gerada pelo seed (rc-fixtures). Texto simples para smoke tests.",
+          "start_date": "2026-01-01",
+          "due_date": null,
+          "done_ratio": 0,
+          "is_private": false,
+          "estimated_hours": null,
+          "total_estimated_hours": 0,
+          "spent_hours": 0,
+          "total_spent_hours": 0,
+          "custom_fields": [
+            {
+              "id": 1,
+              "name": "Severidade",
+              "value": "Alta"
+            }
+          ],
+          "created_on": "2026-01-01T00:01:00Z",
+          "updated_on": "2026-01-01T00:02:00Z",
+          "closed_on": null,
+          "children": [
+            {
+              "id": 3,
+              "tracker": {
+                "id": 1,
+                "name": "Bug"
+              },
+              "subject": "RC Fixture: issue base 3"
+            }
+          ],
+          "attachments": [
+            {
+              "id": 1,
+              "filename": "fixture-note.txt",
+              "filesize": 49,
+              "content_type": "text/plain",
+              "description": "",
+              "content_url": "https://redmine.example/attachments/download/1/fixture-note.txt",
+              "author": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "created_on": "2026-01-01T00:01:00Z"
+            },
+            {
+              "id": 2,
+              "filename": "fixture-error.png",
+              "filesize": 39258,
+              "content_type": "image/png",
+              "description": "",
+              "content_url": "https://redmine.example/attachments/download/2/fixture-error.png",
+              "thumbnail_url": "https://redmine.example/attachments/thumbnail/2",
+              "author": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "created_on": "2026-01-01T00:02:00Z"
+            }
+          ],
+          "relations": [
+            {
+              "id": 1,
+              "issue_id": 1,
+              "issue_to_id": 2,
+              "relation_type": "relates",
+              "delay": null
+            }
+          ],
+          "journals": [
+            {
+              "id": 1,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).",
+              "created_on": "2026-01-01T00:01:00Z",
+              "private_notes": false,
+              "details": []
+            },
+            {
+              "id": 2,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:02:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "cf",
+                  "name": "1",
+                  "old_value": "",
+                  "new_value": "Alta"
+                }
+              ]
+            },
+            {
+              "id": 8,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:08:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attr",
+                  "name": "child_id",
+                  "old_value": null,
+                  "new_value": "3"
+                }
+              ]
+            },
+            {
+              "id": 9,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:09:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "relation",
+                  "name": "relates",
+                  "old_value": null,
+                  "new_value": "2"
+                }
+              ]
+            },
+            {
+              "id": 11,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:11:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attachment",
+                  "name": "1",
+                  "old_value": null,
+                  "new_value": "fixture-note.txt"
+                }
+              ]
+            },
+            {
+              "id": 12,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:12:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attachment",
+                  "name": "2",
+                  "old_value": null,
+                  "new_value": "fixture-error.png"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "detalhe da issue base 2",
+      "method": "GET",
+      "path": "/issues/2.json",
+      "query": {
+        "include": "journals,attachments,relations,children"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue": {
+          "id": 2,
+          "project": {
+            "id": 1,
+            "name": "RC Fixtures"
+          },
+          "tracker": {
+            "id": 1,
+            "name": "Bug"
+          },
+          "status": {
+            "id": 1,
+            "name": "New",
+            "is_closed": false
+          },
+          "priority": {
+            "id": 2,
+            "name": "Normal"
+          },
+          "author": {
+            "id": 1,
+            "name": "Redmine Admin"
+          },
+          "assigned_to": {
+            "id": 7,
+            "name": "Carla Seed"
+          },
+          "subject": "RC Fixture: issue base 2",
+          "description": "Issue base 2 gerada pelo seed (rc-fixtures). Descrição com **markdown** leve.",
+          "start_date": "2026-01-01",
+          "due_date": null,
+          "done_ratio": 0,
+          "is_private": false,
+          "estimated_hours": null,
+          "total_estimated_hours": null,
+          "spent_hours": 0,
+          "total_spent_hours": 0,
+          "custom_fields": [
+            {
+              "id": 1,
+              "name": "Severidade",
+              "value": "Média"
+            }
+          ],
+          "created_on": "2026-01-01T00:02:00Z",
+          "updated_on": "2026-01-01T00:03:00Z",
+          "closed_on": null,
+          "attachments": [],
+          "relations": [
+            {
+              "id": 1,
+              "issue_id": 1,
+              "issue_to_id": 2,
+              "relation_type": "relates",
+              "delay": null
+            }
+          ],
+          "journals": [
+            {
+              "id": 3,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed] Comentário de fixture na issue base 2 (alvo da relation).",
+              "created_on": "2026-01-01T00:03:00Z",
+              "private_notes": false,
+              "details": []
+            },
+            {
+              "id": 4,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:04:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "cf",
+                  "name": "1",
+                  "old_value": "",
+                  "new_value": "Média"
+                }
+              ]
+            },
+            {
+              "id": 10,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:10:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "relation",
+                  "name": "relates",
+                  "old_value": null,
+                  "new_value": "1"
+                }
+              ]
+            },
+            {
+              "id": 21,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed-users] Atribuída a seed-carla antes do bloqueio.",
+              "created_on": "2026-01-01T00:21:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attr",
+                  "name": "assigned_to_id",
+                  "old_value": null,
+                  "new_value": "7"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "detalhe da issue base 3",
+      "method": "GET",
+      "path": "/issues/3.json",
+      "query": {
+        "include": "journals,attachments,relations,children"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue": {
+          "id": 3,
+          "project": {
+            "id": 1,
+            "name": "RC Fixtures"
+          },
+          "tracker": {
+            "id": 1,
+            "name": "Bug"
+          },
+          "status": {
+            "id": 1,
+            "name": "New",
+            "is_closed": false
+          },
+          "priority": {
+            "id": 2,
+            "name": "Normal"
+          },
+          "author": {
+            "id": 1,
+            "name": "Redmine Admin"
+          },
+          "parent": {
+            "id": 1
+          },
+          "subject": "RC Fixture: issue base 3",
+          "description": "Issue base 3 gerada pelo seed (rc-fixtures). Usada para validar contagens via GET.",
+          "start_date": "2026-01-01",
+          "due_date": null,
+          "done_ratio": 0,
+          "is_private": false,
+          "estimated_hours": null,
+          "total_estimated_hours": null,
+          "spent_hours": 0,
+          "total_spent_hours": 0,
+          "custom_fields": [
+            {
+              "id": 1,
+              "name": "Severidade",
+              "value": "Baixa"
+            }
+          ],
+          "created_on": "2026-01-01T00:03:00Z",
+          "updated_on": "2026-01-01T00:04:00Z",
+          "closed_on": null,
+          "attachments": [],
+          "journals": [
+            {
+              "id": 5,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "[seed] Comentário de fixture na issue base 3 (child da issue base 1).",
+              "created_on": "2026-01-01T00:05:00Z",
+              "private_notes": false,
+              "details": []
+            },
+            {
+              "id": 6,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:06:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "cf",
+                  "name": "1",
+                  "old_value": "",
+                  "new_value": "Baixa"
+                }
+              ]
+            },
+            {
+              "id": 7,
+              "user": {
+                "id": 1,
+                "name": "Redmine Admin"
+              },
+              "notes": "",
+              "created_on": "2026-01-01T00:07:00Z",
+              "private_notes": false,
+              "details": [
+                {
+                  "property": "attr",
+                  "name": "parent_id",
+                  "old_value": null,
+                  "new_value": "1"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "download do anexo de texto da issue base 1",
+      "method": "GET",
+      "path": "/attachments/download/1/fixture-note.txt",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "base64",
+      "body": "QW5leG8gZGUgZml4dHVyZSBnZXJhZG8gcGVsbyBzZWVkIChyYy1maXh0dXJlcykuCg=="
+    },
+    {
+      "synthetic": "5.x",
+      "case": "enumeração de status",
+      "method": "GET",
+      "path": "/issue_statuses.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_statuses": [
+          {
+            "id": 1,
+            "name": "New",
+            "is_closed": false
+          },
+          {
+            "id": 2,
+            "name": "In Progress",
+            "is_closed": false
+          },
+          {
+            "id": 3,
+            "name": "Resolved",
+            "is_closed": false
+          },
+          {
+            "id": 4,
+            "name": "Feedback",
+            "is_closed": false
+          },
+          {
+            "id": 5,
+            "name": "Closed",
+            "is_closed": true
+          },
+          {
+            "id": 6,
+            "name": "Rejected",
+            "is_closed": true
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "enumeração de trackers",
+      "method": "GET",
+      "path": "/trackers.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "trackers": [
+          {
+            "id": 1,
+            "name": "Bug",
+            "default_status": {
+              "id": 1,
+              "name": "New"
+            },
+            "description": null,
+            "enabled_standard_fields": [
+              "assigned_to_id",
+              "category_id",
+              "fixed_version_id",
+              "parent_issue_id",
+              "start_date",
+              "due_date",
+              "estimated_hours",
+              "done_ratio",
+              "description",
+              "priority_id"
+            ]
+          },
+          {
+            "id": 2,
+            "name": "Feature",
+            "default_status": {
+              "id": 1,
+              "name": "New"
+            },
+            "description": null,
+            "enabled_standard_fields": [
+              "assigned_to_id",
+              "category_id",
+              "fixed_version_id",
+              "parent_issue_id",
+              "start_date",
+              "due_date",
+              "estimated_hours",
+              "done_ratio",
+              "description",
+              "priority_id"
+            ]
+          },
+          {
+            "id": 3,
+            "name": "Support",
+            "default_status": {
+              "id": 1,
+              "name": "New"
+            },
+            "description": null,
+            "enabled_standard_fields": [
+              "assigned_to_id",
+              "category_id",
+              "fixed_version_id",
+              "parent_issue_id",
+              "start_date",
+              "due_date",
+              "estimated_hours",
+              "done_ratio",
+              "description",
+              "priority_id"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "enumeração de prioridades",
+      "method": "GET",
+      "path": "/enumerations/issue_priorities.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_priorities": [
+          {
+            "id": 1,
+            "name": "Low",
+            "is_default": false,
+            "active": true
+          },
+          {
+            "id": 2,
+            "name": "Normal",
+            "is_default": true,
+            "active": true
+          },
+          {
+            "id": 3,
+            "name": "High",
+            "is_default": false,
+            "active": true
+          },
+          {
+            "id": 4,
+            "name": "Urgent",
+            "is_default": false,
+            "active": true
+          },
+          {
+            "id": 5,
+            "name": "Immediate",
+            "is_default": false,
+            "active": true
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "memberships do 1º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures/memberships.json",
+      "query": {
+        "offset": "0",
+        "limit": "100"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "memberships": [
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "user": {
+              "id": 5,
+              "name": "Ana Seed"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager"
+              }
+            ]
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "user": {
+              "id": 7,
+              "name": "Carla Seed"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager"
+              }
+            ]
+          },
+          {
+            "id": 3,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "group": {
+              "id": 8,
+              "name": "seed-equipe"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager"
+              }
+            ]
+          },
+          {
+            "id": 4,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "user": {
+              "id": 6,
+              "name": "Bruno Seed"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager",
+                "inherited": true
+              }
+            ]
+          }
+        ],
+        "total_count": 4,
+        "offset": 0,
+        "limit": 100
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "memberships do 2º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures-2/memberships.json",
+      "query": {
+        "offset": "0",
+        "limit": "100"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "memberships": [
+          {
+            "id": 5,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "user": {
+              "id": 6,
+              "name": "Bruno Seed"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager"
+              }
+            ]
+          }
+        ],
+        "total_count": 1,
+        "offset": 0,
+        "limit": 100
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "versões do 1º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures/versions.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "versions": [
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] v1.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "wiki_page_title": null,
+            "created_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z"
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] v2.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "wiki_page_title": null,
+            "created_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "versões do 2º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures-2/versions.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "versions": [
+          {
+            "id": 3,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 v1.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "wiki_page_title": null,
+            "created_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z"
+          },
+          {
+            "id": 4,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 v2.0",
+            "description": "",
+            "status": "open",
+            "due_date": null,
+            "sharing": "none",
+            "wiki_page_title": null,
+            "created_on": "2026-01-01T00:04:00Z",
+            "updated_on": "2026-01-01T00:05:00Z"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "categorias do 1º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures/issue_categories.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_categories": [
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] Backend"
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "name": "[seed] Frontend"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "categorias do 2º projeto",
+      "method": "GET",
+      "path": "/projects/rc-fixtures-2/issue_categories.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issue_categories": [
+          {
+            "id": 4,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 Docs"
+          },
+          {
+            "id": 3,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "name": "[seed] P2 Infra"
+          }
+        ],
+        "total_count": 2
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "usuário ativo (seed-ana)",
+      "method": "GET",
+      "path": "/users/5.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "user": {
+          "id": 5,
+          "name": "Ana Seed"
+        }
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "usuário bloqueado (seed-carla) visto pelo admin",
+      "method": "GET",
+      "path": "/users/7.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "user": {
+          "id": 7,
+          "name": "Carla Seed"
+        }
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "usuário bloqueado (seed-carla) visto por não-admin",
+      "method": "GET",
+      "path": "/users/7.json",
+      "query": {},
+      "status": 404,
+      "statusText": "Not Found",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "5.x",
+      "case": "usuário com id inexistente",
+      "method": "GET",
+      "path": "/users/999999.json",
+      "query": {},
+      "status": 404,
+      "statusText": "Not Found",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "5.x",
+      "case": "custom fields com admin",
+      "method": "GET",
+      "path": "/custom_fields.json",
+      "query": {},
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "custom_fields": [
+          {
+            "id": 1,
+            "name": "Severidade",
+            "customized_type": "issue",
+            "field_format": "list",
+            "regexp": "",
+            "min_length": 0,
+            "max_length": 0,
+            "is_required": false,
+            "is_filter": true,
+            "searchable": true,
+            "multiple": false,
+            "default_value": "",
+            "visible": true,
+            "possible_values": [
+              {
+                "value": "Baixa",
+                "label": "Baixa"
+              },
+              {
+                "value": "Média",
+                "label": "Média"
+              },
+              {
+                "value": "Alta",
+                "label": "Alta"
+              }
+            ],
+            "trackers": [
+              {
+                "id": 1,
+                "name": "Bug"
+              },
+              {
+                "id": 2,
+                "name": "Feature"
+              },
+              {
+                "id": 3,
+                "name": "Support"
+              }
+            ],
+            "roles": []
+          },
+          {
+            "id": 2,
+            "name": "[seed] CF desvinculado",
+            "customized_type": "issue",
+            "field_format": "string",
+            "regexp": "",
+            "min_length": null,
+            "max_length": null,
+            "is_required": false,
+            "is_filter": false,
+            "searchable": false,
+            "multiple": false,
+            "default_value": null,
+            "visible": true,
+            "trackers": [],
+            "roles": []
+          }
+        ]
+      }
+    },
+    {
+      "synthetic": "5.x",
+      "case": "custom fields sem admin",
+      "method": "GET",
+      "path": "/custom_fields.json",
+      "query": {},
+      "status": 403,
+      "statusText": "Forbidden",
+      "bodyKind": "json",
+      "body": null
+    },
+    {
+      "synthetic": "5.x",
+      "case": "assuntos das issues base numa chamada",
+      "method": "GET",
+      "path": "/issues.json",
+      "query": {
+        "issue_id": "1,2,3",
+        "status_id": "*"
+      },
+      "status": 200,
+      "statusText": "OK",
+      "bodyKind": "json",
+      "body": {
+        "issues": [
+          {
+            "id": 3,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "tracker": {
+              "id": 1,
+              "name": "Bug"
+            },
+            "status": {
+              "id": 1,
+              "name": "New",
+              "is_closed": false
+            },
+            "priority": {
+              "id": 2,
+              "name": "Normal"
+            },
+            "author": {
+              "id": 1,
+              "name": "Redmine Admin"
+            },
+            "parent": {
+              "id": 1
+            },
+            "subject": "RC Fixture: issue base 3",
+            "description": "Issue base 3 gerada pelo seed (rc-fixtures). Usada para validar contagens via GET.",
+            "start_date": "2026-01-01",
+            "due_date": null,
+            "done_ratio": 0,
+            "is_private": false,
+            "estimated_hours": null,
+            "total_estimated_hours": null,
+            "spent_hours": 0,
+            "total_spent_hours": 0,
+            "custom_fields": [
+              {
+                "id": 1,
+                "name": "Severidade",
+                "value": "Baixa"
+              }
+            ],
+            "created_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z",
+            "closed_on": null
+          },
+          {
+            "id": 2,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "tracker": {
+              "id": 1,
+              "name": "Bug"
+            },
+            "status": {
+              "id": 1,
+              "name": "New",
+              "is_closed": false
+            },
+            "priority": {
+              "id": 2,
+              "name": "Normal"
+            },
+            "author": {
+              "id": 1,
+              "name": "Redmine Admin"
+            },
+            "assigned_to": {
+              "id": 7,
+              "name": "Carla Seed"
+            },
+            "subject": "RC Fixture: issue base 2",
+            "description": "Issue base 2 gerada pelo seed (rc-fixtures). Descrição com **markdown** leve.",
+            "start_date": "2026-01-01",
+            "due_date": null,
+            "done_ratio": 0,
+            "is_private": false,
+            "estimated_hours": null,
+            "total_estimated_hours": null,
+            "spent_hours": 0,
+            "total_spent_hours": 0,
+            "custom_fields": [
+              {
+                "id": 1,
+                "name": "Severidade",
+                "value": "Média"
+              }
+            ],
+            "created_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z",
+            "closed_on": null
+          },
+          {
+            "id": 1,
+            "project": {
+              "id": 1,
+              "name": "RC Fixtures"
+            },
+            "tracker": {
+              "id": 1,
+              "name": "Bug"
+            },
+            "status": {
+              "id": 1,
+              "name": "New",
+              "is_closed": false
+            },
+            "priority": {
+              "id": 2,
+              "name": "Normal"
+            },
+            "author": {
+              "id": 1,
+              "name": "Redmine Admin"
+            },
+            "subject": "RC Fixture: issue base 1",
+            "description": "Issue base 1 gerada pelo seed (rc-fixtures). Texto simples para smoke tests.",
+            "start_date": "2026-01-01",
+            "due_date": null,
+            "done_ratio": 0,
+            "is_private": false,
+            "estimated_hours": null,
+            "total_estimated_hours": 0,
+            "spent_hours": 0,
+            "total_spent_hours": 0,
+            "custom_fields": [
+              {
+                "id": 1,
+                "name": "Severidade",
+                "value": "Alta"
+              }
+            ],
+            "created_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z",
+            "closed_on": null
+          }
+        ],
+        "total_count": 3,
+        "offset": 0,
+        "limit": 25
+      }
+    }
+  ]
+}

@@ -9,9 +9,8 @@
 // expectationsFor), com drift já começando. Agora vivem aqui, atrás da factory
 // `createE2E({ log, mcpClientName })`. Cada runner injeta seu prefixo de log.
 //
-// CORREÇÃO DO GAP #87 (MINOR-5): `run()` e `api()` ganharam timeout POR-CHAMADA
-// (`opts.timeoutMs`) — antes um subprocesso/fetch travado corria até o timeout de
-// 30min do job. `cliIssue()` aplica um teto default; `api()` usa AbortSignal.timeout.
+// `run()` tem timeout por chamada (gap #87); `api`, `BASE` e `sleep` vêm de
+// scripts/lib/redmine-api.mjs (#343).
 //
 // Node puro, sem dependência nova. As constantes de ambiente têm os mesmos
 // defaults nos dois runners (combinam com docker/docker-compose.yml).
@@ -19,18 +18,17 @@
 import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BASE, api } from './redmine-api.mjs';
+
+export { BASE, api, sleep } from './redmine-api.mjs';
+
+/** @typedef {any} Json corpo JSON cru (REST do Redmine ou mensagem JSON-RPC do MCP), sem esquema */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** Raiz do repo (scripts/lib → ../..). */
 export const ROOT = join(HERE, '..', '..');
 /** CLI compilada (dist/). */
 export const CLI = join(ROOT, 'dist', 'surfaces', 'cli', 'main.js');
-
-/** URL base do Redmine de teste (default = compose). */
-export const BASE = (process.env.REDMINE_URL ?? 'http://localhost:3080').replace(/\/+$/, '');
-const USER = process.env.REDMINE_ADMIN_USER ?? 'admin';
-const PASS = process.env.REDMINE_ADMIN_PASSWORD ?? 'admin';
-const AUTH = 'Basic ' + Buffer.from(`${USER}:${PASS}`).toString('base64');
 
 /** Subjects das fixtures (chave de idempotência do seed), na ordem base 1..3. */
 export const SUBJECTS = [
@@ -42,15 +40,10 @@ export const SUBJECTS = [
 /** Nome do anexo de texto que o seed cria na issue base 1. */
 export const ATTACH_FILENAME = 'fixture-note.txt';
 
-/** Timeout default (ms) de uma chamada REST (`api`). */
-const DEFAULT_API_TIMEOUT_MS = 30000;
 /** Timeout default (ms) de uma execução da CLI (`cliIssue`). */
 const DEFAULT_CLI_TIMEOUT_MS = 120000;
 /** Timeout (ms) do handshake+chamada do cliente MCP stdio. */
 const MCP_TIMEOUT_MS = 30000;
-
-/** Pausa por `ms` milissegundos. */
-export const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Roda um comando e resolve com {code, stdout, stderr}. Nunca rejeita por exit
@@ -99,33 +92,13 @@ export function run(cmd, args, opts = {}) {
   });
 }
 
-/** Aborta o passo atual com erro (sai != 0). */
-export function fail(/** @type {string} */ msg) {
-  throw new Error(msg);
-}
-
 /**
- * Chama a REST do Redmine com Basic auth admin. Com timeout por-chamada
- * (AbortSignal.timeout) para não pendurar até o timeout do job.
- * @param {string} method @param {string} path @param {unknown} [body]
- * @param {{ timeoutMs?: number }} [opts]
- * @returns {Promise<{ status: number, ok: boolean, json: any, text: string }>}
+ * Aborta o passo atual com erro (sai != 0).
+ * @param {string} msg
+ * @returns {never}
  */
-export async function api(method, path, body, opts = {}) {
-  const res = await fetch(BASE + path, {
-    method,
-    headers: { Authorization: AUTH, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_API_TIMEOUT_MS),
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
-  }
-  return { status: res.status, ok: res.ok, json, text };
+export function fail(msg) {
+  throw new Error(msg);
 }
 
 /**
@@ -145,12 +118,15 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
     return key;
   }
 
-  /** Resolve os ids das 3 fixtures por subject (na ordem base 1..3). */
+  /**
+   * Resolve os ids das 3 fixtures por subject (na ordem base 1..3).
+   * @returns {Promise<[number, number, number]>}
+   */
   async function resolveIds() {
     const got = await api('GET', '/issues.json?project_id=rc-fixtures&status_id=*&limit=100');
     if (got.status !== 200) fail(`GET issues falhou: status ${got.status} — o seed rodou?`);
     const bySubject = new Map(
-      (got.json?.issues ?? []).map((/** @type {any} */ i) => [i.subject, i.id]),
+      (got.json?.issues ?? []).map((/** @type {Json} */ i) => [i.subject, i.id]),
     );
     const ids = SUBJECTS.map((s) => {
       const id = bySubject.get(s);
@@ -158,6 +134,24 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       return id;
     });
     log(`ids das fixtures: base1=${ids[0]}, base2=${ids[1]}, base3=${ids[2]}`);
+    // SUBJECTS tem 3 entradas e cada id passou pelo typeof acima.
+    return /** @type {[number, number, number]} */ (ids);
+  }
+
+  /**
+   * Ids das `count` issues mais novas, pela mesma consulta do `last --order created`
+   * (sem filtro de projeto, status default). Independe das fixtures base: o seed
+   * pode criar outras issues depois delas.
+   * @param {number} count
+   * @returns {Promise<number[]>}
+   */
+  async function newestIssueIds(count) {
+    const got = await api('GET', `/issues.json?sort=created_on:desc&limit=${count}`);
+    if (got.status !== 200) fail(`GET issues mais novas falhou: status ${got.status}`);
+    const ids = [];
+    for (const issue of got.json?.issues ?? []) {
+      ids.push(issue.id);
+    }
     return ids;
   }
 
@@ -184,6 +178,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
     });
   }
 
+  /* v8 ignore start */ // cliente MCP stdio real (sobe dist/ e fala JSON-RPC): só o job e2e o exercita
   /**
    * Cliente JSON-RPC stdio mínimo: sobe `mcp` como subprocess, faz o handshake e
    * chama UMA tool. Sem dependência — lê o stdout linha-a-linha.
@@ -201,7 +196,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       });
 
       let buf = '';
-      /** @type {Map<number, (msg: any) => void>} */
+      /** @type {Map<number, (msg: Json) => void>} */
       const pending = new Map();
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
@@ -209,7 +204,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       }, MCP_TIMEOUT_MS);
 
       const send = (/** @type {unknown} */ obj) => child.stdin.write(JSON.stringify(obj) + '\n');
-      /** @type {{ (method: string, params: unknown): Promise<any>, next: number }} */
+      /** @type {{ (method: string, params: unknown): Promise<Json>, next: number }} */
       const request = Object.assign(
         (/** @type {string} */ method, /** @type {unknown} */ params) =>
           new Promise((res) => {
@@ -255,7 +250,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
         if (call.error) throw new Error(`tools/call falhou: ${JSON.stringify(call.error)}`);
         const content = call.result?.content ?? [];
         const text = content
-          .map((/** @type {any} */ c) => (c.type === 'text' ? (c.text ?? '') : ''))
+          .map((/** @type {Json} */ c) => (c.type === 'text' ? (c.text ?? '') : ''))
           .join('');
         clearTimeout(timer);
         child.stdin.end();
@@ -270,20 +265,6 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
   }
 
   /**
-   * Verifica que todas as `needles` aparecem em `hay`; retorna as encontradas.
-   * @param {string} label @param {string} hay @param {string[]} needles
-   */
-  function grepAll(label, hay, needles) {
-    const missing = needles.filter((n) => !hay.includes(n));
-    if (missing.length > 0) {
-      process.stderr.write(`\n--- bundle de ${label} ---\n${hay}\n--- fim ---\n`);
-      fail(`${label}: strings ausentes no bundle: ${missing.map((m) => JSON.stringify(m)).join(', ')}`);
-    }
-    log(`${label}: OK — ${needles.length} strings de fixture presentes`);
-    return needles.filter((n) => hay.includes(n));
-  }
-
-  /**
    * Atalho da tool `get_issue_context` sobre {@link mcpCallTool}.
    * @param {string} apiKey @param {{ issue_id: number, format?: 'markdown'|'json' }} args
    */
@@ -295,10 +276,26 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
    * @param {{ order?: 'updated'|'created'|'priority', count?: number, format?: 'markdown'|'json' }} args
    */
   const mcpGetLast = (apiKey, args) => mcpCallTool(apiKey, 'get_last', args);
+  /* v8 ignore stop */
+
+  /**
+   * Verifica que todas as `needles` aparecem em `hay`; retorna as próprias `needles`.
+   * @param {string} label @param {string} hay @param {string[]} needles
+   */
+  function grepAll(label, hay, needles) {
+    const missing = needles.filter((n) => !hay.includes(n));
+    if (missing.length > 0) {
+      process.stderr.write(`\n--- bundle de ${label} ---\n${hay}\n--- fim ---\n`);
+      fail(`${label}: strings ausentes no bundle: ${missing.map((m) => JSON.stringify(m)).join(', ')}`);
+    }
+    log(`${label}: OK — ${needles.length} strings de fixture presentes`);
+    return needles;
+  }
 
   return {
     fetchAdminApiKey,
     resolveIds,
+    newestIssueIds,
     cliIssue,
     cliLast,
     mcpCallTool,
@@ -312,7 +309,8 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
  * Expectativas de conteúdo por issue, derivadas das fixtures do seed.mjs.
  * Conjunto CANÔNICO (interseção do que ambos os runners já asseravam — evita o
  * drift do gap #87 sem introduzir asserção nova que pudesse quebrar o CI).
- * @param {number[]} ids
+ * @param {[number, number, number]} ids
+ * @returns {Record<number, string[]>}
  */
 export function expectationsFor(ids) {
   const [id1, id2, id3] = ids;

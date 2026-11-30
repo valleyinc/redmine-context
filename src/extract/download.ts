@@ -134,9 +134,10 @@ export function safeExtension(filename: string): string {
 /**
  * Calcula o segmento `<digest8>` do path do anexo, espelhando a lógica do
  * {@link DiskCacheStore}: usa `attachment.digest` quando é hex puro; deriva um
- * digest determinístico de `(id, filesize, created_on)` quando ausente (Redmine
- * < 4.x); e re-hasheia por SHA-256 qualquer digest não-hex (defesa contra
- * traversal). O resultado são sempre 8 chars hex — impossível conter `/` ou `..`.
+ * digest determinístico de `(id, filesize, created_on)` quando ausente (o
+ * comum na API REST, inclusive 6.x); e re-hasheia por SHA-256 qualquer digest
+ * não-hex (defesa contra traversal). O resultado são sempre 8 chars hex —
+ * impossível conter `/` ou `..`.
  *
  * @param attachment - Anexo do contrato.
  * @returns Primeiros 8 chars hex do digest normalizado.

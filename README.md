@@ -2,12 +2,12 @@
 
 Consumidor de Redmine que entrega contexto completo de issues — texto e mídia (áudio/vídeo/imagem) extraída **100% localmente** — para qualquer LLM, via MCP server, CLI e TUI.
 
-![Demo: um print anexado a uma issue vira contexto pesquisável, sem nada sair da máquina](demo/redmine-context.gif)
+![Demo: um print anexado a uma issue vira contexto pesquisável, sem nada sair da máquina](https://raw.githubusercontent.com/vdeserto/redmine-context/main/demo/redmine-context.gif)
 
 O print de erro anexado na issue é opaco para qualquer ferramenta. Com `--extract`,
 o `tesseract` roda **na sua máquina** e o stack trace passa a fazer parte do
 contexto — o mesmo bundle que o MCP entrega ao seu LLM. Nada é enviado para
-lugar nenhum. O roteiro dessa gravação é reprodutível: [`demo/demo.tape`](demo/demo.tape).
+lugar nenhum. O roteiro dessa gravação é reprodutível: [`demo/demo.tape`](https://github.com/vdeserto/redmine-context/blob/main/demo/demo.tape).
 
 > Planejamento: `documentation/development/PLAN.md` · Backlog: `documentation/development/BACKLOG.md` · Decisões: `documentation/adr/`
 
@@ -38,7 +38,7 @@ redmine-context --version
 ### Binários de mídia (opcionais, 100% local)
 
 A extração de texto de anexos roda **100% na sua máquina**
-([ADR-002](documentation/adr/ADR-002-midia-100-local-politica-binarios.md)), por
+([ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)), por
 binários externos que **não** acompanham o pacote npm. Todos são **opcionais**:
 sem eles o bundle de texto sai normalmente (degradação graciosa) — apenas o texto
 daquela mídia fica ausente, com o motivo registrado no anexo. O
@@ -83,7 +83,7 @@ headless): **ffmpeg** ([builds BtbN](https://github.com/BtbN/FFmpeg-Builds)),
 **modelo GGUF**. O **tesseract** não tem artefato estático oficial — instale-o
 pelo gerenciador do seu SO (tabela acima). Cada download terá SHA-256 pinado, URL
 fixa e escrita atômica
-([ADR-002](documentation/adr/ADR-002-midia-100-local-politica-binarios.md)).
+([ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)).
 
 ### Troubleshooting com `redmine-context doctor`
 
@@ -164,7 +164,8 @@ claude mcp add redmine-context \
 
 Para o ambiente Docker local (http), passe `--insecure` na CLI e
 `REDMINE_INSECURE=1` no ambiente do MCP server (TLS é obrigatório por padrão;
-ver [Ambiente de teste](#ambiente-de-teste) e [E2E](#e2e-dogfood-cli--mcp)).
+ver [Ambiente de teste](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md)
+e [E2E](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#e2e-dogfood-cli--mcp)).
 
 ## Scripts
 
@@ -174,10 +175,11 @@ ver [Ambiente de teste](#ambiente-de-teste) e [E2E](#e2e-dogfood-cli--mcp)).
 | `npm run lint` | ESLint (typescript-eslint) |
 | `npm test` | Vitest com cobertura (threshold 80%) |
 | `npm run build` | Compila para `dist/` |
-| `npm run seed` | Popula fixtures base no Redmine via REST (ver [Seed](#seed-de-fixtures)) |
-| `npm run e2e` | Roteiro E2E de dogfood (CLI + MCP) contra o Docker (ver [E2E](#e2e-dogfood-cli--mcp)) |
-| `npm run ci:e2e:up` | Sobe + espera healthy/one-shots + seed em 1 comando, p/ o CI (ver [CI](#subir-e-seedar-em-1-comando-ci)) |
-| `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline (ver [Replay offline](#replay-offline-via-fixtures-gravadas-macoswindows)) |
+| `npm run seed` | Popula fixtures base no Redmine via REST (ver [Seed](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#seed-de-fixtures)) |
+| `npm run e2e` | Roteiro E2E de dogfood (CLI + MCP) contra o Docker (ver [E2E](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#e2e-dogfood-cli--mcp)) |
+| `npm run ci:e2e:up` | Sobe + espera healthy/one-shots + seed em 1 comando, p/ o CI (ver [CI](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#subir-e-seedar-em-1-comando-ci)) |
+| `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline, só contra o Docker (ver [passo a passo](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#regravar-as-fixtures-passo-a-passo)) |
+| `npm run synthetic:fixtures` | Regera as variantes 4.x/5.x **sintéticas** a partir da gravação 6.x (sem rede) |
 | `npm run changeset` | Cria um changeset (bump + nota de CHANGELOG) — ver [Release](#release-changesets) |
 | `npm run version` | `changeset version` — aplica bumps e escreve o `CHANGELOG.md` |
 | `npm run release` | `changeset publish` — publica no npm (usado só pela workflow de release) |
@@ -189,6 +191,7 @@ Versionamento e publicação npm via [`@changesets/cli`](https://github.com/chan
 - **Crie um changeset em todo PR de código:** `npm run changeset` (escolha `patch`/`minor`/`major` + a nota). Commite o `.changeset/<slug>.md` junto.
 - **Gate de CI:** `changeset-check.yml` roda `changeset status --since=origin/main` no PR e **reprova** código sem changeset (docs/CI ficam isentos).
 - **Release automático:** `release.yml` (push em `main`, após gates verdes) usa `changesets/action` para abrir o PR **"Version Packages"** (bump + CHANGELOG) e, ao mergeá-lo, roda `npm publish` com **provenance** (`NPM_CONFIG_PROVENANCE` + OIDC `id-token: write`).
+- **Links do README no npm:** o pacote não leva `documentation/` nem `demo/`, então o README aponta para eles por URL absoluta em `main`; como a publicação só sai de `main`, esses arquivos já estão lá quando o pacote é publicado.
 - **Guardado por `NPM_TOKEN`:** o publish só roda com o segredo presente — sem ele o workflow fica inerte (nada é publicado).
 - **Dry-run (não publica):** `npm publish --dry-run` simula o empacotamento do `dist/`.
 
@@ -233,7 +236,7 @@ ativa, o cliente ganha as tools read-only `get_issue_context`, `search_issues`,
 
 O texto de anexos de **imagem** (PNG/JPEG/GIF/WebP) é extraído **100% localmente**
 via [`tesseract`](https://github.com/tesseract-ocr/tesseract) (idiomas `por+eng`
-por padrão), conforme o [ADR-002](documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
+por padrão), conforme o [ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
 O texto extraído é sempre marcado como **não confiável** (`<untrusted-content>`)
 no bundle. Áudio/vídeo entram no M4 pelo mesmo caminho.
 
@@ -253,7 +256,7 @@ Um `.doc`/`.ppt`/`.xls` antigo (formato binário pré-2007) não é OOXML e não
 ausente, o bundle é gerado do mesmo jeito — o anexo apenas registra o status de
 falha com a dica de instalação; a falha de um anexo nunca derruba os demais nem o
 bundle. As extrações são cacheadas por `(instância, anexo, digest, versão+modelo+params
-do extrator)` ([ADR-004](documentation/adr/ADR-004-cache-duas-camadas.md)): um
+do extrator)` ([ADR-004](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-004-cache-duas-camadas.md)): um
 comentário novo **não** reprocessa o OCR, e CLI e MCP compartilham o mesmo cache.
 
 Verifique a instalação de todos os binários (tesseract, pdftotext, ffmpeg,
@@ -267,7 +270,7 @@ redmine-context doctor    # exit 0 se tudo presente, 1 se faltar algum
 
 ## TUI interativa
 
-![A TUI: banner com o gradiente da paleta ativa e a tela de Aparência trocando entre as 12 paletas](demo/tui.gif)
+![A TUI: banner com o gradiente da paleta ativa e a tela de Aparência trocando entre as 12 paletas](https://raw.githubusercontent.com/vdeserto/redmine-context/main/demo/tui.gif)
 
 `redmine-context` **sem argumentos** (num terminal interativo) abre a interface
 de texto completa — mesma credencial e mesmo core da CLI/MCP:
@@ -300,165 +303,10 @@ pré-visualizar ao vivo, `Enter` salva (persistida em `settings.json`, por SO vi
 
 ## Ambiente de teste
 
-Um ambiente Redmine + Postgres descartável, usado pelos testes locais e
-reutilizado sem fork pelo CI (M5). Definição em [`docker/`](docker/).
-
-- `docker/docker-compose.yml` — Redmine (`redmine:6`) + Postgres
-  (`postgres:16-alpine`), volumes nomeados (`pgdata`, `redmine_files`) e
-  healthchecks (`pg_isready` no Postgres; `wget` na raiz do Redmine).
-- `docker/wait-for-healthy.sh` — bloqueia até os serviços ficarem `healthy`.
-- `docker/.env.example` — variáveis parametrizáveis (copie para `docker/.env`).
-
-### Subir
-
-```bash
-docker compose -f docker/docker-compose.yml up -d
-docker/wait-for-healthy.sh            # aguarda postgres + redmine healthy
-```
-
-A interface web e a **REST API** ficam em `http://localhost:${REDMINE_PORT}`
-(porta padrão **3080**, fixa e documentada). A REST API é habilitada
-automaticamente após o `up`, sem passo manual: um serviço one-shot
-(`enable-rest-api`) roda assim que o Redmine fica healthy e liga
-`rest_api_enabled` via SQL (idempotente). O seed do M1-02.2 reutiliza a API
-com uma chave.
-
-### Verificar (smoke test)
-
-```bash
-# API servindo (login não é exigido por padrão, lista vazia):
-curl -s http://localhost:3080/issues.json          # {"issues":[],...} (200)
-
-# Endpoint protegido rejeita sem chave => API de pé e autenticando:
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3080/users.json   # 401
-```
-
-### Seed de fixtures
-
-Com o ambiente de pé (healthy + REST habilitada), popule fixtures base:
-
-```bash
-npm run seed
-```
-
-O script (`scripts/seed.mjs`, Node puro, `fetch` nativo, sem dependências) cria
-um projeto de identifier fixo **`rc-fixtures`** e **3 issues** com descrição, via
-REST API. É **idempotente**: cada recurso é verificado por `GET` antes do `POST`
-(projeto por identifier, issues por subject), então re-executar não duplica nada.
-Ao final, asserções via `GET` validam as contagens e o processo sai com código
-`!= 0` se algo estiver errado.
-
-Config via ambiente (defaults combinam com o compose de teste):
-
-| Variável                 | Padrão                   | Descrição                    |
-| ------------------------ | ------------------------ | ---------------------------- |
-| `REDMINE_URL`            | `http://localhost:3080`  | Base da REST API             |
-| `REDMINE_ADMIN_USER`     | `admin`                  | Usuário admin (Basic auth)   |
-| `REDMINE_ADMIN_PASSWORD` | `admin`                  | Senha do admin (Basic auth)  |
-
-> Senha do admin: a imagem oficial do Redmine 6 marca o admin default para
-> trocar a senha no primeiro login **web** (`must_change_passwd`). Esse flag é
-> por sessão e **não bloqueia a REST API via Basic auth**; ainda assim o seed o
-> zera de forma proativa e idempotente (`PUT /users/{id}.json`, mantendo a mesma
-> senha) para manter o admin utilizável em web + API.
-
-### Subir e seedar em 1 comando (CI)
-
-Para o job de E2E no CI (Linux, issue #80), o stack precisa ficar **pronto e
-seedado** em um único passo. `scripts/ci-e2e-up.sh` faz exatamente isso,
-**reutilizando** o compose, o `wait-for-healthy.sh` e o `seed.mjs` (sem fork):
-
-```bash
-npm run ci:e2e:up          # = bash scripts/ci-e2e-up.sh
-```
-
-Passos: `docker compose up -d` → `wait-for-healthy.sh postgres redmine` → poll de
-`docker compose ps -a` até os one-shots (`load-default-data`, `enable-rest-api`)
-saírem com código 0 → `npm run seed` (idempotente). O poll de `ps -a` é usado no
-lugar de `docker compose wait` porque este erra quando o container já saiu (só
-rastreia containers em execução). Em sucesso o stack fica **de pé** (o teardown,
-`down -v`, é responsabilidade do chamador). Re-executar é seguro: o seed não
-duplica. Aceita `COMPOSE_FILE`/`ONESHOT_TIMEOUT`/`TIMEOUT` e as variáveis do seed.
-
-### E2E dogfood (CLI + MCP)
-
-Com Docker disponível, o roteiro E2E automatizado valida o fluxo real
-ponta-a-ponta (issue #20 / M1-14):
-
-```bash
-npm run e2e
-```
-
-O script (`scripts/e2e.mjs`, Node puro, sem dependências, log em stderr, exit
-`!= 0` em falha) sobe o stack (ou assume up com `E2E_ASSUME_UP=1`), espera
-healthy + one-shots, roda o seed, builda, exercita a **CLI** para as 3 issues
-do seed (grep das strings das fixtures: descrição, journal, custom field, anexo,
-relação e pai/filho), sobe o **MCP server** como subprocess e chama
-`get_issue_context` via um cliente JSON-RPC stdio mínimo (initialize →
-initialized → tools/call), compara **MCP vs CLI** byte-a-byte, mede o tempo
-issue→bundle (cache quente, orçamento < 30 s), testa a **recusa de http:// sem
-`--insecure`** (exit `!= 0`) e faz o teardown (`down -v`) ao final.
-
-> A api_key é obtida no fluxo real (`GET /users/current.json` com Basic auth
-> admin). Contra o Docker local (http) a CLI usa `--insecure` e o MCP server
-> lê `REDMINE_INSECURE=1` do ambiente.
-
-### Replay OFFLINE via fixtures gravadas (macOS/Windows)
-
-O E2E real acima depende de Docker e só roda no Linux do CI (#80). Para dar
-cobertura E2E-equivalente **offline** na matriz **macOS/Windows** (#77) — onde o
-Redmine não está disponível —, gravamos as respostas HTTP do Redmine seedado como
-**fixtures versionadas** e as **reproduzimos sem rede nem docker** (issue #81):
-
-- **Fixtures**: `tests/fixtures/redmine-e2e/interactions.json` — as interações
-  `GET /issues/{id}.json` (com `include`) das 3 issues do seed e o download do
-  anexo de texto. **Segredos redigidos**: nenhuma `api_key`, `Authorization` ou
-  senha real; a URL base do stack é reescrita para `https://redmine.example`.
-- **Replay**: `tests/integration/redmine-replay.test.ts` — substitui o `fetch`
-  global por um stub dirigido pelas fixtures (mesmo mecanismo dos demais testes
-  do core; o client usa `fetch`/undici, que o `nock` não intercepta) e reexecuta
-  `getIssue → normalize → bundle` + o download do anexo, comparando contra
-  snapshots determinísticos. Requisições **não gravadas lançam** — se algo tentar
-  a rede, o teste falha. Roda na suíte padrão (`npm test`), portanto na matriz de
-  3 SOs do CI.
-
-**Regravar as fixtures** (só quando o seed/contrato mudar):
-
-```bash
-npm run ci:e2e:up        # sobe + espera healthy/one-shots + seed (precisa de Docker)
-npm run record:fixtures  # grava tests/fixtures/redmine-e2e/interactions.json (segredos redigidos)
-npx vitest run tests/integration/redmine-replay.test.ts -u   # atualiza os snapshots
-git add tests/fixtures/redmine-e2e tests/integration/__snapshots__
-```
-
-O `scripts/record-fixtures.mjs` obtém a `api_key` do admin no fluxo real
-(`GET /users/current.json`, Basic auth), mas **nunca** a grava: ela viaja só no
-header (não serializado), campos sensíveis são redigidos para `[REDACTED]` e o
-script **aborta** se a chave real aparecer no arquivo. O teste versionado
-reafirma a ausência de segredos por grep.
-
-### Reproduzir instância limpa / derrubar
-
-```bash
-docker compose -f docker/docker-compose.yml down -v   # remove containers + volumes
-docker compose -f docker/docker-compose.yml up -d     # instância nova do zero
-```
-
-### Parametrização
-
-Definidas em `docker/.env` (auto-carregado) ou como variáveis de ambiente:
-
-| Variável                  | Padrão                          | Descrição                     |
-| ------------------------- | ------------------------------- | ----------------------------- |
-| `REDMINE_PORT`            | `3080`                          | Porta host da web/REST API    |
-| `POSTGRES_DB`             | `redmine`                       | Nome do banco                 |
-| `POSTGRES_USER`           | `redmine`                       | Usuário do banco              |
-| `POSTGRES_PASSWORD`       | `redmine`                       | Senha do banco (test-only)    |
-| `REDMINE_SECRET_KEY_BASE` | `please-change-me-in-real-envs` | Secret do Rails               |
-
-O script `wait-for-healthy.sh` aceita `TIMEOUT`, `INTERVAL` e `COMPOSE_FILE`.
-
-> As credenciais acima são exclusivas do ambiente de teste (defaults no
-> compose/`.env.example`); não há credenciais hardcoded fora dele.
-
-> Nota (CI): o one-shot `enable-rest-api` roda após o Redmine ficar healthy; em pipelines, aguarde o exit 0 dele antes do smoke test da API — o `ci-e2e-up.sh` faz isso via poll de `docker compose ps -a` (não `docker compose wait`, que erra em containers já finalizados).
+Só para quem contribui com o projeto; quem usa o pacote não precisa dele.
+Redmine 6 + Postgres descartáveis em Docker (`docker/`), com seed sintético
+idempotente, usados pelo E2E do CI. `npm run ci:e2e:up` sobe o stack, espera
+os serviços e roda o seed. Na matriz macOS/Windows, o `npm test` reproduz
+**offline** as respostas HTTP gravadas desse seed, sem rede nem Docker. Seed,
+replay, regravação das fixtures e parametrização estão no
+[guia do ambiente de teste](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md).

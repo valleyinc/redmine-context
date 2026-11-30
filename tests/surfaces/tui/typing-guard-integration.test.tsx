@@ -18,9 +18,11 @@
  * depois do `q` nunca aparece. Por isso cada caso digita ALGO APÓS o `q` e
  * exige que esse sufixo chegue ao campo.
  *
- * Uma tecla por vez + `waitFor` entre elas: o `useInput` do Ink re-subscreve
- * num efeito pós-commit, e um lote síncrono de `stdin.write` cai nessa janela e
- * perde caracteres (mesma razão documentada em `./app.test.tsx`). Além disso,
+ * Antes de digitar, espera o campo ficar ativo (`isTyping()`): o frame sai no
+ * render, mas o `useInput` do campo e a guarda só entram nos efeitos
+ * pós-commit — sob carga, teclas escritas antes se perdiam (#350). Depois, uma
+ * tecla por vez + `waitFor` do valor no frame entre elas (mesma razão
+ * documentada em `./app.test.tsx`). Além disso,
  * uma string escrita de uma vez chegaria como um ÚNICO `input` (colagem), que
  * não é o caso testado aqui — o bug é a tecla ISOLADA.
  */
@@ -29,6 +31,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../../src/surfaces/tui/app.js';
 import { isTyping, resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
+import { URL_PLACEHOLDER } from '../../../src/surfaces/tui/screens/onboarding/url.js';
 
 afterEach(() => {
   cleanup();
@@ -39,8 +42,6 @@ afterEach(() => {
 /** Enter (CR) — o `key.return` da welcome. */
 const ENTER = '\r';
 
-/** Intervalo entre teclas, emulando digitação humana (ver `type`). */
-const KEY_INTERVAL_MS = 60;
 
 /** Leva o `<App />` real da welcome até a tela de URL do onboarding. */
 async function renderOnboardingUrl() {
@@ -50,6 +51,9 @@ async function renderOnboardingUrl() {
   await vi.waitFor(() => {
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
+  // O frame sai no render; o `useInput` do campo e a guarda só entram nos
+  // efeitos pós-commit. Sob carga, teclas escritas nessa janela se perdem (#350).
+  await vi.waitFor(() => expect(isTyping()).toBe(true));
   return instance;
 }
 
@@ -61,13 +65,18 @@ async function type(
   instance: { stdin: { write: (data: string) => void }; lastFrame: () => string | undefined },
   text: string,
 ): Promise<void> {
+  let typed = '';
   for (const char of text) {
     instance.stdin.write(char);
-    // Intervalo entre teclas: o `TextInput` só reconcilia o valor no render
-    // seguinte (`valueRef.current = value` roda DURANTE o render), então um
-    // lote de teclas no mesmo tick colapsa o campo na última — ver o achado
-    // documentado no relatório de QA. Digitação humana tem esse intervalo.
-    await new Promise((resolve) => setTimeout(resolve, KEY_INTERVAL_MS));
+    typed += char;
+    // Espera o texto chegar ao campo antes da próxima tecla (um intervalo fixo
+    // falhava sob carga, #350). Sem o placeholder no frame, o texto achado é o
+    // VALOR do campo: "redmine." também é substring do placeholder.
+    await vi.waitFor(() => {
+      const frame = instance.lastFrame();
+      expect(frame).toContain(typed);
+      expect(frame).not.toContain(URL_PLACEHOLDER);
+    });
   }
 }
 
@@ -79,7 +88,7 @@ describe('guarda de digitação: TextInput ativo ↔ atalho global de sair (#198
 
     await type(instance, 'redmine.qualquer');
 
-    expect(instance.lastFrame()).toContain('redmine.qualquer');
+    await vi.waitFor(() => expect(instance.lastFrame()).toContain('redmine.qualquer'));
     // Continua na mesma tela: o atalho global não agiu.
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
@@ -107,7 +116,7 @@ describe('guarda de digitação: TextInput ativo ↔ atalho global de sair (#198
 
     await type(instance, 'qbdctrfjk');
 
-    expect(instance.lastFrame()).toContain('qbdctrfjk');
+    await vi.waitFor(() => expect(instance.lastFrame()).toContain('qbdctrfjk'));
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
 });

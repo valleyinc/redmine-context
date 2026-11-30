@@ -24,7 +24,7 @@ describe('TUI: deriveAttachmentExtractionStatus', () => {
   });
 
   it('content_type ausente → "pending" (aguardando análise/extração futura)', () => {
-    expect(deriveAttachmentExtractionStatus({ content_type: undefined })).toBe('pending');
+    expect(deriveAttachmentExtractionStatus({})).toBe('pending');
   });
 
   it('tipos EXTRAÍVEIS (imagem/pdf/áudio/vídeo/OOXML/zip/octet-stream) → "pending" (#190)', () => {

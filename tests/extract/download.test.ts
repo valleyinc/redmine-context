@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attachment } from '../../src/contract.js';
 import { instanceHash } from '../../src/cache/index.js';
 import { RedmineNotFoundError, type HttpClient } from '../../src/client/index.js';
-import { downloadAttachment, isSkipped } from '../../src/extract/index.js';
+import { downloadAttachment, isSkipped, type DownloadResult } from '../../src/extract/index.js';
 
 /** 1 MB em bytes — atalho de leitura para os testes de limite. */
 const MB = 1024 * 1024;
@@ -64,6 +64,14 @@ function failingStream(): ReadableStream<Uint8Array> {
   });
 }
 
+/** Caminho do arquivo baixado; falha o teste se o download foi pulado. */
+function pathOf(result: DownloadResult): string {
+  if (isSkipped(result)) {
+    throw new Error(`download pulado: ${result.reason}`);
+  }
+  return result;
+}
+
 /** Client HTTP falso: só `getBinary` importa aqui. */
 function fakeHttp(getBinary: HttpClient['getBinary']): HttpClient {
   return {
@@ -95,7 +103,7 @@ describe('downloadAttachment: escrita e layout (ADR-004)', () => {
     const getBinary = vi.fn().mockResolvedValue(streamOf(new Uint8Array([1, 2, 3, 4])));
     const http = fakeHttp(getBinary);
 
-    const path = await downloadAttachment(http, attachment, { cacheDir, instanceUrl: INSTANCE_URL });
+    const path = pathOf(await downloadAttachment(http, attachment, { cacheDir, instanceUrl: INSTANCE_URL }));
 
     const expected = join(attachmentDir(cacheDir, attachment), 'original.png');
     expect(path).toBe(expected);
@@ -116,10 +124,10 @@ describe('downloadAttachment: escrita e layout (ADR-004)', () => {
   it('concatena múltiplos chunks do stream na ordem correta', async () => {
     const attachment = makeAttachment();
     const stream = streamOf(new Uint8Array([1, 2]), new Uint8Array([3]), new Uint8Array([4, 5]));
-    const path = await downloadAttachment(fakeHttp(vi.fn().mockResolvedValue(stream)), attachment, {
+    const path = pathOf(await downloadAttachment(fakeHttp(vi.fn().mockResolvedValue(stream)), attachment, {
       cacheDir,
       instanceUrl: INSTANCE_URL,
-    });
+    }));
     expect(readFileSync(path)).toEqual(Buffer.from([1, 2, 3, 4, 5]));
   });
 
@@ -137,41 +145,41 @@ describe('downloadAttachment: escrita e layout (ADR-004)', () => {
 describe('downloadAttachment: extensão sanitizada', () => {
   it('normaliza a extensão para lowercase', async () => {
     const attachment = makeAttachment({ filename: 'DOC.PDF' });
-    const path = await downloadAttachment(
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
     expect(basename(path)).toBe('original.pdf');
   });
 
   it('usa .bin quando não há extensão', async () => {
     const attachment = makeAttachment({ filename: 'noextension' });
-    const path = await downloadAttachment(
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
     expect(basename(path)).toBe('original.bin');
   });
 
   it('usa .bin quando a extensão é inválida (não [a-z0-9]{1,8})', async () => {
     const attachment = makeAttachment({ filename: 'weird.tar!!' });
-    const path = await downloadAttachment(
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
     expect(basename(path)).toBe('original.bin');
   });
 
   it('usa .bin quando a extensão excede 8 caracteres', async () => {
     const attachment = makeAttachment({ filename: 'a.superlongext' });
-    const path = await downloadAttachment(
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
     expect(basename(path)).toBe('original.bin');
   });
 });
@@ -179,11 +187,11 @@ describe('downloadAttachment: extensão sanitizada', () => {
 describe('downloadAttachment: segurança anti path-traversal', () => {
   it('filename ../../../evil.sh NÃO escreve fora do cacheDir (só a extensão entra no path)', async () => {
     const attachment = makeAttachment({ filename: '../../../evil.sh' });
-    const path = await downloadAttachment(
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
 
     // Caminho contido no cacheDir e derivado só de id+digest+extensão.
     expect(path.startsWith(cacheDir)).toBe(true);
@@ -198,7 +206,7 @@ describe('downloadAttachment: idempotência', () => {
   it('não baixa de novo se o arquivo (mesmo id+digest) já existe', async () => {
     const attachment = makeAttachment();
     const first = vi.fn().mockResolvedValue(streamOf(new Uint8Array([1, 2, 3])));
-    const path = await downloadAttachment(fakeHttp(first), attachment, { cacheDir, instanceUrl: INSTANCE_URL });
+    const path = pathOf(await downloadAttachment(fakeHttp(first), attachment, { cacheDir, instanceUrl: INSTANCE_URL }));
 
     const second = vi.fn().mockResolvedValue(streamOf(new Uint8Array([9, 9, 9])));
     const again = await downloadAttachment(fakeHttp(second), attachment, { cacheDir, instanceUrl: INSTANCE_URL });
@@ -323,13 +331,14 @@ describe('downloadAttachment: limite de tamanho (M3-07, ADR-002)', () => {
 });
 
 describe('downloadAttachment: derivação do digest no path', () => {
-  it('sem digest (Redmine < 4.x) deriva um digest8 hex determinístico', async () => {
-    const attachment = makeAttachment({ digest: undefined });
-    const path = await downloadAttachment(
+  it('sem digest (o comum na API) deriva um digest8 hex determinístico', async () => {
+    const attachment = makeAttachment();
+    delete attachment.digest;
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
     const material = [attachment.id, attachment.filesize, attachment.created_on].join('\0');
     const digest8 = createHash('sha256').update(material).digest('hex').slice(0, 8);
     expect(path).toContain(`${attachment.id}-${digest8}`);
@@ -337,11 +346,11 @@ describe('downloadAttachment: derivação do digest no path', () => {
 
   it('digest não-hex é normalizado por sha256 (nunca vira path bruto)', async () => {
     const attachment = makeAttachment({ digest: '../../../etc' });
-    const path = await downloadAttachment(
+    const path = pathOf(await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),
       attachment,
       { cacheDir, instanceUrl: INSTANCE_URL },
-    );
+    ));
     expect(path.startsWith(cacheDir)).toBe(true);
     expect(path).not.toContain('..');
     const digest8 = createHash('sha256').update('../../../etc').digest('hex').slice(0, 8);

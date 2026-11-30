@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { runOrThrow } from './exec-async';
+import { runOrThrow } from './exec-async.js';
 
 /**
  * Smoke de empacotamento npm/npx (M5-03, #76).

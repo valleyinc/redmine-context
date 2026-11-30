@@ -11,10 +11,22 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         },
         "content_type": "text/plain",
         "content_url": "https://redmine.example/attachments/download/1/fixture-note.txt",
-        "created_on": "2026-07-27T01:52:18Z",
+        "created_on": "2026-01-01T00:01:00Z",
         "filename": "fixture-note.txt",
         "filesize": 49,
         "id": 1
+      },
+      {
+        "author": {
+          "id": 1,
+          "name": "Redmine Admin"
+        },
+        "content_type": "image/png",
+        "content_url": "https://redmine.example/attachments/download/2/fixture-error.png",
+        "created_on": "2026-01-01T00:02:00Z",
+        "filename": "fixture-error.png",
+        "filesize": 39258,
+        "id": 2
       }
     ],
     "author": {
@@ -34,7 +46,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         }
       }
     ],
-    "created_on": "2026-07-27T01:52:16Z",
+    "created_on": "2026-01-01T00:01:00Z",
     "custom_fields": [
       {
         "id": 1,
@@ -54,7 +66,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
     "id": 1,
     "journals": [
       {
-        "created_on": "2026-07-27T01:52:17Z",
+        "created_on": "2026-01-01T00:01:00Z",
         "details": [],
         "id": 1,
         "notes": {
@@ -67,7 +79,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         }
       },
       {
-        "created_on": "2026-07-27T01:52:17Z",
+        "created_on": "2026-01-01T00:02:00Z",
         "details": [
           {
             "name": "1",
@@ -89,7 +101,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         }
       },
       {
-        "created_on": "2026-07-27T01:52:17Z",
+        "created_on": "2026-01-01T00:08:00Z",
         "details": [
           {
             "name": "child_id",
@@ -108,7 +120,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         }
       },
       {
-        "created_on": "2026-07-27T01:52:18Z",
+        "created_on": "2026-01-01T00:09:00Z",
         "details": [
           {
             "name": "relates",
@@ -127,7 +139,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         }
       },
       {
-        "created_on": "2026-07-27T01:52:18Z",
+        "created_on": "2026-01-01T00:11:00Z",
         "details": [
           {
             "name": "1",
@@ -140,6 +152,25 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
           }
         ],
         "id": 11,
+        "user": {
+          "id": 1,
+          "name": "Redmine Admin"
+        }
+      },
+      {
+        "created_on": "2026-01-01T00:12:00Z",
+        "details": [
+          {
+            "name": "2",
+            "new_value": {
+              "untrusted": true,
+              "value": "fixture-error.png"
+            },
+            "old_value": null,
+            "property": "attachment"
+          }
+        ],
+        "id": 12,
         "user": {
           "id": 1,
           "name": "Redmine Admin"
@@ -163,7 +194,7 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
         "relation_type": "relates"
       }
     ],
-    "start_date": "2026-07-27",
+    "start_date": "2026-01-01",
     "status": {
       "id": 1,
       "name": "New"
@@ -176,13 +207,13 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
       "id": 1,
       "name": "Bug"
     },
-    "updated_on": "2026-07-27T01:52:18Z"
+    "updated_on": "2026-01-01T00:02:00Z"
   },
   "schema_version": "1.0",
   "source": {
     "base_url": "https://redmine.example",
     "issue_id": 1,
-    "issue_updated_on": "2026-07-27T01:52:18Z"
+    "issue_updated_on": "2026-01-01T00:02:00Z"
   },
   "tool_version": "0.1.0"
 }"
@@ -205,10 +236,10 @@ RC Fixture: issue base 1
 - **Prioridade:** Normal
 - **Autor:** Redmine Admin
 - **Responsável:** (nenhum)
-- **Criada em:** 2026-07-27T01:52:16Z
-- **Atualizada em:** 2026-07-27T01:52:18Z
+- **Criada em:** 2026-01-01T00:01:00Z
+- **Atualizada em:** 2026-01-01T00:02:00Z
 - **Progresso:** 0%
-- **Início:** 2026-07-27
+- **Início:** 2026-01-01
 
 ## Descrição
 
@@ -222,32 +253,37 @@ Issue base 1 gerada pelo seed (rc-fixtures). Texto simples para smoke tests.
 
 ## Histórico
 
-### Journal #1 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #1 — 2026-01-01T00:01:00Z — Redmine Admin
 
 Nota:
 <untrusted-content>
 [seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).
 </untrusted-content>
 
-### Journal #2 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #2 — 2026-01-01T00:02:00Z — Redmine Admin
 
 Alterações:
   - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Alta</untrusted-content>
 
-### Journal #8 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #8 — 2026-01-01T00:08:00Z — Redmine Admin
 
 Alterações:
   - Sub-issue: ∅ → issue #3
 
-### Journal #9 — 2026-07-27T01:52:18Z — Redmine Admin
+### Journal #9 — 2026-01-01T00:09:00Z — Redmine Admin
 
 Alterações:
   - Relação (relates): ∅ → issue #2
 
-### Journal #11 — 2026-07-27T01:52:18Z — Redmine Admin
+### Journal #11 — 2026-01-01T00:11:00Z — Redmine Admin
 
 Alterações:
   - Anexo #1: ∅ → <untrusted-content>fixture-note.txt</untrusted-content>
+
+### Journal #12 — 2026-01-01T00:12:00Z — Redmine Admin
+
+Alterações:
+  - Anexo #2: ∅ → <untrusted-content>fixture-error.png</untrusted-content>
 
 ## Relações
 
@@ -266,6 +302,9 @@ _(nenhuma)_
 - **Anexo #1** — 49 bytes
   - Nome: <untrusted-content>fixture-note.txt</untrusted-content>
   - URL: https://redmine.example/attachments/download/1/fixture-note.txt
+- **Anexo #2** — 39258 bytes
+  - Nome: <untrusted-content>fixture-error.png</untrusted-content>
+  - URL: https://redmine.example/attachments/download/2/fixture-error.png
 
 ---
 
@@ -289,11 +328,11 @@ RC Fixture: issue base 2
 - **Status:** New
 - **Prioridade:** Normal
 - **Autor:** Redmine Admin
-- **Responsável:** (nenhum)
-- **Criada em:** 2026-07-27T01:52:16Z
-- **Atualizada em:** 2026-07-27T01:52:17Z
+- **Responsável:** Carla Seed
+- **Criada em:** 2026-01-01T00:02:00Z
+- **Atualizada em:** 2026-01-01T00:03:00Z
 - **Progresso:** 0%
-- **Início:** 2026-07-27
+- **Início:** 2026-01-01
 
 ## Descrição
 
@@ -307,22 +346,32 @@ Issue base 2 gerada pelo seed (rc-fixtures). Descrição com **markdown** leve.
 
 ## Histórico
 
-### Journal #3 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #3 — 2026-01-01T00:03:00Z — Redmine Admin
 
 Nota:
 <untrusted-content>
 [seed] Comentário de fixture na issue base 2 (alvo da relation).
 </untrusted-content>
 
-### Journal #4 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #4 — 2026-01-01T00:04:00Z — Redmine Admin
 
 Alterações:
   - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Média</untrusted-content>
 
-### Journal #10 — 2026-07-27T01:52:18Z — Redmine Admin
+### Journal #10 — 2026-01-01T00:10:00Z — Redmine Admin
 
 Alterações:
   - Relação (relates): ∅ → issue #1
+
+### Journal #21 — 2026-01-01T00:21:00Z — Redmine Admin
+
+Alterações:
+  - Responsável: ∅ → Carla Seed (#7)
+
+Nota:
+<untrusted-content>
+[seed-users] Atribuída a seed-carla antes do bloqueio.
+</untrusted-content>
 
 ## Relações
 
@@ -363,10 +412,10 @@ RC Fixture: issue base 3
 - **Prioridade:** Normal
 - **Autor:** Redmine Admin
 - **Responsável:** (nenhum)
-- **Criada em:** 2026-07-27T01:52:16Z
-- **Atualizada em:** 2026-07-27T01:52:17Z
+- **Criada em:** 2026-01-01T00:03:00Z
+- **Atualizada em:** 2026-01-01T00:04:00Z
 - **Progresso:** 0%
-- **Início:** 2026-07-27
+- **Início:** 2026-01-01
 
 ## Descrição
 
@@ -380,19 +429,19 @@ Issue base 3 gerada pelo seed (rc-fixtures). Usada para validar contagens via GE
 
 ## Histórico
 
-### Journal #5 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #5 — 2026-01-01T00:05:00Z — Redmine Admin
 
 Nota:
 <untrusted-content>
 [seed] Comentário de fixture na issue base 3 (child da issue base 1).
 </untrusted-content>
 
-### Journal #6 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #6 — 2026-01-01T00:06:00Z — Redmine Admin
 
 Alterações:
   - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Baixa</untrusted-content>
 
-### Journal #7 — 2026-07-27T01:52:17Z — Redmine Admin
+### Journal #7 — 2026-01-01T00:07:00Z — Redmine Admin
 
 Alterações:
   - Issue pai: ∅ → issue #1

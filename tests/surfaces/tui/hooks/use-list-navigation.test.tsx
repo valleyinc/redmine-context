@@ -8,7 +8,7 @@ import { Text } from 'ink';
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 
-import { useListNavigation } from '../../../../src/surfaces/tui/hooks/use-list-navigation.js';
+import { useListNavigation, type UseListNavigationOptions } from '../../../../src/surfaces/tui/hooks/use-list-navigation.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -24,25 +24,8 @@ const ARROW_LEFT = `${ESC}[D`;
 const ENTER = '\r';
 
 /** Harness: repassa `onSelect`/`isActive`/`initialIndex` ao hook. */
-function ListHarness({
-  itemCount,
-  onSelect,
-  isActive,
-  initialIndex,
-  pageSize,
-}: {
-  itemCount: number;
-  onSelect?: (index: number) => void;
-  isActive?: boolean;
-  initialIndex?: number;
-  pageSize?: number;
-}) {
-  const { selectedIndex } = useListNavigation(itemCount, {
-    onSelect,
-    isActive,
-    initialIndex,
-    ...(pageSize !== undefined ? { pageSize } : {}),
-  });
+function ListHarness({ itemCount, ...options }: { itemCount: number } & UseListNavigationOptions) {
+  const { selectedIndex } = useListNavigation(itemCount, options);
   return <Text>{selectedIndex}</Text>;
 }
 

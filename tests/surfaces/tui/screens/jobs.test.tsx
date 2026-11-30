@@ -51,6 +51,7 @@ function mockJobs(jobs: Job[]): void {
   vi.mocked(jobRegistryModule.useJobRegistry).mockReturnValue({
     jobs,
     registerJob: vi.fn(),
+    updateJob: vi.fn(),
     updateJobStatus: vi.fn(),
   });
 }

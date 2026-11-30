@@ -12,6 +12,7 @@ import {
   createCredentialCascade,
   normalizeInstanceUrl,
   resolveApiKey,
+  type CredentialStore,
 } from '../../src/config/credentials.js';
 import type { KeyringModuleLoader } from '../../src/config/keyring.js';
 
@@ -140,12 +141,12 @@ describe('FileCredentialStore', () => {
 
 describe('EnvCredentialStore', () => {
   it('lê a chave da variável de ambiente configurada', async () => {
-    const store = new EnvCredentialStore({ varName: 'REDMINE_API_KEY', env: { REDMINE_API_KEY: ENV_API_KEY } });
+    const store: CredentialStore = new EnvCredentialStore({ varName: 'REDMINE_API_KEY', env: { REDMINE_API_KEY: ENV_API_KEY } });
     expect(await store.get(INSTANCE)).toBe(ENV_API_KEY);
   });
 
   it('retorna undefined quando a variável está vazia ou ausente', async () => {
-    const store = new EnvCredentialStore({ env: { REDMINE_API_KEY: '' } });
+    const store: CredentialStore = new EnvCredentialStore({ env: { REDMINE_API_KEY: '' } });
     expect(await store.get(INSTANCE)).toBeUndefined();
   });
 

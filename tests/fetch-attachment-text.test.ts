@@ -186,7 +186,7 @@ function fakeStore(getImpl: () => Promise<ExtractionResult | undefined>): CacheS
     get: vi.fn(getImpl),
     put: vi.fn(async () => undefined),
     invalidate: vi.fn(async () => undefined),
-    lock: vi.fn(async <T>(_k: CacheKey, critical: () => Promise<T>) => critical()),
+    lock: async <T>(_k: CacheKey, critical: () => Promise<T>) => critical(),
     gc: vi.fn(async () => undefined),
   };
 }

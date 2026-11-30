@@ -205,7 +205,7 @@ describe('Windows legado — IssueDetailScreen em 80 colunas, glyphs ASCII', () 
 
   function renderDetail() {
     vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
-      state: { status: 'loaded', issue: ISSUE },
+      state: { status: 'loaded', issue: ISSUE, lookups: {} },
       retry: vi.fn(),
     });
     vi.mocked(loadedIssueModule.useLoadedIssue).mockReturnValue({ issue: undefined, setIssue: vi.fn() });

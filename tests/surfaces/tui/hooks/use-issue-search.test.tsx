@@ -92,11 +92,12 @@ function clearSearch(): void {
 }
 
 /** `guard()` passthrough — mesmo padrão de `use-my-issues.test.tsx`. */
-const defaultGuardSpy = vi.fn((operation: () => Promise<unknown>) => operation());
+// Mock<T> do vitest perde o genérico de guard: o `as` na entrega ao hook só devolve a assinatura.
+const defaultGuardSpy = vi.fn<UseAuthGuardResult['guard']>((operation) => operation());
 
 beforeEach(() => {
   defaultGuardSpy.mockClear();
-  vi.mocked(useAuthGuard).mockReturnValue({ guard: defaultGuardSpy });
+  vi.mocked(useAuthGuard).mockReturnValue({ guard: defaultGuardSpy as UseAuthGuardResult['guard'] });
 });
 
 afterEach(() => {
@@ -144,6 +145,7 @@ describe('useIssueSearch: debounce de digitação (300ms em produção, JSDoc)',
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(core.fetchIssueSearch).mockResolvedValue({
       content: 'md',
+      items: [],
       count: 0,
       warnings: [],
       degraded: false,
@@ -175,6 +177,7 @@ describe('useIssueSearch: resultado', () => {
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(core.fetchIssueSearch).mockResolvedValue({
       content: '# Resultados da busca (1)\n',
+      items: [],
       count: 1,
       warnings: [],
       degraded: false,
@@ -191,6 +194,7 @@ describe('useIssueSearch: resultado', () => {
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(core.fetchIssueSearch).mockResolvedValue({
       content: '> Aviso: Busca full-text indisponível (404 not found); exibindo apenas os filtros estruturados.\n',
+      items: [],
       count: 0,
       warnings: ['Busca full-text indisponível (404 not found); exibindo apenas os filtros estruturados.'],
       degraded: true,
@@ -209,6 +213,7 @@ describe('useIssueSearch: filtro rápido de status dispara busca mesmo sem query
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(core.fetchIssueSearch).mockResolvedValue({
       content: 'md',
+      items: [],
       count: 2,
       warnings: [],
       degraded: false,
@@ -231,6 +236,7 @@ describe('useIssueSearch: filtro rápido de status dispara busca mesmo sem query
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(core.fetchIssueSearch).mockResolvedValue({
       content: 'md',
+      items: [],
       count: 0,
       warnings: [],
       degraded: false,
@@ -252,6 +258,7 @@ describe('useIssueSearch: clear() restaura "idle" SEM nova chamada (spy)', () =>
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(core.fetchIssueSearch).mockResolvedValue({
       content: 'md',
+      items: [],
       count: 1,
       warnings: [],
       degraded: false,
@@ -311,7 +318,7 @@ describe('useIssueSearch: 401 via useAuthGuard', () => {
   it('a busca é envolvida por guard(); ReAuthAbortedError vira o estado "auth-aborted"', async () => {
     vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
     vi.mocked(useAuthGuard).mockReturnValue({
-      guard: vi.fn<UseAuthGuardResult['guard']>(() => Promise.reject(new ReAuthAbortedError())),
+      guard: vi.fn<UseAuthGuardResult['guard']>(() => Promise.reject(new ReAuthAbortedError())) as UseAuthGuardResult['guard'],
     });
 
     const { lastFrame } = render(<Harness />);
@@ -328,7 +335,7 @@ describe('useIssueSearch: 401 via useAuthGuard', () => {
           resolveGuard = resolve;
         }),
     );
-    vi.mocked(useAuthGuard).mockReturnValue({ guard: guardSpy });
+    vi.mocked(useAuthGuard).mockReturnValue({ guard: guardSpy as UseAuthGuardResult['guard'] });
 
     const { lastFrame } = render(<Harness />);
     setQuery('bug');

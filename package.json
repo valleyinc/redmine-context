@@ -20,11 +20,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vdeserto/redmine-context.git"
+    "url": "git+https://github.com/valleyinc/redmine-context.git"
   },
-  "homepage": "https://github.com/vdeserto/redmine-context#readme",
+  "homepage": "https://github.com/valleyinc/redmine-context#readme",
   "bugs": {
-    "url": "https://github.com/vdeserto/redmine-context/issues"
+    "url": "https://github.com/valleyinc/redmine-context/issues"
   },
   "publishConfig": {
     "access": "public",

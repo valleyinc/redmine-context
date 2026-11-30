@@ -2,12 +2,12 @@
 
 Consumidor de Redmine que entrega contexto completo de issues — texto e mídia (áudio/vídeo/imagem) extraída **100% localmente** — para qualquer LLM, via MCP server, CLI e TUI.
 
-![Demo: um print anexado a uma issue vira contexto pesquisável, sem nada sair da máquina](https://raw.githubusercontent.com/vdeserto/redmine-context/main/demo/redmine-context.gif)
+![Demo: um print anexado a uma issue vira contexto pesquisável, sem nada sair da máquina](https://raw.githubusercontent.com/valleyinc/redmine-context/main/demo/redmine-context.gif)
 
 O print de erro anexado na issue é opaco para qualquer ferramenta. Com `--extract`,
 o `tesseract` roda **na sua máquina** e o stack trace passa a fazer parte do
 contexto — o mesmo bundle que o MCP entrega ao seu LLM. Nada é enviado para
-lugar nenhum. O roteiro dessa gravação é reprodutível: [`demo/demo.tape`](https://github.com/vdeserto/redmine-context/blob/main/demo/demo.tape).
+lugar nenhum. O roteiro dessa gravação é reprodutível: [`demo/demo.tape`](https://github.com/valleyinc/redmine-context/blob/main/demo/demo.tape).
 
 > Planejamento: `documentation/development/PLAN.md` · Backlog: `documentation/development/BACKLOG.md` · Decisões: `documentation/adr/`
 
@@ -38,7 +38,7 @@ redmine-context --version
 ### Binários de mídia (opcionais, 100% local)
 
 A extração de texto de anexos roda **100% na sua máquina**
-([ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)), por
+([ADR-002](https://github.com/valleyinc/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)), por
 binários externos que **não** acompanham o pacote npm. Todos são **opcionais**:
 sem eles o bundle de texto sai normalmente (degradação graciosa) — apenas o texto
 daquela mídia fica ausente, com o motivo registrado no anexo. O
@@ -72,7 +72,7 @@ O `doctor` reporta o status do modelo junto com os binários.
 #### Download automático opt-in (`--download-binaries`) — planejado (#58)
 
 > ⚠️ **Ainda não implementado.** O flag `--download-binaries` está **planejado**
-> ([issue #58](https://github.com/vdeserto/redmine-context/issues/58)); por ora,
+> ([issue #58](https://github.com/valleyinc/redmine-context/issues/58)); por ora,
 > instale os binários pelo gerenciador do seu SO (tabela acima) — o `doctor`
 > aponta a instrução correta. Esta seção descreve o comportamento **futuro**.
 
@@ -83,7 +83,7 @@ headless): **ffmpeg** ([builds BtbN](https://github.com/BtbN/FFmpeg-Builds)),
 **modelo GGUF**. O **tesseract** não tem artefato estático oficial — instale-o
 pelo gerenciador do seu SO (tabela acima). Cada download terá SHA-256 pinado, URL
 fixa e escrita atômica
-([ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)).
+([ADR-002](https://github.com/valleyinc/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)).
 
 ### Troubleshooting com `redmine-context doctor`
 
@@ -164,8 +164,8 @@ claude mcp add redmine-context \
 
 Para o ambiente Docker local (http), passe `--insecure` na CLI e
 `REDMINE_INSECURE=1` no ambiente do MCP server (TLS é obrigatório por padrão;
-ver [Ambiente de teste](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md)
-e [E2E](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#e2e-dogfood-cli--mcp)).
+ver [Ambiente de teste](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md)
+e [E2E](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#e2e-dogfood-cli--mcp)).
 
 ## Scripts
 
@@ -175,10 +175,10 @@ e [E2E](https://github.com/vdeserto/redmine-context/blob/main/documentation/guid
 | `npm run lint` | ESLint (typescript-eslint) |
 | `npm test` | Vitest com cobertura (threshold 80%) |
 | `npm run build` | Compila para `dist/` |
-| `npm run seed` | Popula fixtures base no Redmine via REST (ver [Seed](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#seed-de-fixtures)) |
-| `npm run e2e` | Roteiro E2E de dogfood (CLI + MCP) contra o Docker (ver [E2E](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#e2e-dogfood-cli--mcp)) |
-| `npm run ci:e2e:up` | Sobe + espera healthy/one-shots + seed em 1 comando, p/ o CI (ver [CI](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#subir-e-seedar-em-1-comando-ci)) |
-| `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline, só contra o Docker (ver [passo a passo](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#regravar-as-fixtures-passo-a-passo)) |
+| `npm run seed` | Popula fixtures base no Redmine via REST (ver [Seed](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#seed-de-fixtures)) |
+| `npm run e2e` | Roteiro E2E de dogfood (CLI + MCP) contra o Docker (ver [E2E](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#e2e-dogfood-cli--mcp)) |
+| `npm run ci:e2e:up` | Sobe + espera healthy/one-shots + seed em 1 comando, p/ o CI (ver [CI](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#subir-e-seedar-em-1-comando-ci)) |
+| `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline, só contra o Docker (ver [passo a passo](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md#regravar-as-fixtures-passo-a-passo)) |
 | `npm run synthetic:fixtures` | Regera as variantes 4.x/5.x **sintéticas** a partir da gravação 6.x (sem rede) |
 | `npm run changeset` | Cria um changeset (bump + nota de CHANGELOG) — ver [Release](#release-changesets) |
 | `npm run version` | `changeset version` — aplica bumps e escreve o `CHANGELOG.md` |
@@ -236,7 +236,7 @@ ativa, o cliente ganha as tools read-only `get_issue_context`, `search_issues`,
 
 O texto de anexos de **imagem** (PNG/JPEG/GIF/WebP) é extraído **100% localmente**
 via [`tesseract`](https://github.com/tesseract-ocr/tesseract) (idiomas `por+eng`
-por padrão), conforme o [ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
+por padrão), conforme o [ADR-002](https://github.com/valleyinc/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
 O texto extraído é sempre marcado como **não confiável** (`<untrusted-content>`)
 no bundle. Áudio/vídeo entram no M4 pelo mesmo caminho.
 
@@ -256,7 +256,7 @@ Um `.doc`/`.ppt`/`.xls` antigo (formato binário pré-2007) não é OOXML e não
 ausente, o bundle é gerado do mesmo jeito — o anexo apenas registra o status de
 falha com a dica de instalação; a falha de um anexo nunca derruba os demais nem o
 bundle. As extrações são cacheadas por `(instância, anexo, digest, versão+modelo+params
-do extrator)` ([ADR-004](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-004-cache-duas-camadas.md)): um
+do extrator)` ([ADR-004](https://github.com/valleyinc/redmine-context/blob/main/documentation/adr/ADR-004-cache-duas-camadas.md)): um
 comentário novo **não** reprocessa o OCR, e CLI e MCP compartilham o mesmo cache.
 
 Verifique a instalação de todos os binários (tesseract, pdftotext, ffmpeg,
@@ -270,7 +270,7 @@ redmine-context doctor    # exit 0 se tudo presente, 1 se faltar algum
 
 ## TUI interativa
 
-![A TUI: banner com o gradiente da paleta ativa e a tela de Aparência trocando entre as 12 paletas](https://raw.githubusercontent.com/vdeserto/redmine-context/main/demo/tui.gif)
+![A TUI: banner com o gradiente da paleta ativa e a tela de Aparência trocando entre as 12 paletas](https://raw.githubusercontent.com/valleyinc/redmine-context/main/demo/tui.gif)
 
 `redmine-context` **sem argumentos** (num terminal interativo) abre a interface
 de texto completa — mesma credencial e mesmo core da CLI/MCP:
@@ -309,4 +309,4 @@ idempotente, usados pelo E2E do CI. `npm run ci:e2e:up` sobe o stack, espera
 os serviços e roda o seed. Na matriz macOS/Windows, o `npm test` reproduz
 **offline** as respostas HTTP gravadas desse seed, sem rede nem Docker. Seed,
 replay, regravação das fixtures e parametrização estão no
-[guia do ambiente de teste](https://github.com/vdeserto/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md).
+[guia do ambiente de teste](https://github.com/valleyinc/redmine-context/blob/main/documentation/guides/ambiente-de-teste.md).

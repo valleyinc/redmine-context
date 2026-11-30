@@ -7,7 +7,7 @@
 # repositório — NÃO é feito por este workflow. Documentado abaixo; o dono do
 # repo executa quando decidir. Exemplo (protege `main` exigindo os 3 checks):
 #
-#   gh api -X PUT repos/vdeserto/redmine-context/branches/main/protection \
+#   gh api -X PUT repos/valleyinc/redmine-context/branches/main/protection \
 #     -H "Accept: application/vnd.github+json" \
 #     -f 'required_status_checks[strict]=true' \
 #     -f 'required_status_checks[checks][][context]=ci (ubuntu-latest)' \

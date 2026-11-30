@@ -197,6 +197,15 @@ describe('api', () => {
 
     expect(result).toEqual({ status: 422, ok: false, json: null, text: 'não é json' });
   });
+
+  it('vem do cliente único com timeout: o seed não pendura num Redmine travado (#343)', async () => {
+    responses['/x'] = { status: 200, body: '{}' };
+
+    await api('GET', '/x');
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
 });
 
 describe('putIssue', () => {
@@ -234,6 +243,9 @@ describe('uploadBytes', () => {
     responses['/uploads.json'] = { status: 201, body: JSON.stringify({ upload: { token: '7.abc' } }) };
 
     expect(await uploadBytes(Buffer.from('oi'))).toBe('7.abc');
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/octet-stream');
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('status diferente de 201: lança', async () => {

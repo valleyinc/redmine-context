@@ -16,7 +16,8 @@ type Issue = {
   attachments: { id: number }[];
   custom_fields?: { id: number }[];
 };
-type Project = { id: number; versions: string[]; categories: string[]; issues: Issue[] };
+type Member = { user?: { id: number; name: string }; group?: { id: number; name: string } };
+type Project = { id: number; versions: string[]; categories: string[]; members: Member[]; issues: Issue[] };
 type State = { projects: Record<string, Project>; users: { login: string; status: number }[] };
 
 let state: State;
@@ -37,6 +38,12 @@ function seededState(): State {
         id: 1,
         versions: ['[seed] v1.0', '[seed] v2.0'],
         categories: ['[seed] Backend', '[seed] Frontend'],
+        members: [
+          { user: { id: 21, name: 'Ana Seed' } },
+          { user: { id: 23, name: 'Carla Seed' } },
+          { group: { id: 30, name: 'seed-equipe' } },
+          { user: { id: 22, name: 'Bruno Seed' } },
+        ],
         issues: [
           {
             id: 10,
@@ -68,6 +75,7 @@ function seededState(): State {
         id: 2,
         versions: ['[seed] P2 v1.0', '[seed] P2 v2.0'],
         categories: ['[seed] P2 Infra', '[seed] P2 Docs'],
+        members: [{ user: { id: 22, name: 'Bruno Seed' } }],
         issues: [
           {
             id: 20,
@@ -110,6 +118,10 @@ function reply(path: string): Response {
       },
       [`/projects/${identifier}/issue_categories.json`]: {
         issue_categories: project.categories.map((name) => ({ name, project: { id: project.id } })),
+      },
+      [`/projects/${identifier}/memberships.json?limit=100`]: {
+        memberships: project.members,
+        total_count: project.members.length,
       },
       [`/issues.json?project_id=${identifier}&status_id=*&limit=100`]: {
         issues: project.issues.map((issue) => ({ id: issue.id })),
@@ -159,7 +171,7 @@ describe('assertSeedMatrix — matriz completa', () => {
   it('passa e devolve as contagens quando todos os casos estão presentes', async () => {
     const counts = await assertSeedMatrix();
 
-    expect(counts).toEqual({ issues: 4, journals: 7, anexos: 3, usuarios: 3, versoes: 4, categorias: 4 });
+    expect(counts).toEqual({ issues: 4, journals: 7, anexos: 3, usuarios: 3, versoes: 4, categorias: 4, memberships: 5 });
   });
 
   it('só faz GET (nunca escreve)', async () => {
@@ -187,8 +199,27 @@ describe('assertSeedMatrix — caso ausente é nomeado', () => {
     expect(message).toContain('2º projeto (rc-fixtures-2)');
     expect(message).toContain("versão '[seed] P2 v1.0' (rc-fixtures-2)");
     expect(message).toContain("categoria '[seed] P2 Docs' (rc-fixtures-2)");
+    expect(message).toContain('membership de Bruno Seed (rc-fixtures-2)');
     expect(message).toContain('troca de projeto (project_id)');
     expect(message).not.toContain("'[seed] v1.0'");
+  });
+
+  it('2º projeto sem membership (#344): nomeia a de seed-bruno', async () => {
+    const project = state.projects['rc-fixtures-2'];
+    if (project) {
+      project.members = [];
+    }
+
+    expect(await failure()).toBe('matriz do seed incompleta: membership de Bruno Seed (rc-fixtures-2)');
+  });
+
+  it('seed-bruno só no 1º projeto não vale pelo 2º', async () => {
+    const project = state.projects['rc-fixtures-2'];
+    if (project) {
+      project.members = [{ group: { id: 30, name: 'seed-equipe' } }];
+    }
+
+    expect(await failure()).toBe('matriz do seed incompleta: membership de Bruno Seed (rc-fixtures-2)');
   });
 
   it('versão e categoria: cada nome ausente no seu projeto', async () => {
@@ -292,6 +323,15 @@ describe('assertSeedMatrix — falhas de leitura', () => {
     failPath = '/issues.json?project_id=rc-fixtures&status_id=*&limit=100';
 
     expect(await failure()).toContain(`GET ${failPath} falhou: status 500`);
+  });
+
+  it('GET de memberships truncado pelo limit lança', async () => {
+    const project = state.projects['rc-fixtures-2'];
+    if (project) {
+      project.members = Array.from({ length: 101 }, (_, i) => ({ user: { id: 100 + i, name: `U${i}` } }));
+    }
+
+    expect(await failure()).toBe('GET /projects/rc-fixtures-2/memberships.json?limit=100 truncado: 101 de 101');
   });
 
   it('GET de usuários que não responde 200 lança com o caminho', async () => {

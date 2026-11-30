@@ -20,6 +20,7 @@ let stderr: ReturnType<typeof vi.spyOn>;
 
 const USERS_LIST = 'GET /users.json?status=*&limit=100&offset=0';
 const MEMBERS_LIST = 'GET /projects/rc-fixtures/memberships.json?limit=100';
+const MEMBERS_LIST_2 = 'GET /projects/rc-fixtures-2/memberships.json?limit=100';
 const JOURNALS = 'GET /issues/12.json?include=journals';
 const GROUP_USERS = 'GET /groups/30.json?include=users';
 const ASSIGNEE_SUBJECT = '[seed] Trocas de responsável';
@@ -97,6 +98,7 @@ function seededRoutes(carlaStatus: number, journalNotes: string | null, assignee
       ],
     },
   };
+  routes[MEMBERS_LIST_2] = { status: 200, body: { memberships: [{ id: 5, user: { id: 22, name: 'Bruno Seed' } }] } };
   routes[GROUP_USERS] = { status: 200, body: { group: { id: 30, name: 'seed-equipe', users: [{ id: 22, name: 'Bruno Seed' }] } } };
   routes[JOURNALS] = { status: 200, body: { issue: { id: 12, journals: [{ id: 1, notes: journalNotes }] } } };
   assigneeRoutes(assigneeMarkers);
@@ -117,6 +119,8 @@ describe('ensureSeedUsers', () => {
     routes['GET /roles.json'] = { status: 200, body: { roles: [{ id: 3, name: 'Manager' }, { id: 4, name: 'Developer' }] } };
     routes[MEMBERS_LIST] = { status: 200, body: { memberships: [] } };
     routes['POST /projects/rc-fixtures/memberships.json'] = { status: 201, body: { membership: { id: 1 } } };
+    routes[MEMBERS_LIST_2] = { status: 200, body: { memberships: [] } };
+    routes['POST /projects/rc-fixtures-2/memberships.json'] = { status: 201, body: { membership: { id: 2 } } };
     routes[JOURNALS] = { status: 200, body: { issue: { id: 12, journals: [] } } };
     routes['PUT /issues/12.json'] = { status: 204 };
     routes['PUT /users/23.json'] = { status: 204 };
@@ -133,11 +137,14 @@ describe('ensureSeedUsers', () => {
       expect(call.body.user.admin).toBeUndefined();
     }
     expect(writes().find((c) => c.path === '/groups.json')?.body).toEqual({ group: { name: 'seed-equipe', user_ids: [22] } });
-    const members = writes().filter((c) => c.path.endsWith('/memberships.json')).map((c) => c.body.membership);
+    const members = writes()
+      .filter((c) => c.path.endsWith('/memberships.json'))
+      .map((c) => `${c.path} ${c.body.membership.user_id} ${c.body.membership.role_ids}`);
     expect(members).toEqual([
-      { user_id: 21, role_ids: [3] },
-      { user_id: 23, role_ids: [3] },
-      { user_id: 30, role_ids: [3] },
+      '/projects/rc-fixtures/memberships.json 21 3',
+      '/projects/rc-fixtures/memberships.json 23 3',
+      '/projects/rc-fixtures/memberships.json 30 3',
+      '/projects/rc-fixtures-2/memberships.json 22 3', // seed-bruno direto no 2º projeto (#344)
     ]);
     const assign = writes().find((c) => c.path === '/issues/12.json');
     expect(assign?.body.issue.assigned_to_id).toBe(23);
@@ -253,6 +260,21 @@ describe('ensureSeedUsers', () => {
       { user_id: 30, role_ids: [3] },
     ]);
     const logged = stderr.mock.calls.map((c) => String(c[0])).join('');
+    expect(logged).toContain('membership seed-ana (rc-fixtures): já existe');
+  });
+
+  it('2º projeto sem membership: cria só a de seed-bruno no rc-fixtures-2, com o mesmo papel', async () => {
+    seededRoutes(3, null);
+    routes[MEMBERS_LIST_2] = { status: 200, body: { memberships: [] } };
+    routes['POST /projects/rc-fixtures-2/memberships.json'] = { status: 201, body: { membership: { id: 9 } } };
+
+    await ensureSeedUsers('rc-fixtures', 12);
+
+    expect(writes()).toEqual([
+      { method: 'POST', path: '/projects/rc-fixtures-2/memberships.json', body: { membership: { user_id: 22, role_ids: [3] } } },
+    ]);
+    const logged = stderr.mock.calls.map((c) => String(c[0])).join('');
+    expect(logged).toContain('membership seed-bruno (rc-fixtures-2): criada');
     expect(logged).toContain('membership seed-ana (rc-fixtures): já existe');
   });
 

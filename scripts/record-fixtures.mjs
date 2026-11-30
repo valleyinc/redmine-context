@@ -73,16 +73,12 @@ function fail(/** @type {string} */ msg) {
  * @param {'json'|'binary'} kind
  * @returns {Promise<{ status: number, statusText: string, text?: string, bytes?: Buffer }>}
  */
-async function apiKeyGet(apiKey, path, kind) {
-  const res = await redmineFetch(path, {
+function apiKeyGet(apiKey, path, kind) {
+  const request = {
     headers: { 'X-Redmine-API-Key': apiKey, Accept: kind === 'json' ? 'application/json' : '*/*' },
-  });
-  if (kind === 'json') {
-    const text = await res.text();
-    return { status: res.status, statusText: res.statusText, text };
-  }
-  const bytes = Buffer.from(await res.arrayBuffer());
-  return { status: res.status, statusText: res.statusText, bytes };
+    binary: kind === 'binary',
+  };
+  return redmineFetch(path, request);
 }
 
 /** Descobre a api_key do admin via /users/current.json (Basic auth). */

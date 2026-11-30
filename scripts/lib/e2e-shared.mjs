@@ -9,10 +9,7 @@
 // expectationsFor), com drift já começando. Agora vivem aqui, atrás da factory
 // `createE2E({ log, mcpClientName })`. Cada runner injeta seu prefixo de log.
 //
-// CORREÇÃO DO GAP #87 (MINOR-5): `run()` e `api()` ganharam timeout POR-CHAMADA
-// (`opts.timeoutMs`) — antes um subprocesso/fetch travado corria até o timeout de
-// 30min do job. `cliIssue()` aplica um teto default. `api`, `BASE` e `sleep` vêm
-// do cliente HTTP único scripts/lib/redmine-api.mjs (#343) e são reexportados aqui.
+// `run()` tem timeout por chamada (gap #87); `api`, `BASE` e `sleep` vêm de scripts/lib/redmine-api.mjs (#343).
 //
 // Node puro, sem dependência nova. As constantes de ambiente têm os mesmos
 // defaults nos dois runners (combinam com docker/docker-compose.yml).
@@ -271,7 +268,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
   /* v8 ignore stop */
 
   /**
-   * Verifica que todas as `needles` aparecem em `hay`; retorna as encontradas.
+   * Verifica que todas as `needles` aparecem em `hay`; retorna as próprias `needles`.
    * @param {string} label @param {string} hay @param {string[]} needles
    */
   function grepAll(label, hay, needles) {
@@ -281,7 +278,7 @@ export function createE2E({ log, mcpClientName = 'e2e-mcp-client' }) {
       fail(`${label}: strings ausentes no bundle: ${missing.map((m) => JSON.stringify(m)).join(', ')}`);
     }
     log(`${label}: OK — ${needles.length} strings de fixture presentes`);
-    return needles.filter((n) => hay.includes(n));
+    return needles;
   }
 
   return {

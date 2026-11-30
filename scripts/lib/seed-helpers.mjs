@@ -11,7 +11,7 @@
 // coleção do tipo (todas as páginas, nas que paginam) e só chama `create` se
 // nenhuma entrada tiver a marca.
 
-import { AUTH, api, redmineFetch } from './redmine-api.mjs';
+import { api, redmineFetch } from './redmine-api.mjs';
 
 export { BASE, USER, api } from './redmine-api.mjs';
 
@@ -132,18 +132,16 @@ export async function putIssue(id, fields, what) {
  * @returns {Promise<string>}
  */
 export async function uploadBytes(bytes) {
-  const res = await redmineFetch('/uploads.json', {
+  const upload = {
     method: 'POST',
-    headers: {
-      Authorization: AUTH,
-      'Content-Type': 'application/octet-stream',
-      Accept: 'application/json',
-    },
+    admin: true,
+    headers: { 'Content-Type': 'application/octet-stream', Accept: 'application/json' },
     body: bytes,
-  });
-  const text = await res.text();
-  if (res.status !== 201) {
-    throw new Error(`POST upload falhou: status ${res.status} — ${snippet(text)}`);
+  };
+  const got = await redmineFetch('/uploads.json', upload);
+  const text = got.text ?? '';
+  if (got.status !== 201) {
+    throw new Error(`POST upload falhou: status ${got.status} — ${snippet(text)}`);
   }
   let token = null;
   try {

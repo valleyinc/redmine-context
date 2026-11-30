@@ -35,7 +35,6 @@ import type {
   Attachment,
   CoreEvent,
   ExtractionResult,
-  IssueBundleResult,
   Issue,
 } from '../../src/contract.js';
 import { extractIssueAttachments } from '../../src/index.js';
@@ -44,6 +43,7 @@ import type {
   AttachmentTextResult,
   FetchAttachmentTextOptions,
   FetchIssueBundleOptions,
+  IssueBundleResult,
 } from '../../src/index.js';
 import {
   createGetAttachmentTextHandler,
@@ -178,6 +178,7 @@ function crossSurfaceDeps(): McpServerDeps {
   return {
     fetchIssueBundle: fetchIssueBundle as unknown as McpServerDeps['fetchIssueBundle'],
     searchIssues: vi.fn() as unknown as McpServerDeps['searchIssues'],
+    fetchLastIssues: vi.fn() as unknown as McpServerDeps['fetchLastIssues'],
     fetchAttachmentText: fetchAttachmentText as unknown as McpServerDeps['fetchAttachmentText'],
     resolveApiKey: vi.fn(async () => 'api-key') as unknown as McpServerDeps['resolveApiKey'],
     env: { REDMINE_URL: INSTANCE_URL } as NodeJS.ProcessEnv,

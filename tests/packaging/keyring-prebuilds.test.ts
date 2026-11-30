@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { runOrThrow } from './exec-async';
+import { runOrThrow } from './exec-async.js';
 
 /**
  * Contrato de instalação do keychain nativo via prebuilds (M5-01, #74).

@@ -29,7 +29,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { convertAudioToWav, type FfmpegInvocation } from '../../src/extract/audio.js';
+import { convertAudioToWav, type FfmpegInvocation, type WavConversionResult } from '../../src/extract/audio.js';
 import { AudioExtractor } from '../../src/extract/audio-extractor.js';
 import { dispatchExtraction, ExtractorRegistry, type Extractor } from '../../src/extract/dispatcher.js';
 import { TesseractExtractor } from '../../src/extract/tesseract.js';
@@ -37,7 +37,6 @@ import {
   extractVideoKeyframe,
   extractVideoTranscript,
   type KeyframeResult,
-  type WavConversionResult,
 } from '../../src/extract/video.js';
 import { VideoExtractor } from '../../src/extract/video-extractor.js';
 import { WhisperExtractor, type WhisperInvocation } from '../../src/extract/whisper-extract.js';
@@ -74,7 +73,7 @@ function stubExecKillable(): FakeChild {
 }
 
 const okConvert = (wavPath = '/cache/tmp/x.wav'): (() => Promise<WavConversionResult>) =>
-  vi.fn(async () => ({ status: 'done', wavPath }));
+  vi.fn(async () => ({ status: 'done' as const, wavPath }));
 const okKeyframe = async (): Promise<KeyframeResult> => ({ status: 'done', keyframePath: '/cache/att/kf.jpg' });
 
 /** Transcritor fake que captura o `signal` recebido em `options`. */

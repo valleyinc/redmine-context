@@ -69,7 +69,8 @@ function UrlHarness({ onUrlSubmit }: { onUrlSubmit?: (url: string) => void }) {
           callbacks={{
             onUrlSubmit: onUrlSubmit ?? (() => undefined),
             onModeSelect: () => undefined,
-            onLoginSubmit: () => undefined,
+            onLoginSubmit: () => Promise.resolve({ kind: 'network-error', message: 'unused' }),
+            onApiKeySubmit: () => Promise.resolve({ kind: 'network-error', message: 'unused' }),
           }}
         >
           <Text>stack:{navigation.stack.join('>')}</Text>

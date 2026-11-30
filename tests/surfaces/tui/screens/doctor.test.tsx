@@ -31,6 +31,8 @@ function navMock(overrides: Partial<NavigationValue> = {}): NavigationValue {
     navigate: vi.fn(),
     pop: vi.fn(),
     replace: vi.fn(),
+    resetTo: vi.fn(),
+    popTo: vi.fn(),
     ...overrides,
   };
 }

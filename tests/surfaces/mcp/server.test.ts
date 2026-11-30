@@ -73,7 +73,7 @@ function attachmentResult(extraction: ExtractionResult, attachmentId = 77): Atta
 
 /** Resultado de busca fake para o core mockado. */
 function searchResult(overrides: Partial<IssueSearchResult> = {}): IssueSearchResult {
-  return { content: '# Resultados\n', count: 0, warnings: [], degraded: false, ...overrides };
+  return { content: '# Resultados\n', items: [], count: 0, warnings: [], degraded: false, ...overrides };
 }
 
 /** Extrai o texto concatenado de um CallToolResult. */
@@ -115,6 +115,8 @@ describe('MCP: get_issue_context handler', () => {
       getInstanceUrl: vi.fn().mockResolvedValue('https://persisted.example'),
       setInstanceUrl: vi.fn(),
       clearInstanceUrl: vi.fn(),
+      getPaletteId: vi.fn(),
+      setPaletteId: vi.fn(),
     };
     const handler = createGetIssueContextHandler(makeDeps({ env: {} as NodeJS.ProcessEnv, settings }));
 
@@ -139,6 +141,8 @@ describe('MCP: get_issue_context handler', () => {
       getInstanceUrl: vi.fn().mockResolvedValue('https://persisted.example'),
       setInstanceUrl: vi.fn(),
       clearInstanceUrl: vi.fn(),
+      getPaletteId: vi.fn(),
+      setPaletteId: vi.fn(),
     };
     const handler = createGetIssueContextHandler(
       makeDeps({ env: { REDMINE_URL: '' } as NodeJS.ProcessEnv, settings }),
@@ -159,6 +163,8 @@ describe('MCP: get_issue_context handler', () => {
       getInstanceUrl: vi.fn().mockResolvedValue('https://persisted.example'),
       setInstanceUrl: vi.fn(),
       clearInstanceUrl: vi.fn(),
+      getPaletteId: vi.fn(),
+      setPaletteId: vi.fn(),
     };
     const handler = createGetIssueContextHandler(makeDeps({ settings })); // env já tem REDMINE_URL
 
@@ -687,7 +693,7 @@ describe('MCP: get_last handler', () => {
     vi.mocked(core.resolveApiKey).mockResolvedValue('key');
     vi.mocked(core.fetchLastIssues).mockImplementation(() => {
       return (async function* () {
-        throw new core.RedmineAuthError('401', 401);
+        throw new core.RedmineAuthError('401', 401, 'u');
       })();
     });
 

@@ -11,8 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_THEME, ThemeProvider, useTheme, type Theme } from '../../../src/surfaces/tui/theme.js';
 import { Catch } from './catch-boundary.js';
 
-/** Componente de teste: renderiza um token do tema para inspecionar o frame. */
-function ThemeConsumer({ token }: { token: keyof Theme }) {
+/** Componente de teste: renderiza um token obrigatório do tema para inspecionar o frame. */
+function ThemeConsumer({ token }: { token: Exclude<keyof Theme, 'secondary' | 'background' | 'text' | 'gradient'> }) {
   const theme = useTheme();
   return <Text color={theme[token]}>{theme[token]}</Text>;
 }
@@ -54,6 +54,7 @@ describe('TUI: tema (ThemeProvider/useTheme)', () => {
       success: 'green',
       warning: 'yellow',
       danger: 'red',
+      border: 'gray',
     };
     const { lastFrame } = render(
       <ThemeProvider theme={custom}>

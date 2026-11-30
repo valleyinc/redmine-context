@@ -45,7 +45,7 @@ describe('useStatusOptions', () => {
       ...baseDeps,
       fetchEnumerations: vi.fn().mockResolvedValue(
         enums(new Map([[7, 'Atribuída'], [11, 'Fila']])),
-      ) as unknown as UseStatusOptionsOptions['fetchEnumerations'],
+      ) as unknown as Required<UseStatusOptionsOptions>['fetchEnumerations'],
     });
 
     await vi.waitFor(() => expect(read()).toHaveLength(5));
@@ -61,7 +61,7 @@ describe('useStatusOptions', () => {
         ...baseDeps,
         fetchEnumerations: vi.fn().mockResolvedValue(
           enums(new Map([[11, 'Fila'], [2, 'Nova'], [7, 'Atribuída']])),
-        ) as unknown as UseStatusOptionsOptions['fetchEnumerations'],
+        ) as unknown as Required<UseStatusOptionsOptions>['fetchEnumerations'],
       });
       return null;
     }
@@ -86,7 +86,7 @@ describe('useStatusOptions', () => {
       ...baseDeps,
       fetchEnumerations: vi
         .fn()
-        .mockRejectedValue(new Error('403')) as unknown as UseStatusOptionsOptions['fetchEnumerations'],
+        .mockRejectedValue(new Error('403')) as unknown as Required<UseStatusOptionsOptions>['fetchEnumerations'],
     });
     await vi.waitFor(() => expect(read()).toHaveLength(3));
     expect(read().map((o) => o.value)).toEqual(['all', 'open', 'closed']);
@@ -96,8 +96,8 @@ describe('useStatusOptions', () => {
     const fetchEnumerations = vi.fn();
     const read = collect({
       ...baseDeps,
-      resolveApiKey: vi.fn().mockResolvedValue(undefined) as UseStatusOptionsOptions['resolveApiKey'],
-      fetchEnumerations: fetchEnumerations as unknown as UseStatusOptionsOptions['fetchEnumerations'],
+      resolveApiKey: vi.fn().mockResolvedValue(undefined) as Required<UseStatusOptionsOptions>['resolveApiKey'],
+      fetchEnumerations: fetchEnumerations as unknown as Required<UseStatusOptionsOptions>['fetchEnumerations'],
     });
 
     await vi.waitFor(() => expect(read()).toHaveLength(3));

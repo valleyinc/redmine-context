@@ -217,7 +217,7 @@ describe('Layout responsivo — IssueDetailScreen (com anexos)', () => {
 
   function renderDetail(width: number) {
     vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
-      state: { status: 'loaded', issue: ISSUE },
+      state: { status: 'loaded', issue: ISSUE, lookups: {} },
       retry: vi.fn(),
     });
     vi.mocked(loadedIssueModule.useLoadedIssue).mockReturnValue({ issue: undefined, setIssue: vi.fn() });

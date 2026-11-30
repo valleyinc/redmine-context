@@ -65,7 +65,7 @@ function fakeStore(getImpl: (key: CacheKey) => Promise<ExtractionResult | undefi
     get: vi.fn(getImpl),
     put: vi.fn(async () => undefined),
     invalidate: vi.fn(async () => undefined),
-    lock: vi.fn(async <T>(_key: CacheKey, critical: () => Promise<T>) => critical()),
+    lock: async <T>(_key: CacheKey, critical: () => Promise<T>) => critical(),
     gc: vi.fn(async () => undefined),
   };
 }
@@ -342,7 +342,7 @@ describe('continuação em background (M4-12 #71): persiste o resultado, sem rep
         throw new Error('disco-cheio');
       }),
       invalidate: vi.fn(async () => undefined),
-      lock: vi.fn(async <T>(_k: CacheKey, critical: () => Promise<T>) => critical()),
+      lock: async <T>(_k: CacheKey, critical: () => Promise<T>) => critical(),
       gc: vi.fn(async () => undefined),
     };
     const compute = vi.fn(async (): Promise<ExtractionResult> => ({ status: 'done', text: 'X' }));

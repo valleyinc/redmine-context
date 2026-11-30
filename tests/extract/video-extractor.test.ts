@@ -21,7 +21,7 @@ const MODEL_PATH = '/cache/models/ggml-base.bin';
 const withinLimit = async (): Promise<DurationProbeResult> => ({ status: 'ok', seconds: 5 });
 const okKeyframe = async (): Promise<KeyframeResult> => ({ status: 'done', keyframePath: '/cache/att/keyframe.jpg' });
 const okConvert = (wavPath = '/cache/tmp/v.wav'): (() => Promise<WavConversionResult>) =>
-  vi.fn(async () => ({ status: 'done', wavPath }));
+  vi.fn(async () => ({ status: 'done' as const, wavPath }));
 
 /** WhisperExtractor real com o subprocesso espionado. */
 function whisperWith(run: () => Promise<string>): WhisperExtractor {

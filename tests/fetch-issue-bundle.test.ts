@@ -181,7 +181,7 @@ describe('fetchIssueBundle cache-first (M4-11 #70: não-bloqueante, status proce
 
   it('anexo pesado não cacheado: embute processing sem baixar nem bloquear (< 5s)', async () => {
     const cacheDir = mkdtempSync(join(tmpdir(), 'rc-fib-cf-'));
-    const fetchMock = vi.fn(async () => jsonResponse(audioIssue));
+    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse(audioIssue));
     vi.stubGlobal('fetch', fetchMock);
 
     const started = performance.now();

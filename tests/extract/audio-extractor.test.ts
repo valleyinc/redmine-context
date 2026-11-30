@@ -32,12 +32,12 @@ function whisperWith(run: (args: readonly string[]) => Promise<string>): Whisper
 
 /** Conversão stub bem-sucedida: devolve um wavPath fixo sem tocar o FS. */
 const okConvert = (wavPath = '/cache/tmp/out.wav'): ((input: string) => Promise<WavConversionResult>) =>
-  vi.fn(async () => ({ status: 'done', wavPath }));
+  vi.fn(async () => ({ status: 'done' as const, wavPath }));
 
 describe('AudioExtractor.extract: encadeamento conversão → transcrição', () => {
   it('converte o áudio cru e transcreve o WAV resultante (done com o texto)', async () => {
     const convert = okConvert('/cache/tmp/a.wav');
-    const whisperRun = vi.fn(async () => 'transcricao do audio\n');
+    const whisperRun = vi.fn<(args: readonly string[]) => Promise<string>>(async () => 'transcricao do audio\n');
     const rm = vi.fn(async () => undefined);
     const extractor = new AudioExtractor({
       transcriber: whisperWith(whisperRun),

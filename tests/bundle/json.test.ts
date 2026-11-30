@@ -114,7 +114,7 @@ describe('buildJsonBundle: bundle JSON determinístico', () => {
 
   it('ordena journals por (created_on, id), attachments/relations/custom_fields por id', () => {
     const bundle = buildJsonBundle(fullIssue(), META);
-    const body = JSON.parse(bundle.canonical) as { issue: Record<string, Array<{ id: number }>> };
+    const body = JSON.parse(bundle.canonical) as { issue: Record<'journals' | 'attachments' | 'relations' | 'custom_fields' | 'children', Array<{ id: number }>> };
     expect(body.issue.journals.map((j) => j.id)).toEqual([10, 11]);
     expect(body.issue.attachments.map((a) => a.id)).toEqual([20, 21]);
     expect(body.issue.relations.map((r) => r.id)).toEqual([30, 31]);

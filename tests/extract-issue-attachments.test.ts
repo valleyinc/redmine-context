@@ -220,7 +220,7 @@ describe('extractIssueAttachments: degradação graciosa', () => {
 describe('fixes do review #141', () => {
   it('RedmineAuthError propaga (credencial expirada não vira failed silencioso)', async () => {
     const registry = new ExtractorRegistry().register(fakeExtractor());
-    const http = fakeHttp(vi.fn().mockRejectedValue(new RedmineAuthError('credencial expirada')));
+    const http = fakeHttp(vi.fn().mockRejectedValue(new RedmineAuthError('credencial expirada', 401, 'u')));
 
     await expect(
       extractIssueAttachments(http, issueWith([imageAttachment()]), {

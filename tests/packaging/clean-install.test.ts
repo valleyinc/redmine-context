@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { runCapture, runOrThrow } from './exec-async';
+import { runCapture, runOrThrow } from './exec-async.js';
 
 /**
  * Teste de instalação limpa ponta a ponta (M5-02, #75).

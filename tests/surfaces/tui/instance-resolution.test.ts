@@ -17,6 +17,8 @@ function fakeSettings(persisted: string | undefined): SettingsStore & {
     getInstanceUrl: vi.fn().mockResolvedValue(persisted),
     setInstanceUrl: vi.fn().mockResolvedValue(undefined),
     clearInstanceUrl: vi.fn().mockResolvedValue(undefined),
+    getPaletteId: vi.fn().mockResolvedValue(undefined),
+    setPaletteId: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -85,6 +87,8 @@ describe('resolveTuiInstance (#187)', () => {
       getInstanceUrl: vi.fn().mockRejectedValue(new Error('disco morreu')),
       setInstanceUrl: vi.fn(),
       clearInstanceUrl: vi.fn(),
+      getPaletteId: vi.fn(),
+      setPaletteId: vi.fn(),
     };
 
     const info = await resolveTuiInstance(env, settings);

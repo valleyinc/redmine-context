@@ -26,6 +26,10 @@
 //   2) reescreve a URL base real (http://localhost:3080) para o placeholder
 //      estável https://redmine.example (também some com o host local);
 //   3) ao final, ABORTA se alguma das api_keys reais aparecer no arquivo.
+// DADOS PESSOAIS E DATAS (#261): mail/login/api_key/last_login_on/passwd_changed_on
+// saem do arquivo, `user`/`group` viram `{id, name}` e as datas que mudam a cada
+// subida do stack viram uma linha do tempo fixa — duas regravações em bases limpas
+// dão o mesmo arquivo (scripts/lib/record-body.mjs).
 //
 // Uso (com o stack já up+seedado):
 //   npm run ci:e2e:up && npm run record:fixtures
@@ -207,7 +211,9 @@ async function main() {
     note:
       'Fixtures HTTP do Redmine seedado (projetos rc-fixtures e rc-fixtures-2) para REPLAY OFFLINE ' +
       '(#81, M5-06; endpoints de nomes com 403/404 e rótulo `case` por interação: #260). ' +
-      'Segredos redigidos: nenhuma api_key/senha/Authorization real. URL base reescrita para ' +
+      'Segredos redigidos: nenhuma api_key/senha/Authorization real. Dados pessoais fora (#261): ' +
+      'user/group (inclusive o da membership) só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do ' +
+      'tempo fixa (2026-01-01 + id minutos). URL base reescrita para ' +
       `${CANONICAL_BASE}. Regravar com: npm run ci:e2e:up && npm run record:fixtures.`,
     baseUrl: CANONICAL_BASE,
     baseIssueIds: ids,

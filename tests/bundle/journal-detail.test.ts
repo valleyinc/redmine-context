@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { journalDetailLabel, journalDetailValue } from '../../src/bundle/journal-detail.js';
+import { ATTR_LABEL_KEYS, journalDetailLabel, journalDetailValue } from '../../src/bundle/journal-detail.js';
 import type { Issue, JournalDetail } from '../../src/contract.js';
+import { ptBR } from '../../src/i18n/pt-BR.js';
 
 /** Issue mínima com as refs que a resolução de ids consulta. */
 function issue(): Issue {
@@ -110,5 +111,59 @@ describe('journalDetailValue: valores multi-linha', () => {
   // Edge case: valor só com espaços/quebras vira ausência, não uma linha vazia.
   it.each(['\n', '   \n  ', '\r\n'])('valor em branco (%j) vira ausência', (raw) => {
     expect(journalDetailValue(attr('description', null, raw), raw, issue())).toBeUndefined();
+  });
+});
+
+describe('ATTR_LABEL_KEYS: rótulos de atributo vêm do catálogo', () => {
+  // O texto pt-BR é o de antes da migração para o catálogo (#266): mudar um
+  // rótulo aqui muda o bundle e o snapshot.
+  const expected: Record<string, string> = {
+    subject: 'Assunto',
+    description: 'Descrição',
+    project_id: 'Projeto',
+    tracker_id: 'Tracker',
+    status_id: 'Status',
+    priority_id: 'Prioridade',
+    author_id: 'Autor',
+    assigned_to_id: 'Responsável',
+    category_id: 'Categoria',
+    fixed_version_id: 'Versão',
+    parent_id: 'Issue pai',
+    child_id: 'Sub-issue',
+    done_ratio: 'Progresso',
+    start_date: 'Início',
+    due_date: 'Prazo',
+    estimated_hours: 'Estimativa',
+    is_private: 'Privada',
+  };
+
+  it('toda chave do mapa existe no catálogo com rótulo não vazio', () => {
+    for (const key of Object.values(ATTR_LABEL_KEYS)) {
+      expect(key).toMatch(/^field\./);
+      expect(ptBR[key].trim()).not.toBe('');
+    }
+  });
+
+  it.each(Object.entries(expected))('atributo %s sai como %s', (name, label) => {
+    expect(journalDetailLabel(attr(name, null, null), issue())).toEqual({ text: label, trusted: true });
+  });
+
+  it('mapa e rótulos esperados cobrem os mesmos atributos', () => {
+    expect(Object.keys(ATTR_LABEL_KEYS).sort()).toEqual(Object.keys(expected).sort());
+  });
+});
+
+describe('journalDetailLabel: placeholders vêm do catálogo', () => {
+  it.each([
+    [{ property: 'cf', name: '99', old_value: null, new_value: null }, 'campo #99'],
+    [{ property: 'attachment', name: '12', old_value: null, new_value: null }, 'Anexo #12'],
+    [{ property: 'attachment', name: 'a.txt', old_value: null, new_value: null }, 'Anexo a.txt'],
+    [{ property: 'relation', name: 'blocks', old_value: null, new_value: null }, 'Relação (blocks)'],
+  ] as [JournalDetail, string][])('%o sai como %s', (detail, text) => {
+    expect(journalDetailLabel(detail, issue()).text).toBe(text);
+  });
+
+  it('referência a outra issue sai como "issue #id"', () => {
+    expect(journalDetailValue(attr('parent_id', null, '42'), '42', issue())?.text).toBe('issue #42');
   });
 });

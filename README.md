@@ -393,8 +393,8 @@ subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`
   senha gerada pelo Redmine (nenhuma senha no código), o grupo `seed-equipe`
   (com `seed-bruno`) e memberships de `seed-ana`, `seed-carla` e do grupo no
   `rc-fixtures`. A `seed-carla` é bloqueada (`status: 3`) depois do
-  `[seed:responsavel-1]` — o Redmine não atribui a bloqueado — e re-execuções não
-  a reatribuem nem a desbloqueiam; numa base antiga, com ela já bloqueada sem a
+  `[seed:responsavel-1]` — o Redmine não atribui a bloqueado — e re-execuções
+  não a reatribuem nem a desbloqueiam; numa base antiga, com ela já bloqueada sem a
   1ª troca, o seed falha antes de qualquer escrita pedindo `down -v`.
 - **Versões e categorias**: `[seed] v1.0`, `[seed] v2.0`, `[seed] Backend` e
   `[seed] Frontend` no `rc-fixtures`; `[seed] P2 v1.0`, `[seed] P2 v2.0`,
@@ -605,30 +605,30 @@ docker compose -p rc-record -f docker/docker-compose.yml down -v
 ```
 
 - **Base limpa.** Os ids — e as datas fixas que dependem deles — só se repetem
-   numa base que só viu o seed. Se o stack já existia com outro uso, derrube-o
-   com `down -v` antes. `COMPOSE_PROJECT_NAME` mantém o stack paralelo isolado
-   (inclusive o `rails runner` do CF desvinculado).
+  numa base que só viu o seed. Se o stack já existia com outro uso, derrube-o
+  com `down -v` antes. `COMPOSE_PROJECT_NAME` mantém o stack paralelo isolado
+  (inclusive o `rails runner` do CF desvinculado).
 - **Sem chave na linha de comando.** O `scripts/record-fixtures.mjs` descobre
-   sozinho a `api_key` do admin (`GET /users/current.json`, Basic auth com
-   `REDMINE_ADMIN_USER`/`REDMINE_ADMIN_PASSWORD`) e a da `seed-ana`
-   (`GET /users/:id.json` com o admin). Só lê `REDMINE_URL` e as duas de admin
-   (ver [Seed](#seed-de-fixtures)). As chaves viajam só no header (não
-   serializado), campos sensíveis viram `[REDACTED]` e o script **aborta** se
-   alguma chave real aparecer no arquivo; o teste versionado reafirma por grep.
+  sozinho a `api_key` do admin (`GET /users/current.json`, Basic auth com
+  `REDMINE_ADMIN_USER`/`REDMINE_ADMIN_PASSWORD`) e a da `seed-ana`
+  (`GET /users/:id.json` com o admin). Só lê `REDMINE_URL` e as duas de admin
+  (ver [Seed](#seed-de-fixtures)). As chaves viajam só no header (não
+  serializado), campos sensíveis viram `[REDACTED]` e o script **aborta** se
+  alguma chave real aparecer no arquivo; o teste versionado reafirma por grep.
 - **Diff vazio é o esperado.** Duas gravações em bases limpas dão o mesmo
-   arquivo. Diff com seed e plano intactos indica base suja ou algo não
-   determinístico: investigue e não commite a fixture alterada.
+  arquivo. Diff com seed e plano intactos indica base suja ou algo não
+  determinístico: investigue e não commite a fixture alterada.
 - **Status que não bate aborta.** Se uma resposta vier com status diferente do
-   planejado, o script para com
-   `GET <url> (<caso>, como <admin|seed-ana>) respondeu X, esperado Y` e **não**
-   escreve o arquivo. Recrie a base (`down -v` + `ci:e2e:up`) e grave de novo; se
-   persistir, a mudança é de contrato (permissão do papel, versão do Redmine):
-   ajuste `scripts/lib/record-plan.mjs` **e** `tests/scripts/record-plan.test.ts`
-   juntos — nunca edite o `interactions.json` à mão.
+  planejado, o script para com
+  `GET <url> (<caso>, como <admin|seed-ana>) respondeu X, esperado Y` e **não**
+  escreve o arquivo. Recrie a base (`down -v` + `ci:e2e:up`) e grave de novo;
+  se persistir, a mudança é de contrato (permissão do papel, versão do
+  Redmine): ajuste `scripts/lib/record-plan.mjs` **e**
+  `tests/scripts/record-plan.test.ts` juntos — nunca edite o `interactions.json` à mão.
 - **Snapshots.** Se o bundle mudou de propósito, atualize os do replay com
-   `npx vitest run tests/integration/redmine-replay.test.ts -u` e revise o diff.
-   Commite `tests/fixtures/redmine-e2e` (e `tests/integration/__snapshots__`, se
-   mudou).
+  `npx vitest run tests/integration/redmine-replay.test.ts -u` e revise o diff.
+  Commite `tests/fixtures/redmine-e2e` (e `tests/integration/__snapshots__`, se
+  mudou).
 
 ### Reproduzir instância limpa / derrubar
 

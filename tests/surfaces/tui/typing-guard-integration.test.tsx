@@ -39,8 +39,8 @@ afterEach(() => {
 /** Enter (CR) — o `key.return` da welcome. */
 const ENTER = '\r';
 
-/** Intervalo entre teclas, emulando digitação humana (ver `type`). */
-const KEY_INTERVAL_MS = 60;
+/** Placeholder do campo de URL; some do frame assim que o campo tem valor. */
+const PLACEHOLDER = 'https://redmine.example';
 
 /** Leva o `<App />` real da welcome até a tela de URL do onboarding. */
 async function renderOnboardingUrl() {
@@ -50,6 +50,9 @@ async function renderOnboardingUrl() {
   await vi.waitFor(() => {
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
+  // O frame sai no render; o `useInput` do campo e a guarda só entram nos
+  // efeitos pós-commit. Sob carga, teclas escritas nessa janela se perdem (#350).
+  await vi.waitFor(() => expect(isTyping()).toBe(true));
   return instance;
 }
 
@@ -61,13 +64,18 @@ async function type(
   instance: { stdin: { write: (data: string) => void }; lastFrame: () => string | undefined },
   text: string,
 ): Promise<void> {
+  let typed = '';
   for (const char of text) {
     instance.stdin.write(char);
-    // Intervalo entre teclas: o `TextInput` só reconcilia o valor no render
-    // seguinte (`valueRef.current = value` roda DURANTE o render), então um
-    // lote de teclas no mesmo tick colapsa o campo na última — ver o achado
-    // documentado no relatório de QA. Digitação humana tem esse intervalo.
-    await new Promise((resolve) => setTimeout(resolve, KEY_INTERVAL_MS));
+    typed += char;
+    // Espera o render que reconcilia o valor (`valueRef.current = value` roda
+    // DURANTE o render): uma tecla antes dele colapsa o campo na última. Um
+    // intervalo fixo falhava sob carga (#350). Sem o placeholder no frame, o
+    // texto é o VALOR do campo — "redmine." também é substring do placeholder.
+    await vi.waitFor(() => {
+      expect(instance.lastFrame()).toContain(typed);
+      expect(instance.lastFrame()).not.toContain(PLACEHOLDER);
+    });
   }
 }
 
@@ -79,7 +87,7 @@ describe('guarda de digitação: TextInput ativo ↔ atalho global de sair (#198
 
     await type(instance, 'redmine.qualquer');
 
-    expect(instance.lastFrame()).toContain('redmine.qualquer');
+    await vi.waitFor(() => expect(instance.lastFrame()).toContain('redmine.qualquer'));
     // Continua na mesma tela: o atalho global não agiu.
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
@@ -107,7 +115,7 @@ describe('guarda de digitação: TextInput ativo ↔ atalho global de sair (#198
 
     await type(instance, 'qbdctrfjk');
 
-    expect(instance.lastFrame()).toContain('qbdctrfjk');
+    await vi.waitFor(() => expect(instance.lastFrame()).toContain('qbdctrfjk'));
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
 });

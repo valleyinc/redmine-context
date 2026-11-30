@@ -25,6 +25,8 @@ export default defineConfig({
         branches: 80,
         statements: 80,
         'scripts/lib/**': { lines: 90, functions: 90, branches: 90, statements: 90 },
+        // Catálogo i18n (#264): módulo pequeno e sem I/O — piso cheio, cada ramo do fallback testado.
+        'src/i18n/**': { lines: 100, functions: 100, branches: 100, statements: 100 },
       },
     },
   },

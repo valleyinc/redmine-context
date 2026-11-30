@@ -49,11 +49,7 @@ export function recordingPlan(ids) {
   for (const path in ENUMERATIONS) {
     plan.push({ ...ADMIN_OK, case: ENUMERATIONS[path], path });
   }
-  for (const project in PROJECTS) {
-    const firstPage = { offset: '0', limit: '100' };
-    const path = `/projects/${project}/memberships.json`;
-    plan.push({ ...ADMIN_OK, case: `memberships do ${PROJECTS[project]} projeto`, path, query: firstPage });
-  }
+  plan.push(...membershipRequests());
   for (const project in PROJECTS) {
     const path = `/projects/${project}/versions.json`;
     plan.push({ ...ADMIN_OK, case: `versões do ${PROJECTS[project]} projeto`, path });
@@ -75,6 +71,21 @@ export function recordingPlan(ids) {
   const issueSubjects = { issue_id: ids.issueIds.join(','), status_id: '*' };
   plan.push({ ...ADMIN_OK, case: 'assuntos das issues base numa chamada', path: '/issues.json', query: issueSubjects });
   return plan;
+}
+
+/**
+ * Memberships dos projetos do seed, 1ª página (também base do 403 sintético do 4.x, #262).
+ * @returns {PlannedRequest[]}
+ */
+export function membershipRequests() {
+  /** @type {PlannedRequest[]} */
+  const requests = [];
+  for (const project in PROJECTS) {
+    const firstPage = { offset: '0', limit: '100' };
+    const path = `/projects/${project}/memberships.json`;
+    requests.push({ ...ADMIN_OK, case: `memberships do ${PROJECTS[project]} projeto`, path, query: firstPage });
+  }
+  return requests;
 }
 
 /**

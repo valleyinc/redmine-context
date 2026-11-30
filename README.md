@@ -178,6 +178,7 @@ ver [Ambiente de teste](#ambiente-de-teste) e [E2E](#e2e-dogfood-cli--mcp)).
 | `npm run e2e` | Roteiro E2E de dogfood (CLI + MCP) contra o Docker (ver [E2E](#e2e-dogfood-cli--mcp)) |
 | `npm run ci:e2e:up` | Sobe + espera healthy/one-shots + seed em 1 comando, p/ o CI (ver [CI](#subir-e-seedar-em-1-comando-ci)) |
 | `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline (ver [Replay offline](#replay-offline-via-fixtures-gravadas-macoswindows)) |
+| `npm run synthetic:fixtures` | Regera as variantes 4.x/5.x **sintéticas** a partir da gravação 6.x (sem rede) |
 | `npm run changeset` | Cria um changeset (bump + nota de CHANGELOG) — ver [Release](#release-changesets) |
 | `npm run version` | `changeset version` — aplica bumps e escreve o `CHANGELOG.md` |
 | `npm run release` | `changeset publish` — publica no npm (usado só pela workflow de release) |
@@ -524,6 +525,39 @@ versionado e a saída do filtro por chaves JSON `mail`/`login`/`api_key`.
 > O `interactions.json` versionado ainda é o da gravação anterior (4 interações):
 > regravá-lo com a lista acima exige atualizar o replay (contagem e snapshots),
 > o que fica para o replay verde (#263).
+
+**Variantes 4.x/5.x sintéticas** (#262): o stack de teste só sobe Redmine 6.x,
+mas a ferramenta também lê 4.x e 5.x com não-admin (ADR-006). Para cobrir essas
+versões sem uma instância real, `tests/fixtures/redmine-e2e/interactions.synthetic.json`
+é **gerado** (não gravado) a partir do `interactions.json` por
+`scripts/lib/synthetic-variants.mjs`. Cada variante modela o release mais antigo
+da linha (4.x = 4.0, 5.x = 5.0), o payload mais pobre que o cliente pode receber:
+
+- saem os campos que entraram depois desse release, cada um com a issue do
+  changelog do Redmine que o introduziu — no 5.x, `updated_on`/`updated_by` dos
+  journals (6.0), `description` dos status (5.1) e `description`/`editable` dos
+  custom fields (5.1); no 4.x também `is_closed` do status da issue, os totais
+  da lista de issues e `enabled_standard_fields` dos trackers (5.0), `active` das
+  prioridades, `description` dos trackers e `wiki_page_title`/horas das versões (4.1);
+- `digest` sai de todo anexo (nem a gravação 6.x o traz; o cache tem fallback);
+- no 4.x as memberships dos projetos do seed respondem **403** (não-admin sem
+  `manage_members`, risco do plano), e o cliente precisa degradar para `/users/:id`.
+
+**Nada sintético se passa por gravação**: é outro arquivo, com `synthetic: true`,
+`generatedWith` (e não `recordedWith`), `derivedFrom` e um `note` que o declara
+sintético; **toda** interação leva `synthetic: "4.x"` ou `"5.x"` (e mantém o
+`case` de origem); o replay real não lê esse arquivo. `tests/scripts/synthetic-variants.test.ts`
+exige o rótulo em toda variante, garante que o `interactions.json` não tem
+`synthetic` e falha se o arquivo sintético não for exatamente o que o gerador
+produz da gravação versionada. Depois de regravar a 6.x, regere:
+
+```bash
+npm run synthetic:fixtures   # reescreve interactions.synthetic.json (sem rede)
+```
+
+> Hoje as variantes derivam da gravação antiga de 4 interações (sem memberships
+> gravadas: os 403 do 4.x vêm da allowlist de `record-plan.mjs`). Quando a #263
+> versionar a gravação de 20 interações, o mesmo comando regera as variantes.
 
 ### Reproduzir instância limpa / derrubar
 

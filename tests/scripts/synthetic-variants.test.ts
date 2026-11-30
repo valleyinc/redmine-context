@@ -54,8 +54,10 @@ function recording6x() {
 }
 
 /** Interações de uma versão sintética, por rótulo `case`. */
-function byCase(fixture: { interactions: Array<{ case: string, synthetic: string }> }, version: string) {
-  const out: Record<string, any> = {};
+type SyntheticInteraction = ReturnType<typeof syntheticVariants>['interactions'][number];
+
+function byCase(fixture: ReturnType<typeof syntheticVariants>, version: string) {
+  const out: Record<string, SyntheticInteraction> = {};
   for (const interaction of fixture.interactions) {
     if (interaction.synthetic === version) {
       out[interaction.case] = interaction;

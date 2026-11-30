@@ -77,7 +77,7 @@ async function waitReady(timeoutMs) {
         const cf = await api('GET', '/custom_fields.json');
         const has =
           cf.status === 200 &&
-          (cf.json?.custom_fields ?? []).some((/** @type {any} */ f) => f.name === 'Severidade');
+          (cf.json?.custom_fields ?? []).some((/** @type {{ name: string }} */ f) => f.name === 'Severidade');
         if (has) {
           log(`ambiente pronto: autenticado como ${me.json.user.login}, custom field Severidade ok`);
           return;
@@ -137,7 +137,7 @@ async function main() {
       const r = await cliIssue(id, apiKey);
       if (r.code !== 0) fail(`CLI issue ${id} saiu ${r.code}: ${r.stderr}`);
       cliBundles[id] = r.stdout;
-      evidence[`issue ${id}`] = grepAll(`CLI issue ${id}`, r.stdout, expects[id]);
+      evidence[`issue ${id}`] = grepAll(`CLI issue ${id}`, r.stdout, expects[id] ?? fail(`sem expectativas para a issue ${id}`));
     }
 
     // 7) Tempo issue→bundle com cache quente (2ª execução da issue base 1).

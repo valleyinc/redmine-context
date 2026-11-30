@@ -3,7 +3,7 @@
  * orquestração (renderiza o roteador, aguarda a saída) sem depender de um
  * terminal real.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 // vi.mock é hoisted para o topo do arquivo — as mocks referenciadas pela
 // factory precisam ser criadas via vi.hoisted() para existir nesse ponto.
@@ -26,7 +26,7 @@ const ALT_LEAVE = '\x1b[?1049l';
 function fakeProc(): AltScreenProc & {
   emit(event: string): void;
   count(event: string): number;
-  exit: ReturnType<typeof vi.fn>;
+  exit: Mock<(code?: number) => never>;
 } {
   const listeners = new Map<string, Array<(...a: unknown[]) => void>>();
   return {
@@ -40,7 +40,7 @@ function fakeProc(): AltScreenProc & {
       listeners.set(event, (listeners.get(event) ?? []).filter((l) => l !== listener));
       return this;
     },
-    exit: vi.fn() as unknown as (code?: number) => never,
+    exit: vi.fn<(code?: number) => never>(),
     emit(event) {
       for (const l of [...(listeners.get(event) ?? [])]) l();
     },

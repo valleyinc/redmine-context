@@ -13,21 +13,25 @@ import { ensureProjectFixtures } from './seed-projects.mjs';
 const SUBJECT = '[seed] Trocas de projeto';
 const SEARCH_PATH = `/issues.json?status_id=*&subject=~${encodeURIComponent(SUBJECT)}&limit=100`;
 
-/** Atributo da issue (GET) que cada campo do PUT altera. */
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+/** @typedef {[number | null, number]} Change [old, new] esperados no detail (null = vazio) */
+/** @typedef {{ marker: string, note: string, changes: Record<string, Change> }} MoveStep */
+
+/** Atributo da issue (GET) que cada campo do PUT altera. @type {Record<string, string>} */
 const ATTR_OF_FIELD = { project_id: 'project', category_id: 'category', fixed_version_id: 'fixed_version' };
 
 /**
  * Etapas em ordem; `changes` é campo → [old, new] esperados no detail (null = vazio).
  * @param {Awaited<ReturnType<typeof ensureProjectFixtures>>} projects
- * @returns {{ marker: string, note: string, changes: Record<string, [number | null, number]> }[]}
+ * @returns {MoveStep[]}
  */
 function stepsFor(projects) {
   const p1 = projects['rc-fixtures'];
   const p2 = projects['rc-fixtures-2'];
-  const backend = p1.categories['[seed] Backend'];
-  const frontend = p1.categories['[seed] Frontend'];
-  const v1 = p1.versions['[seed] v1.0'];
-  const v2 = p1.versions['[seed] v2.0'];
+  const backend = idOf(p1.categories, '[seed] Backend');
+  const frontend = idOf(p1.categories, '[seed] Frontend');
+  const v1 = idOf(p1.versions, '[seed] v1.0');
+  const v2 = idOf(p1.versions, '[seed] v2.0');
   return [
     { marker: '[seed:category-1]', note: 'Categorizada.', changes: { category_id: [null, backend] } },
     { marker: '[seed:category-2]', note: 'Categoria corrigida.', changes: { category_id: [backend, frontend] } },
@@ -38,11 +42,24 @@ function stepsFor(projects) {
       note: 'Movida para o RC Fixtures 2.',
       changes: {
         project_id: [p1.id, p2.id],
-        category_id: [frontend, p2.categories['[seed] P2 Infra']],
-        fixed_version_id: [v2, p2.versions['[seed] P2 v1.0']],
+        category_id: [frontend, idOf(p2.categories, '[seed] P2 Infra')],
+        fixed_version_id: [v2, idOf(p2.versions, '[seed] P2 v1.0')],
       },
     },
   ];
+}
+
+/**
+ * Id da versão/categoria pelo nome; lança se ensureProjectFixtures não a devolveu.
+ * @param {Record<string, number>} ids
+ * @param {string} name
+ */
+function idOf(ids, name) {
+  const id = ids[name];
+  if (id === undefined) {
+    throw new Error(`trocas de projeto: '${name}' ausente no retorno de ensureProjectFixtures`);
+  }
+  return id;
 }
 
 /**
@@ -76,17 +93,18 @@ async function createIssue() {
 /**
  * Grava a etapa num PUT e confere no GET seguinte que cada campo ficou com o valor novo.
  * @param {number} issueId
- * @param {{ marker: string, note: string, changes: Record<string, [number | null, number]> }} step
+ * @param {MoveStep} step
  */
 async function applyStep(issueId, step) {
+  /** @type {Record<string, unknown>} */
   const fields = { notes: `${step.marker} ${step.note}` };
   for (const field in step.changes) {
-    fields[field] = step.changes[field][1];
+    fields[field] = /** @type {Change} */ (step.changes[field])[1];
   }
   await putIssue(issueId, fields, step.marker);
   const saved = await getIssue(issueId);
   for (const field in step.changes) {
-    const savedId = saved[ATTR_OF_FIELD[field]]?.id;
+    const savedId = saved[/** @type {string} */ (ATTR_OF_FIELD[field])]?.id;
     if (savedId !== fields[field]) {
       throw new Error(
         `trocas de projeto: ${step.marker} o Redmine ignorou ${field}=${fields[field]} (ficou ${savedId}); ` +
@@ -107,9 +125,10 @@ export async function seedMoves() {
     await ensureByMarker('journal', step.marker, () => applyStep(issueId, step), issueId);
   }
 
+  /** @type {Record<string, Json[]>} */
   const journalsByMarker = {};
   for (const journal of (await getIssue(issueId, 'journals')).journals ?? []) {
-    const marker = (journal.notes ?? '').split(/\s/, 1)[0];
+    const marker = (journal.notes ?? '').split(/\s/, 1)[0] ?? ''; // split sempre devolve 1 item
     journalsByMarker[marker] ??= [];
     journalsByMarker[marker].push(journal);
   }
@@ -119,6 +138,7 @@ export async function seedMoves() {
     if (journals.length !== 1) {
       throw new Error(`ASSERT trocas de projeto: ${step.marker} esperado 1 journal, obtido ${journals.length}`);
     }
+    /** @type {Record<string, Json>} */
     const detailsByField = {};
     for (const detail of journals[0].details ?? []) {
       if (detail.property === 'attr') {
@@ -126,7 +146,7 @@ export async function seedMoves() {
       }
     }
     for (const field in step.changes) {
-      const [oldId, newId] = step.changes[field];
+      const [oldId, newId] = /** @type {Change} */ (step.changes[field]);
       const detail = detailsByField[field];
       const expectedOld = oldId === null ? null : String(oldId);
       if ((detail?.old_value ?? null) !== expectedOld || detail?.new_value !== String(newId)) {

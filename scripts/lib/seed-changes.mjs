@@ -19,7 +19,13 @@ import { api, ensureByMarker, getIssue, log, putIssue } from './seed-helpers.mjs
 
 const SUBJECT = '[seed] Trocas de estado';
 
-/** Uma troca por PUT, nesta ordem; `attr` é o atributo da issue (GET) que o campo altera. */
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+/** @typedef {'status_id' | 'tracker_id' | 'priority_id'} ChangeField */
+
+/**
+ * Uma troca por PUT, nesta ordem; `attr` é o atributo da issue (GET) que o campo altera.
+ * @type {Array<{ marker: string, field: ChangeField, attr: string, note: string }>}
+ */
 const STEPS = [
   { marker: '[seed:status-1]', field: 'status_id', attr: 'status', note: 'Atendimento iniciado.' },
   { marker: '[seed:status-2]', field: 'status_id', attr: 'status', note: 'Correção entregue.' },
@@ -27,7 +33,11 @@ const STEPS = [
   { marker: '[seed:priority]', field: 'priority_id', attr: 'priority', note: 'Prioridade elevada.' },
 ];
 
-/** GET que lança se não vier 200. */
+/**
+ * GET que lança se não vier 200.
+ * @param {string} path
+ * @returns {Promise<Json>}
+ */
 async function getJson(path) {
   const got = await api('GET', path);
   if (got.status !== 200) {
@@ -39,9 +49,10 @@ async function getJson(path) {
 /**
  * Ids que cada campo pode receber na instância, na ordem da API.
  * @param {string} projectId
- * @returns {Promise<Record<string, number[]>>}
+ * @returns {Promise<Record<ChangeField, number[]>>}
  */
 async function optionsByField(projectId) {
+  /** @type {Record<ChangeField, number[]>} */
   const options = { status_id: [], tracker_id: [], priority_id: [] };
   for (const status of (await getJson('/issue_statuses.json')).issue_statuses) {
     if (!status.is_closed) {
@@ -57,8 +68,9 @@ async function optionsByField(projectId) {
     }
   }
   for (const field in options) {
-    if (options[field].length < 2) {
-      throw new Error(`trocas: ${field} precisa de 2+ opções na instância, achei ${options[field].length}`);
+    const list = options[/** @type {ChangeField} */ (field)];
+    if (list.length < 2) {
+      throw new Error(`trocas: ${field} precisa de 2+ opções na instância, achei ${list.length}`);
     }
   }
   return options;
@@ -132,9 +144,10 @@ export async function assertStateChanges(projectId) {
   if (issueId === undefined) {
     throw new Error(`ASSERT trocas: issue "${SUBJECT}" ausente`);
   }
+  /** @type {Record<string, Json[]>} */
   const journalsByMarker = {};
   for (const journal of (await getIssue(issueId, 'journals')).journals ?? []) {
-    const marker = (journal.notes ?? '').split(/\s/, 1)[0];
+    const marker = (journal.notes ?? '').split(/\s/, 1)[0] ?? ''; // split sempre devolve 1 item
     journalsByMarker[marker] ??= [];
     journalsByMarker[marker].push(journal);
   }

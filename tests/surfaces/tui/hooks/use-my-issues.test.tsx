@@ -48,7 +48,7 @@ import { InstanceProvider } from '../../../../src/surfaces/tui/instance.js';
 
 const BASE_URL = 'https://redmine.example';
 const API_KEY = 'super-secret-api-key-should-never-leak';
-const FAKE_HTTP_CLIENT: HttpClient = { get: vi.fn() };
+const FAKE_HTTP_CLIENT: HttpClient = { get: vi.fn(), getBinary: vi.fn() };
 
 /** Harness: renderiza `state.status` + um resumo, e expõe `retry` via tecla 'r'. */
 function Harness({ options }: { options?: UseMyIssuesOptions }) {
@@ -82,11 +82,12 @@ function RetryOnR({ retry }: { retry: () => void }) {
  * do `useEffect` de `useMyIssues` — uma identidade nova a cada render faria o
  * efeito reentrar infinitamente.
  */
-const defaultGuardSpy = vi.fn((operation: () => Promise<unknown>) => operation());
+// Mock<T> do vitest perde o genérico de guard: o `as` na entrega ao hook só devolve a assinatura.
+const defaultGuardSpy = vi.fn<UseAuthGuardResult['guard']>((operation) => operation());
 
 beforeEach(() => {
   defaultGuardSpy.mockClear();
-  vi.mocked(useAuthGuard).mockReturnValue({ guard: defaultGuardSpy });
+  vi.mocked(useAuthGuard).mockReturnValue({ guard: defaultGuardSpy as UseAuthGuardResult['guard'] });
 });
 
 afterEach(() => {
@@ -258,7 +259,7 @@ describe('useMyIssues: 401 via useAuthGuard (fix do review #120)', () => {
           resolveGuard = resolve;
         }),
     );
-    vi.mocked(useAuthGuard).mockReturnValue({ guard: guardSpy });
+    vi.mocked(useAuthGuard).mockReturnValue({ guard: guardSpy as UseAuthGuardResult['guard'] });
 
     const { lastFrame } = render(<Harness options={{ env: { REDMINE_URL: BASE_URL } }} />);
 
@@ -297,7 +298,7 @@ describe('useMyIssues: abandono do re-login — ReAuthAbortedError (fix do revie
       .fn<UseAuthGuardResult['guard']>()
       .mockRejectedValueOnce(new ReAuthAbortedError())
       .mockImplementationOnce((operation) => operation());
-    vi.mocked(useAuthGuard).mockReturnValue({ guard: guardSpy });
+    vi.mocked(useAuthGuard).mockReturnValue({ guard: guardSpy as UseAuthGuardResult['guard'] });
 
     const { lastFrame } = render(<Harness options={{ env: { REDMINE_URL: BASE_URL } }} />);
     await vi.waitFor(() => expect(lastFrame()).toContain('status:auth-aborted'));

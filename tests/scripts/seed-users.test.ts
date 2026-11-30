@@ -3,7 +3,7 @@
  * responsável passando pela seed-carla antes e depois do bloqueio (#259).
  * Sem rede: o `fetch` global é trocado por um dublê que responde por "MÉTODO caminho".
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { assertSeedUsers, ensureSeedUsers } from '../../scripts/lib/seed-users.mjs';
 
 const BASE = 'http://localhost:3080';
@@ -16,7 +16,7 @@ type SentBody = { user: { login: string }; issue: { assigned_to_id: number } };
 /** Respostas por "MÉTODO caminho"; função recebe o corpo enviado. O resto vira 404. */
 let routes: Record<string, Reply | ((body: SentBody) => Reply)>;
 let calls: Call[];
-let stderr: ReturnType<typeof vi.spyOn>;
+let stderr: MockInstance<typeof process.stderr.write>;
 
 const USERS_LIST = 'GET /users.json?status=*&limit=100&offset=0';
 const MEMBERS_LIST = 'GET /projects/rc-fixtures/memberships.json?limit=100';
@@ -130,16 +130,16 @@ describe('ensureSeedUsers', () => {
 
     expect(ids).toEqual({ 'seed-ana': 21, 'seed-bruno': 22, 'seed-carla': 23, 'seed-equipe': 30 });
     const created = writes().filter((c) => c.path === '/users.json');
-    expect(created.map((c) => c.body.user.login)).toEqual(['seed-ana', 'seed-bruno', 'seed-carla']);
+    expect(created.map((c) => c.body.user?.login)).toEqual(['seed-ana', 'seed-bruno', 'seed-carla']);
     for (const call of created) {
-      expect(call.body.user.generate_password).toBe(true); // nenhuma senha no código
-      expect(call.body.user.password).toBeUndefined();
-      expect(call.body.user.admin).toBeUndefined();
+      expect(call.body.user?.generate_password).toBe(true); // nenhuma senha no código
+      expect(call.body.user?.password).toBeUndefined();
+      expect(call.body.user?.admin).toBeUndefined();
     }
     expect(writes().find((c) => c.path === '/groups.json')?.body).toEqual({ group: { name: 'seed-equipe', user_ids: [22] } });
     const members = writes()
       .filter((c) => c.path.endsWith('/memberships.json'))
-      .map((c) => `${c.path} ${c.body.membership.user_id} ${c.body.membership.role_ids}`);
+      .map((c) => `${c.path} ${c.body.membership?.user_id} ${c.body.membership?.role_ids}`);
     expect(members).toEqual([
       '/projects/rc-fixtures/memberships.json 21 3',
       '/projects/rc-fixtures/memberships.json 23 3',
@@ -147,8 +147,8 @@ describe('ensureSeedUsers', () => {
       '/projects/rc-fixtures-2/memberships.json 22 3', // seed-bruno direto no 2º projeto (#344)
     ]);
     const assign = writes().find((c) => c.path === '/issues/12.json');
-    expect(assign?.body.issue.assigned_to_id).toBe(23);
-    expect(assign?.body.issue.notes).toMatch(/^\[seed-users\] /);
+    expect(assign?.body.issue?.assigned_to_id).toBe(23);
+    expect(assign?.body.issue?.notes).toMatch(/^\[seed-users\] /);
     const issue = writes().find((c) => c.path === '/issues.json')?.body.issue;
     // nasce com seed-ana
     expect(issue).toMatchObject({ project_id: 'rc-fixtures', subject: ASSIGNEE_SUBJECT, assigned_to_id: 21 });
@@ -162,8 +162,8 @@ describe('ensureSeedUsers', () => {
       'PUT /users/23.json {"status":3}',
       'PUT /issues/50.json 22',
     ]);
-    expect(writes().at(-4)?.body.issue.notes).toMatch(/^\[seed:responsavel-1\] /);
-    expect(writes().at(-1)?.body.issue.notes).toMatch(/^\[seed:responsavel-2\] /);
+    expect(writes().at(-4)?.body.issue?.notes).toMatch(/^\[seed:responsavel-1\] /);
+    expect(writes().at(-1)?.body.issue?.notes).toMatch(/^\[seed:responsavel-2\] /);
   });
 
   it('2ª execução com tudo pronto e bloqueado: nenhuma escrita (não reatribui nem desbloqueia)', async () => {
@@ -182,7 +182,7 @@ describe('ensureSeedUsers', () => {
     await ensureSeedUsers('rc-fixtures', 12);
 
     expect(writes().map((c) => `${c.method} ${c.path}`)).toEqual(['PUT /users/23.json', 'PUT /issues/50.json']);
-    expect(writes()[1].body.issue.assigned_to_id).toBe(22);
+    expect(writes()[1]?.body.issue?.assigned_to_id).toBe(22);
   });
 
   it('carla bloqueada e só a troca para ela gravada: grava só carla → bruno', async () => {
@@ -191,7 +191,7 @@ describe('ensureSeedUsers', () => {
 
     await ensureSeedUsers('rc-fixtures', 12);
 
-    const puts = writes().map((c) => `${c.method} ${c.path} ${c.body.issue.assigned_to_id}`);
+    const puts = writes().map((c) => `${c.method} ${c.path} ${c.body.issue?.assigned_to_id}`);
     expect(puts).toEqual(['PUT /issues/50.json 22']);
   });
 
@@ -307,7 +307,7 @@ describe('ensureSeedUsers', () => {
     await ensureSeedUsers('rc-fixtures', 12);
 
     expect(writes().map((c) => `${c.method} ${c.path}`)).toEqual(['PUT /issues/12.json', 'PUT /users/23.json']);
-    expect(writes()[0].body.issue.notes).toMatch(/^\[seed-users\] /);
+    expect(writes()[0]?.body.issue?.notes).toMatch(/^\[seed-users\] /);
   });
 
   it('/roles.json sem papéis: lança com a pista', async () => {

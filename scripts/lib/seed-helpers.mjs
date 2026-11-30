@@ -15,9 +15,13 @@ import { api, redmineFetch } from './redmine-api.mjs';
 
 export { BASE, USER, api } from './redmine-api.mjs';
 
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+/** @typedef {{ path: string, list: string, field: string, paged?: boolean }} MarkerLookup */
+
 /**
  * Onde listar cada tipo e em qual campo a marca aparece. `{parent}` é o
  * projeto (versão, categoria) ou a issue (journal) dono da coleção.
+ * @type {Record<string, MarkerLookup>}
  */
 const MARKER_LOOKUP = {
   user: { path: '/users.json?status=*&limit=100', list: 'users', field: 'login', paged: true }, // status=* inclui bloqueados
@@ -29,9 +33,12 @@ const MARKER_LOOKUP = {
 };
 
 /** Corpo de resposta curto o bastante para caber numa mensagem de erro. */
-const snippet = (text) => text.slice(0, 300);
+const snippet = (/** @type {string} */ text) => text.slice(0, 300);
 
-/** Loga uma linha em stderr (o eslint proíbe console; isto é script de infra). */
+/**
+ * Loga uma linha em stderr (o eslint proíbe console; isto é script de infra).
+ * @param {string} msg
+ */
 export function log(msg) {
   process.stderr.write(`[seed] ${msg}\n`);
 }
@@ -41,9 +48,9 @@ export function log(msg) {
  * `create` e devolve o resultado dele.
  * @param {string} kind user | project | version | category | journal | group
  * @param {string} marker
- * @param {() => Promise<any>} create
+ * @param {() => Promise<Json>} create
  * @param {string | number} [parent] projeto (version, category) ou issue (journal)
- * @returns {Promise<any>}
+ * @returns {Promise<Json>}
  */
 export async function ensureByMarker(kind, marker, create, parent) {
   const lookup = MARKER_LOOKUP[kind];
@@ -67,7 +74,11 @@ export async function ensureByMarker(kind, marker, create, parent) {
   return created;
 }
 
-/** O campo é a marca ou começa com ela seguida de espaço em branco. */
+/**
+ * O campo é a marca ou começa com ela seguida de espaço em branco.
+ * @param {unknown} value
+ * @param {string} marker
+ */
 function hasMarker(value, marker) {
   return typeof value === 'string' && (value === marker || (value.startsWith(marker) && /^\s/.test(value.slice(marker.length))));
 }
@@ -75,9 +86,13 @@ function hasMarker(value, marker) {
 /**
  * Lista a coleção de um tipo; nas que paginam, segue o `offset` até `total_count`.
  * Lança se o GET falhar ou se a resposta não trouxer a lista (criar às cegas duplicaria).
+ * @param {MarkerLookup} lookup
+ * @param {string | number | undefined} parent
+ * @returns {Promise<Json[]>}
  */
 async function listAll(lookup, parent) {
   const base = lookup.path.replace('{parent}', () => String(parent));
+  /** @type {Json[]} */
   const items = [];
   for (let offset = 0; ; ) {
     const path = lookup.paged ? `${base}&offset=${offset}` : base;
@@ -102,7 +117,7 @@ async function listAll(lookup, parent) {
  * GET de uma issue com includes opcionais (ex.: 'journals,attachments').
  * @param {number} id
  * @param {string} [include]
- * @returns {Promise<any>} objeto `issue`
+ * @returns {Promise<Json>} objeto `issue`
  */
 export async function getIssue(id, include) {
   const q = include ? `?include=${include}` : '';

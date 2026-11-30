@@ -26,15 +26,17 @@
 /** Placeholder estável que substitui a URL base real nas fixtures versionadas. */
 export const CANONICAL_BASE = 'https://redmine.example';
 const REDACTED = '[REDACTED]';
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
 /** Nomes de campo cujo VALOR é redigido (palavra inteira entre `_` ou nas pontas). */
 const SECRET_KEY = /(^|_)(api_?key|token|password|passwd|authorization|secret)($|_)/i;
-/** Campos de dado pessoal que não entram no arquivo (comparados em minúsculas). */
+/** Campos de dado pessoal que não entram no arquivo (comparados em minúsculas). @type {Record<string, boolean>} */
 const PERSONAL_KEYS = { mail: true, login: true, api_key: true, last_login_on: true, passwd_changed_on: true };
-/** Quem vira só `{id, name}`. */
+/** Quem vira só `{id, name}`. @type {Record<string, boolean>} */
 const PERSON_KEYS = { user: true, group: true };
 /**
  * Carimbos da subida do stack → minutos depois da criação do objeto. start_date é o
  * dia da criação (padrão do Redmine, o seed não o fixa) e continua só data (AAAA-MM-DD).
+ * @type {Record<string, number>}
  */
 const VOLATILE_DATES = { created_on: 0, updated_on: 1, closed_on: 2, start_date: 0 };
 /** Início da linha do tempo fixa: o objeto de id N nasce em 2026-01-01 + N minutos (id ≥ 1440 vira outro dia). */
@@ -55,7 +57,7 @@ export function redact(value, base) {
     return value.map((item) => redact(item, base));
   }
   if (value !== null && typeof value === 'object') {
-    const record = /** @type {Record<string, any>} */ (value);
+    const record = /** @type {Record<string, Json>} */ (value);
     /** @type {Record<string, unknown>} */
     const out = {};
     for (const key in record) {

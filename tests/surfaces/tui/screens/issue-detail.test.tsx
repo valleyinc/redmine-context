@@ -168,7 +168,7 @@ describe('TUI: IssueDetailScreen — abandono do re-login', () => {
 
 describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
   it('mostra id, subject, status/prioridade/autor/assignee/datas como metadados', () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame } = renderDetail();
     const frame = lastFrame() ?? '';
     expect(frame).toContain('#123');
@@ -182,7 +182,7 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
   });
 
   it('mostra o início da descrição e o histórico de journals com autor/data e notas', () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame } = renderDetail();
     const frame = lastFrame() ?? '';
     expect(frame).toContain('Passo 1: habilitar 2FA.');
@@ -191,14 +191,16 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
   });
 
   it('assignee ausente mostra um placeholder, sem quebrar', () => {
-    mockState({ status: 'loaded', issue: { ...RICH_ISSUE, assigned_to: undefined } });
+    const issue: Issue = { ...RICH_ISSUE };
+    delete issue.assigned_to;
+    mockState({ status: 'loaded', lookups: {}, issue });
     const { lastFrame } = renderDetail();
     expect(lastFrame()).toContain('—');
   });
 
   it('"b" volta para a tela anterior (pop) — mesmo padrão de doctor/config', () => {
     const nav = navMock();
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
     stdin.write('b');
     expect(nav.pop).toHaveBeenCalledOnce();
@@ -208,7 +210,7 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
 describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
   it('"e" empilha a tela de exportação quando a issue está carregada', () => {
     const nav = navMock();
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
     stdin.write('e');
     expect(nav.push).toHaveBeenCalledWith('export');
@@ -223,7 +225,7 @@ describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
   });
 
   it('espelha a issue carregada em ./loaded-issue-context.js para a tela de exportação reusar', async () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
 
     function Probe() {
       const { issue } = useLoadedIssue();
@@ -252,7 +254,7 @@ describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
 describe('TUI: IssueDetailScreen — painel de jobs (#34)', () => {
   it('"t" empilha "jobs" com a issue carregada', () => {
     const nav = navMock();
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
     stdin.write('t');
     expect(nav.push).toHaveBeenCalledWith('jobs');
@@ -269,7 +271,7 @@ describe('TUI: IssueDetailScreen — painel de jobs (#34)', () => {
 
 describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)', () => {
   it('o conteúdo inicial (topo) mostra as primeiras linhas, não as últimas', () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame } = renderDetail();
     const frame = lastFrame() ?? '';
     expect(frame).toContain('Usuário 1');
@@ -277,7 +279,7 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
   });
 
   it('rolar para baixo (seta/j) revela conteúdo mais adiante, sem quebrar o layout', async () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
     const before = lastFrame();
 
@@ -294,7 +296,7 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
   });
 
   it('PgDn/PgUp movem a janela em blocos maiores', async () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
     // A janela inicial (10 linhas) termina dentro do 1º journal — "Usuário 4"
     // só fica visível depois de rolar uma página inteira para baixo.
@@ -313,7 +315,7 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
   });
 
   it('não rola além do início (limite de topo): repetir "k" no topo não muda o frame', async () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
     const before = lastFrame();
     stdin.write('k');
@@ -324,7 +326,7 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
   });
 
   it('não rola além do fim (limite de fundo): PgDn repetido estabiliza no final sem quebrar', async () => {
-    mockState({ status: 'loaded', issue: RICH_ISSUE });
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
 
     for (let i = 0; i < 10; i += 1) {
@@ -342,17 +344,14 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
 
 /** Fixture enxuta (sem journals, sem descrição) — a seção de anexos fica visível sem rolar. */
 function issueWithAttachments(attachments: Attachment[]): Issue {
-  return {
-    ...RICH_ISSUE,
-    description: undefined,
-    journals: [],
-    attachments,
-  };
+  const issue: Issue = { ...RICH_ISSUE, journals: [], attachments };
+  delete issue.description;
+  return issue;
 }
 
 describe('TUI: IssueDetailScreen — anexos (#32)', () => {
   it('issue sem anexos: seção mostra "(nenhum)", sem quebrar', () => {
-    mockState({ status: 'loaded', issue: issueWithAttachments([]) });
+    mockState({ status: 'loaded', lookups: {}, issue: issueWithAttachments([]) });
     const { lastFrame } = renderDetail();
     const frame = lastFrame() ?? '';
     expect(frame).toContain('Anexos');
@@ -362,6 +361,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
   it('anexo de texto (content_type text/*) mostra nome, tamanho e badge "texto"', () => {
     mockState({
       status: 'loaded',
+      lookups: {},
       issue: issueWithAttachments([
         {
           id: 1,
@@ -384,6 +384,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
   it('anexo EXTRAÍVEL (ex.: imagem) mostra badge "pendente" (há extrator; #190)', () => {
     mockState({
       status: 'loaded',
+      lookups: {},
       issue: issueWithAttachments([
         {
           id: 2,
@@ -406,6 +407,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
   it('anexo SEM extrator (ex.: .doc binário) mostra badge "não suportado"', () => {
     mockState({
       status: 'loaded',
+      lookups: {},
       issue: issueWithAttachments([
         {
           id: 3,
@@ -426,6 +428,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
   it('anexo sem content_type mostra badge "pendente" e placeholder de tipo', () => {
     mockState({
       status: 'loaded',
+      lookups: {},
       issue: issueWithAttachments([
         {
           id: 3,
@@ -447,6 +450,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
     const nav = navMock();
     mockState({
       status: 'loaded',
+      lookups: {},
       issue: issueWithAttachments([
         {
           id: 1,
@@ -485,7 +489,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
       created_on: '2024-01-01T10:00:00Z',
       content_url: `https://example.test/attachments/${index + 1}`,
     }));
-    mockState({ status: 'loaded', issue: issueWithAttachments(manyAttachments) });
+    mockState({ status: 'loaded', lookups: {}, issue: issueWithAttachments(manyAttachments) });
     const { lastFrame, stdin } = renderDetail();
 
     expect(lastFrame()).not.toContain('anexo-20.txt');

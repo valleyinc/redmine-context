@@ -64,7 +64,7 @@ interface FakeChild extends WatchdogChild {
 /** Captura do child fake e do signal que chegou à invocação do whisper. */
 interface WhisperCapture {
   child?: FakeChild;
-  signal?: AbortSignal;
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -104,7 +104,7 @@ function registryWithFakeWhisper(capture: WhisperCapture, onSpawn?: () => void):
     killGraceMs: 5,
     run: (invocation: WhisperInvocation) => {
       capture.signal = invocation.signal;
-      return runWithWatchdog(invocation, { execFile: fakeWhisperExec(capture, onSpawn) });
+      return runWithWatchdog({ ...invocation, maxBuffer: 1024 * 1024 }, { execFile: fakeWhisperExec(capture, onSpawn) });
     },
   });
   const audio = createAudioExtractor({

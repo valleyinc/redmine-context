@@ -13,8 +13,15 @@ import { api, ensureByMarker, log } from './seed-helpers.mjs';
 export const SECOND_PROJECT = 'rc-fixtures-2';
 
 /**
+ * @typedef {'rc-fixtures' | typeof SECOND_PROJECT} ProjectIdentifier
+ * @typedef {'versions' | 'categories'} Collection
+ * @typedef {[string, string, ...string[]]} Names >= 2 nomes por coleção
+ * @typedef {{ id: number, versions: Record<string, number>, categories: Record<string, number> }} ProjectIds
+ */
+
+/**
  * Projetos do seed por identifier; o nome de cada versão/categoria é a marca.
- * @type {Record<string, { name: string, versions: string[], categories: string[] }>}
+ * @type {Record<ProjectIdentifier, { name: string, versions: Names, categories: Names }>}
  */
 export const PROJECT_FIXTURES = {
   'rc-fixtures': {
@@ -29,7 +36,10 @@ export const PROJECT_FIXTURES = {
   },
 };
 
-/** Coleções por projeto: tipo da marca, caminho/lista na REST e chave do corpo do POST. */
+/**
+ * Coleções por projeto: tipo da marca, caminho/lista na REST e chave do corpo do POST.
+ * @type {Record<Collection, { kind: string, path: string, key: string }>}
+ */
 const COLLECTIONS = {
   versions: { kind: 'version', path: 'versions', key: 'version' },
   categories: { kind: 'category', path: 'issue_categories', key: 'issue_category' },
@@ -65,14 +75,14 @@ async function trackerIds() {
 /**
  * Garante os projetos de PROJECT_FIXTURES (com todos os trackers) e as versões e
  * categorias de cada um.
- * @returns {Promise<Record<string, { id: number, versions: Record<string, number>, categories: Record<string, number> }>>}
+ * @returns {Promise<Record<ProjectIdentifier, ProjectIds>>}
  *   ids por identifier; versões e categorias por nome
  */
 export async function ensureProjectFixtures() {
-  /** @type {Record<string, { id: number, versions: Record<string, number>, categories: Record<string, number> }>} */
+  /** @type {Record<string, ProjectIds>} */
   const projects = {};
   for (const identifier in PROJECT_FIXTURES) {
-    const fixtures = PROJECT_FIXTURES[identifier];
+    const fixtures = PROJECT_FIXTURES[/** @type {ProjectIdentifier} */ (identifier)];
     // rc-fixtures já vem do ensureProject do seed.mjs (roda antes): aqui só se obtém o id.
     // Chamada avulsa (#258) deve vir depois do ensureProject. Projeto já existente sem
     // trackers não é corrigido; assertProjectFixtures avisa.
@@ -80,20 +90,23 @@ export async function ensureProjectFixtures() {
       const newProject = { name: fixtures.name, identifier, is_public: true, tracker_ids: await trackerIds() };
       return create('/projects.json', 'project', newProject);
     });
+    /** @type {ProjectIds} */
     const ids = { id: project.id, versions: {}, categories: {} };
     for (const collection in COLLECTIONS) {
-      const { kind, path, key } = COLLECTIONS[collection];
-      for (const name of fixtures[collection]) {
+      const collectionKey = /** @type {Collection} */ (collection);
+      const { kind, path, key } = COLLECTIONS[collectionKey];
+      for (const name of fixtures[collectionKey]) {
         const entity = await ensureByMarker(kind, name, async () => {
           const newEntity = { name };
           return create(`/projects/${identifier}/${path}.json`, key, newEntity);
         }, identifier);
-        ids[collection][name] = entity.id;
+        ids[collectionKey][name] = entity.id;
       }
     }
     projects[identifier] = ids;
   }
-  return projects;
+  // o laço acima preencheu cada ProjectIdentifier
+  return /** @type {Record<ProjectIdentifier, ProjectIds>} */ (projects);
 }
 
 /**
@@ -109,7 +122,8 @@ export async function assertProjectFixtures() {
     }
     const projectId = project.json?.project?.id;
     for (const collection in COLLECTIONS) {
-      const { kind, path } = COLLECTIONS[collection];
+      const collectionKey = /** @type {Collection} */ (collection);
+      const { kind, path } = COLLECTIONS[collectionKey];
       const got = await api('GET', `/projects/${identifier}/${path}.json`);
       if (got.status !== 200) {
         throw new Error(`ASSERT ${identifier}: GET ${path} esperado 200, obtido ${got.status}`);
@@ -121,7 +135,7 @@ export async function assertProjectFixtures() {
           present[item.name] = true;
         }
       }
-      for (const name of PROJECT_FIXTURES[identifier][collection]) {
+      for (const name of PROJECT_FIXTURES[/** @type {ProjectIdentifier} */ (identifier)][collectionKey]) {
         if (!present[name]) {
           throw new Error(`ASSERT ${identifier}: ${kind} '${name}' ausente`);
         }

@@ -17,12 +17,14 @@ export const ATTACH_FILENAME = 'fixture-note.txt';
 const MISSING_USER_ID = 999999;
 /** Projetos do seed, com o ordinal usado no rótulo. */
 const PROJECTS = { 'rc-fixtures': '1º', 'rc-fixtures-2': '2º' };
+/** @typedef {keyof typeof PROJECTS} ProjectIdentifier */
 /** Enumerações que src/client/enumerations.ts busca, sem query. */
 const ENUMERATIONS = {
   '/issue_statuses.json': 'enumeração de status',
   '/trackers.json': 'enumeração de trackers',
   '/enumerations/issue_priorities.json': 'enumeração de prioridades',
 };
+/** @typedef {keyof typeof ENUMERATIONS} EnumerationPath */
 
 /**
  * @typedef {{ case: string, as: 'admin' | 'nonAdmin', path: string, query: Record<string, string>,
@@ -47,16 +49,16 @@ export function recordingPlan(ids) {
   const downloadPath = `/attachments/download/${ids.attachmentId}/${encodeURIComponent(ATTACH_FILENAME)}`;
   plan.push({ ...ADMIN_OK, case: 'download do anexo de texto da issue base 1', path: downloadPath, kind: 'binary' });
   for (const path in ENUMERATIONS) {
-    plan.push({ ...ADMIN_OK, case: ENUMERATIONS[path], path });
+    plan.push({ ...ADMIN_OK, case: ENUMERATIONS[/** @type {EnumerationPath} */ (path)], path });
   }
   plan.push(...membershipRequests());
   for (const project in PROJECTS) {
     const path = `/projects/${project}/versions.json`;
-    plan.push({ ...ADMIN_OK, case: `versões do ${PROJECTS[project]} projeto`, path });
+    plan.push({ ...ADMIN_OK, case: `versões do ${PROJECTS[/** @type {ProjectIdentifier} */ (project)]} projeto`, path });
   }
   for (const project in PROJECTS) {
     const path = `/projects/${project}/issue_categories.json`;
-    plan.push({ ...ADMIN_OK, case: `categorias do ${PROJECTS[project]} projeto`, path });
+    plan.push({ ...ADMIN_OK, case: `categorias do ${PROJECTS[/** @type {ProjectIdentifier} */ (project)]} projeto`, path });
   }
   const lockedPath = `/users/${ids.lockedUserId}.json`;
   const lockedForNonAdmin = 'usuário bloqueado (seed-carla) visto por não-admin';
@@ -83,7 +85,7 @@ export function membershipRequests() {
   for (const project in PROJECTS) {
     const firstPage = { offset: '0', limit: '100' };
     const path = `/projects/${project}/memberships.json`;
-    requests.push({ ...ADMIN_OK, case: `memberships do ${PROJECTS[project]} projeto`, path, query: firstPage });
+    requests.push({ ...ADMIN_OK, case: `memberships do ${PROJECTS[/** @type {ProjectIdentifier} */ (project)]} projeto`, path, query: firstPage });
   }
   return requests;
 }

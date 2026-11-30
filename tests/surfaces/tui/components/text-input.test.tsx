@@ -9,7 +9,7 @@ import { render } from 'ink-testing-library';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { TextInput } from '../../../../src/surfaces/tui/components/text-input.js';
+import { TextInput, type TextInputProps } from '../../../../src/surfaces/tui/components/text-input.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
 
 /** Caractere DEL (0x7f) — tecla Backspace física na maioria dos terminais (ver `parse-keypress` do Ink). */
@@ -32,18 +32,11 @@ async function tick(): Promise<void> {
 
 /** Harness controlado: mantém o valor em estado local, como as telas reais fazem. */
 function Harness({
-  mask,
-  isActive,
-  onSubmit,
   showMarker = true,
-  reservedChars,
-}: {
-  mask?: string;
-  isActive?: boolean;
-  onSubmit?: (value: string) => void;
+  ...inputProps
+}: Pick<TextInputProps, 'mask' | 'isActive' | 'onSubmit' | 'reservedChars'> & {
   /** Renderiza `marker:<value>` para inspeção do estado bruto — desligado no teste de máscara, que existe justamente para provar que o valor bruto NUNCA aparece no frame. */
   showMarker?: boolean;
-  reservedChars?: readonly string[];
 }) {
   const [value, setValue] = useState('');
   return (
@@ -51,11 +44,8 @@ function Harness({
       <TextInput
         value={value}
         onChange={setValue}
-        onSubmit={onSubmit}
-        mask={mask}
-        isActive={isActive}
         placeholder="digite aqui"
-        reservedChars={reservedChars}
+        {...inputProps}
       />
       {showMarker ? <Text>marker:{value}</Text> : null}
     </ThemeProvider>

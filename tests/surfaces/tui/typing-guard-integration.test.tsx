@@ -31,6 +31,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '../../../src/surfaces/tui/app.js';
 import { isTyping, resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
+import { URL_PLACEHOLDER } from '../../../src/surfaces/tui/screens/onboarding/url.js';
 
 afterEach(() => {
   cleanup();
@@ -41,8 +42,6 @@ afterEach(() => {
 /** Enter (CR) — o `key.return` da welcome. */
 const ENTER = '\r';
 
-/** Placeholder do campo de URL; some do frame assim que o campo tem valor. */
-const PLACEHOLDER = 'https://redmine.example';
 
 /** Leva o `<App />` real da welcome até a tela de URL do onboarding. */
 async function renderOnboardingUrl() {
@@ -76,7 +75,7 @@ async function type(
     await vi.waitFor(() => {
       const frame = instance.lastFrame();
       expect(frame).toContain(typed);
-      expect(frame).not.toContain(PLACEHOLDER);
+      expect(frame).not.toContain(URL_PLACEHOLDER);
     });
   }
 }

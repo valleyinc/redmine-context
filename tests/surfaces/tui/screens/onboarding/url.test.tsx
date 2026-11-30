@@ -23,7 +23,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isTyping } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { NavigationProvider, useNavigationStack } from '../../../../../src/surfaces/tui/navigation.js';
 import { OnboardingProvider } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
-import { OnboardingUrlScreen } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
+import { OnboardingUrlScreen, URL_PLACEHOLDER } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
 
 /** Enter (retorno de carro). */
@@ -60,9 +60,6 @@ async function submitEnterUntil(
   );
 }
 
-/** Placeholder do campo; some do frame assim que o campo tem valor. */
-const PLACEHOLDER = 'https://redmine.example';
-
 /**
  * Digita `text` no campo e espera o VALOR aparecer. Antes, espera o campo
  * ficar ativo: o frame sai no render, mas o `useInput` do campo só entra nos
@@ -78,7 +75,7 @@ async function typeUrl(
   stdin.write(text);
   await vi.waitFor(() => {
     expect(lastFrame()).toContain(text);
-    expect(lastFrame()).not.toContain(PLACEHOLDER);
+    expect(lastFrame()).not.toContain(URL_PLACEHOLDER);
   });
 }
 

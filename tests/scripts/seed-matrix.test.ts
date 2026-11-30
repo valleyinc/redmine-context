@@ -24,6 +24,7 @@ let state: State;
 let failPath: string; // GET que responde failStatus
 let failStatus: number;
 let usersTotal: number | undefined; // total_count de /users.json (lista truncada)
+let membersTotal: number | undefined; // total_count das memberships de cada projeto (lista truncada)
 
 /** Detail de atributo trocado. */
 function attr(name: string): Detail {
@@ -121,7 +122,7 @@ function reply(path: string): Response {
       },
       [`/projects/${identifier}/memberships.json?limit=100`]: {
         memberships: project.members,
-        total_count: project.members.length,
+        total_count: membersTotal ?? project.members.length,
       },
       [`/issues.json?project_id=${identifier}&status_id=*&limit=100`]: {
         issues: project.issues.map((issue) => ({ id: issue.id })),
@@ -158,6 +159,7 @@ beforeEach(() => {
   failPath = '';
   failStatus = 500;
   usersTotal = undefined;
+  membersTotal = undefined;
   vi.stubGlobal('fetch', vi.fn(async (url: string) => reply(url.slice(BASE.length))));
   vi.spyOn(process.stderr, 'write').mockReturnValue(true);
 });
@@ -326,12 +328,9 @@ describe('assertSeedMatrix — falhas de leitura', () => {
   });
 
   it('GET de memberships truncado pelo limit lança', async () => {
-    const project = state.projects['rc-fixtures-2'];
-    if (project) {
-      project.members = Array.from({ length: 101 }, (_, i) => ({ user: { id: 100 + i, name: `U${i}` } }));
-    }
+    membersTotal = 150;
 
-    expect(await failure()).toBe('GET /projects/rc-fixtures-2/memberships.json?limit=100 truncado: 101 de 101');
+    expect(await failure()).toBe('GET /projects/rc-fixtures/memberships.json?limit=100 truncado: 4 de 150');
   });
 
   it('GET de usuários que não responde 200 lança com o caminho', async () => {

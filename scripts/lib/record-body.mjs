@@ -14,7 +14,9 @@
 // os ids de uma base recém-seedada são sempre os mesmos e crescem com a criação,
 // então a ordem dos journals se mantém e duas regravações dão o mesmo arquivo. Uma
 // ordenação dos carimbos reais não serviria: o seed inteiro cabe em 1–2 s e os
-// empates mudam de uma subida para outra.
+// empates mudam de uma subida para outra. No mesmo objeto, updated_on fica 1 min
+// depois de created_on e closed_on 2 min depois (#344), para as fixtures distinguirem
+// os três carimbos.
 //
 // Limites conhecidos: só `user`/`group` são reconstruídos como `{id, name}` (lista
 // branca); em qualquer outra chave só some o que está em PERSONAL_KEYS. Datas dentro
@@ -30,9 +32,12 @@ const SECRET_KEY = /(^|_)(api_?key|token|password|passwd|authorization|secret)($
 const PERSONAL_KEYS = { mail: true, login: true, api_key: true, last_login_on: true, passwd_changed_on: true };
 /** Quem vira só `{id, name}`. */
 const PERSON_KEYS = { user: true, group: true };
-/** Carimbos da subida do stack; start_date é o dia da criação (padrão do Redmine, o seed não o fixa). */
-const VOLATILE_DATES = { created_on: 'datetime', updated_on: 'datetime', closed_on: 'datetime', start_date: 'date' };
-/** Início da linha do tempo fixa: o objeto de id N fica em 2026-01-01 + N minutos (id ≥ 1440 vira outro dia). */
+/**
+ * Carimbos da subida do stack → minutos depois da criação do objeto. start_date é o
+ * dia da criação (padrão do Redmine, o seed não o fixa) e continua só data (AAAA-MM-DD).
+ */
+const VOLATILE_DATES = { created_on: 0, updated_on: 1, closed_on: 2, start_date: 0 };
+/** Início da linha do tempo fixa: o objeto de id N nasce em 2026-01-01 + N minutos (id ≥ 1440 vira outro dia). */
 const TIMELINE_START = Date.UTC(2026, 0, 1);
 const MINUTE = 60_000;
 
@@ -62,9 +67,9 @@ export function redact(value, base) {
       if (PERSON_KEYS[key] === true && field !== null && typeof field === 'object' && !Array.isArray(field)) {
         const fullName = [field.firstname, field.lastname].filter(Boolean).join(' ');
         out[key] = { id: field.id, name: field.name ?? fullName };
-      } else if (typeof VOLATILE_DATES[key] === 'string' && typeof field === 'string') {
-        const instant = new Date(TIMELINE_START + (record.id ?? 0) * MINUTE).toISOString();
-        out[key] = VOLATILE_DATES[key] === 'date' ? instant.slice(0, 10) : instant.replace('.000Z', 'Z');
+      } else if (typeof VOLATILE_DATES[key] === 'number' && typeof field === 'string') {
+        const instant = new Date(TIMELINE_START + ((record.id ?? 0) + VOLATILE_DATES[key]) * MINUTE).toISOString();
+        out[key] = key === 'start_date' ? instant.slice(0, 10) : instant.replace('.000Z', 'Z');
       } else {
         out[key] = SECRET_KEY.test(key) ? REDACTED : redact(field, base);
       }

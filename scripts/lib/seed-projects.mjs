@@ -35,7 +35,6 @@ const COLLECTIONS = {
   categories: { kind: 'category', path: 'issue_categories', key: 'issue_category' },
 };
 
-
 /**
  * POST que precisa responder 201; devolve a entidade criada.
  * @param {string} path

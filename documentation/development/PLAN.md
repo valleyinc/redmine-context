@@ -4,7 +4,7 @@
 > Docs: ADRs em `documentation/adr/ADR-001..005`, PRD em `documentation/prd/PRD-redmine-context.md`
 > Estágio do fluxo: planning pipeline completo ✅ (draft → refine → breakdown → publish → pathfind, 2026-07-21) → **agora: dev flow por issue** (`/dev:kickoff #1`)
 > Mapa de execução: `documentation/development/EXECUTION-MAP.md` · branches `milestone/M1..M5` sequenciais
-> Publicado: repo https://github.com/vdeserto/redmine-context (privado) · 87 issues (#1–#87) · 5 milestones · 19 labels · 15 sub-issues linkadas · mapeamento em `documentation/development/ISSUE-MAP.json`
+> Publicado: repo https://github.com/valleyinc/redmine-context (privado) · 87 issues (#1–#87) · 5 milestones · 19 labels · 15 sub-issues linkadas · mapeamento em `documentation/development/ISSUE-MAP.json`
 
 ## Breakdown (resumo)
 87 itens: M1=21 · M2=19 · M3=16 · M4=17 · M5=14 (6 epics, 15 sub-issues, 5 gap analysis; EAT ≤ 30min/item, ≈ 28h). Validado pelo fft-po (9 ajustes aplicados, incl. novo M3-13 get_attachment_text e dogfood M1 desbloqueado de search_issues). Convenções GitHub (labels, milestones, template de issue, sub-issues via create_subissue com fallback task-list, branch `type/M<n>-<seq>-<slug>`, squash merge, Projects) documentadas no BACKLOG.md — o /plan:publish deve segui-las, começando pelo bootstrap do repo (git init -b main + gh repo create --private).
@@ -41,7 +41,7 @@ idioma auto-detect + override (`por+eng` no tesseract) · limites 100 MB/20 min 
 - **Proteção de branch (config do repo, NÃO no workflow — executar quando o dono decidir):**
 
   ```sh
-  gh api -X PUT repos/vdeserto/redmine-context/branches/main/protection \
+  gh api -X PUT repos/valleyinc/redmine-context/branches/main/protection \
     -H "Accept: application/vnd.github+json" \
     -f 'required_status_checks[strict]=true' \
     -f 'required_status_checks[checks][][context]=ci (ubuntu-latest)' \

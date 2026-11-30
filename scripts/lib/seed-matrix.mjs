@@ -18,7 +18,11 @@ const LOCKED_STATUS = 3;
 const LIMIT = 100; // listagens sem paginação: acima disso lança em vez de truncar
 const USERS_PATH = `/users.json?status=*&limit=${LIMIT}`; // status=* inclui bloqueados
 
-/** Caso do plano → chave anotada em `found` quando o estado o contém. */
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+/** @typedef {import('./seed-projects.mjs').ProjectIdentifier} ProjectIdentifier */
+/** @typedef {'versions' | 'categories'} Collection */
+
+/** Caso do plano → chave anotada em `found` quando o estado o contém. @type {Record<string, string>} */
 const MATRIX = {
   'usuário bloqueado (seed-carla)': 'locked:seed-carla',
   '2º projeto (rc-fixtures-2)': 'project:rc-fixtures-2',
@@ -34,21 +38,29 @@ const MATRIX = {
   'anexo removido': 'attachment:-',
 };
 for (const identifier in PROJECT_FIXTURES) {
-  for (const name of PROJECT_FIXTURES[identifier].versions) {
+  for (const name of PROJECT_FIXTURES[/** @type {ProjectIdentifier} */ (identifier)].versions) {
     MATRIX[`versão '${name}' (${identifier})`] = `versions:${identifier}:${name}`;
   }
-  for (const name of PROJECT_FIXTURES[identifier].categories) {
+  for (const name of PROJECT_FIXTURES[/** @type {ProjectIdentifier} */ (identifier)].categories) {
     MATRIX[`categoria '${name}' (${identifier})`] = `categories:${identifier}:${name}`;
   }
 }
 
-/** Coleções por projeto (chave igual à de PROJECT_FIXTURES): lista na REST e contagem. */
+/**
+ * Coleções por projeto (chave igual à de PROJECT_FIXTURES): lista na REST e contagem.
+ * @type {Record<Collection, { list: string, count: 'versoes' | 'categorias' }>}
+ */
 const COLLECTIONS = {
   versions: { list: 'versions', count: 'versoes' },
   categories: { list: 'issue_categories', count: 'categorias' },
 };
 
-/** GET que lança se não vier 200 ou se a lista `key` vier truncada pelo LIMIT. */
+/**
+ * GET que lança se não vier 200 ou se a lista `key` vier truncada pelo LIMIT.
+ * @param {string} path
+ * @param {string} key
+ * @returns {Promise<Json[]>}
+ */
 async function getJson(path, key) {
   const got = await api('GET', path);
   if (got.status !== 200) {
@@ -64,7 +76,7 @@ async function getJson(path, key) {
  * Anota em `found` o que os journals da issue trazem: trocas de atributo
  * (old e new presentes e diferentes), anexo +/− e o detail cf do journal marcado
  * cujo campo saiu de `issue.custom_fields` (lista omitida não prova nada).
- * @param {any} issue
+ * @param {Json} issue
  * @param {Record<string, true>} found
  */
 function noteJournals(issue, found) {
@@ -104,7 +116,7 @@ export async function assertSeedMatrix() {
     found[`project:${identifier}`] = true;
     const projectId = project.json.project.id;
     for (const collection in COLLECTIONS) {
-      const { list, count } = COLLECTIONS[collection];
+      const { list, count } = COLLECTIONS[/** @type {Collection} */ (collection)];
       for (const item of await getJson(`/projects/${identifier}/${list}.json`, list)) {
         // A lista de versões inclui as compartilhadas de outros projetos: só conta a do próprio.
         if (item.project?.id === projectId) {
@@ -133,7 +145,7 @@ export async function assertSeedMatrix() {
 
   const missing = [];
   for (const name in MATRIX) {
-    if (!found[MATRIX[name]]) {
+    if (!found[/** @type {string} */ (MATRIX[name])]) {
       missing.push(name);
     }
   }

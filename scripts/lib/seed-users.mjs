@@ -40,12 +40,18 @@ const JOURNAL_MARKER = '[seed-users]';
 const LOCKED_STATUS = 3;
 const ASSIGNEE_SUBJECT = '[seed] Trocas de responsável';
 const REDO_HINT = `apague a issue ${ASSIGNEE_SUBJECT} e rode o seed de novo`;
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+/** @typedef {keyof typeof USERS} SeedLogin */
+/** @typedef {{ id: number, status: number }} SeedUser */
+/** @typedef {{ marker: string, from: SeedLogin, to: SeedLogin, note: string }} AssigneeStep */
+/** @type {AssigneeStep} */
 const TO_LOCKED = {
   marker: '[seed:responsavel-1]', // antes do bloqueio
   from: API_USER,
   to: LOCKED_USER,
   note: 'Repassada à Carla.',
 };
+/** @type {AssigneeStep} */
 const FROM_LOCKED = {
   marker: '[seed:responsavel-2]',
   from: LOCKED_USER,
@@ -74,7 +80,7 @@ const PROJECT_MEMBERS = [API_USER, LOCKED_USER, GROUP, GROUP_MEMBER];
  * @param {string} path
  * @param {unknown} body
  * @param {number} expected
- * @returns {Promise<any>} JSON da resposta
+ * @returns {Promise<Json>} JSON da resposta
  */
 async function call(method, path, body, expected) {
   const got = await api(method, path, body);
@@ -120,8 +126,8 @@ async function findAssigneeIssue(project) {
  * Troca o responsável da issue num journal marcado, se a marca ainda não existe,
  * e confere via GET que o Redmine gravou. Lança se o destino está bloqueado.
  * @param {number} issueId
- * @param {typeof TO_LOCKED} step
- * @param {Record<string, { id: number, status: number }>} users usuário por login
+ * @param {AssigneeStep} step
+ * @param {Record<SeedLogin, SeedUser>} users usuário por login
  */
 async function ensureAssigneeChange(issueId, step, users) {
   await ensureByMarker('journal', step.marker, async () => {
@@ -150,15 +156,14 @@ async function ensureAssigneeChange(issueId, step, users) {
 export async function ensureSeedUsers(project, issueId) {
   /** @type {Record<string, number>} */
   const ids = {};
-  /** @type {Record<string, { id: number, status: number }>} */
-  const users = {};
+  const users = /** @type {Record<SeedLogin, SeedUser>} */ ({}); // o laço abaixo preenche cada login de USERS
   for (const login in USERS) {
     const user = await ensureByMarker('user', login, async () => {
-      const newUser = { login, ...USERS[login], mail: `${login}@example.com`, generate_password: true };
+      const newUser = { login, ...USERS[/** @type {SeedLogin} */ (login)], mail: `${login}@example.com`, generate_password: true };
       return (await call('POST', '/users.json', { user: newUser }, 201)).user;
     });
     ids[login] = user.id;
-    users[login] = user;
+    users[/** @type {SeedLogin} */ (login)] = user;
   }
 
   const group = await ensureByMarker('group', GROUP, async () => {
@@ -167,7 +172,7 @@ export async function ensureSeedUsers(project, issueId) {
   });
   ids[GROUP] = group.id;
   const groupUsers = (await call('GET', `/groups/${group.id}.json?include=users`, undefined, 200)).group.users;
-  if (!groupUsers.some((user) => user.id === ids[GROUP_MEMBER])) {
+  if (!groupUsers.some((/** @type {{ id: number }} */ user) => user.id === ids[GROUP_MEMBER])) {
     await call('POST', `/groups/${group.id}/users.json`, { user_id: ids[GROUP_MEMBER] }, 204);
     log(`${GROUP_MEMBER}: devolvido ao grupo ${GROUP}`);
   }
@@ -178,7 +183,7 @@ export async function ensureSeedUsers(project, issueId) {
   }
   const memberIds = await projectMemberIds(project);
   for (const name of DIRECT_MEMBERS) {
-    if (memberIds[ids[name]]) {
+    if (memberIds[/** @type {number} */ (ids[name])]) {
       log(`membership ${name} (${project}): já existe`);
       continue;
     }
@@ -194,7 +199,7 @@ export async function ensureSeedUsers(project, issueId) {
     }
     const description = 'Troca de responsável passando por um usuário depois bloqueado (seed).';
     const issue = { project_id: project, subject: ASSIGNEE_SUBJECT, description, assigned_to_id: ids[API_USER] };
-    assigneeIssueId = (await call('POST', '/issues.json', { issue }, 201)).issue.id;
+    assigneeIssueId = /** @type {number} */ ((await call('POST', '/issues.json', { issue }, 201)).issue.id);
     log(`issue criada: "${ASSIGNEE_SUBJECT}" (id ${assigneeIssueId})`);
   }
   await ensureAssigneeChange(assigneeIssueId, TO_LOCKED, users);
@@ -235,7 +240,7 @@ export async function assertSeedUsers(project, ids) {
   }
   const memberIds = await projectMemberIds(project);
   for (const name of PROJECT_MEMBERS) {
-    if (!memberIds[ids[name]]) {
+    if (!memberIds[/** @type {number} */ (ids[name])]) {
       throw new Error(`ASSERT membership: ${name} ausente em ${project}`);
     }
   }
@@ -245,7 +250,7 @@ export async function assertSeedUsers(project, ids) {
   if (assigneeIssueId === undefined) {
     throw new Error(`ASSERT responsável: issue "${ASSIGNEE_SUBJECT}" ausente`);
   }
-  /** @type {Map<string, any[]>} só as marcas das trocas; as demais notas ficam de fora */
+  /** @type {Map<string, Json[]>} só as marcas das trocas; as demais notas ficam de fora */
   const journalsByMarker = new Map([[TO_LOCKED.marker, []], [FROM_LOCKED.marker, []]]);
   for (const journal of (await getIssue(assigneeIssueId, 'journals')).journals ?? []) {
     journalsByMarker.get((journal.notes ?? '').split(/\s/, 1)[0])?.push(journal);

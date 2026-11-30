@@ -69,7 +69,7 @@
             }
           ],
           "created_on": "2026-01-01T00:01:00Z",
-          "updated_on": "2026-01-01T00:01:00Z",
+          "updated_on": "2026-01-01T00:02:00Z",
           "closed_on": null,
           "children": [
             {
@@ -281,7 +281,7 @@
             }
           ],
           "created_on": "2026-01-01T00:02:00Z",
-          "updated_on": "2026-01-01T00:02:00Z",
+          "updated_on": "2026-01-01T00:03:00Z",
           "closed_on": null,
           "attachments": [],
           "relations": [
@@ -418,7 +418,7 @@
             }
           ],
           "created_on": "2026-01-01T00:03:00Z",
-          "updated_on": "2026-01-01T00:03:00Z",
+          "updated_on": "2026-01-01T00:04:00Z",
           "closed_on": null,
           "attachments": [],
           "journals": [
@@ -628,7 +628,7 @@
             "due_date": null,
             "sharing": "none",
             "created_on": "2026-01-01T00:01:00Z",
-            "updated_on": "2026-01-01T00:01:00Z"
+            "updated_on": "2026-01-01T00:02:00Z"
           },
           {
             "id": 2,
@@ -642,7 +642,7 @@
             "due_date": null,
             "sharing": "none",
             "created_on": "2026-01-01T00:02:00Z",
-            "updated_on": "2026-01-01T00:02:00Z"
+            "updated_on": "2026-01-01T00:03:00Z"
           }
         ],
         "total_count": 2
@@ -671,7 +671,7 @@
             "due_date": null,
             "sharing": "none",
             "created_on": "2026-01-01T00:03:00Z",
-            "updated_on": "2026-01-01T00:03:00Z"
+            "updated_on": "2026-01-01T00:04:00Z"
           },
           {
             "id": 4,
@@ -685,7 +685,7 @@
             "due_date": null,
             "sharing": "none",
             "created_on": "2026-01-01T00:04:00Z",
-            "updated_on": "2026-01-01T00:04:00Z"
+            "updated_on": "2026-01-01T00:05:00Z"
           }
         ],
         "total_count": 2
@@ -947,7 +947,7 @@
               }
             ],
             "created_on": "2026-01-01T00:03:00Z",
-            "updated_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z",
             "closed_on": null
           },
           {
@@ -991,7 +991,7 @@
               }
             ],
             "created_on": "2026-01-01T00:02:00Z",
-            "updated_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z",
             "closed_on": null
           },
           {
@@ -1031,7 +1031,7 @@
               }
             ],
             "created_on": "2026-01-01T00:01:00Z",
-            "updated_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z",
             "closed_on": null
           }
         ],
@@ -1121,7 +1121,7 @@
             }
           ],
           "created_on": "2026-01-01T00:01:00Z",
-          "updated_on": "2026-01-01T00:01:00Z",
+          "updated_on": "2026-01-01T00:02:00Z",
           "closed_on": null,
           "children": [
             {
@@ -1334,7 +1334,7 @@
             }
           ],
           "created_on": "2026-01-01T00:02:00Z",
-          "updated_on": "2026-01-01T00:02:00Z",
+          "updated_on": "2026-01-01T00:03:00Z",
           "closed_on": null,
           "attachments": [],
           "relations": [
@@ -1472,7 +1472,7 @@
             }
           ],
           "created_on": "2026-01-01T00:03:00Z",
-          "updated_on": "2026-01-01T00:03:00Z",
+          "updated_on": "2026-01-01T00:04:00Z",
           "closed_on": null,
           "attachments": [],
           "journals": [
@@ -1805,8 +1805,26 @@
       "statusText": "OK",
       "bodyKind": "json",
       "body": {
-        "memberships": [],
-        "total_count": 0,
+        "memberships": [
+          {
+            "id": 5,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "user": {
+              "id": 6,
+              "name": "Bruno Seed"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager"
+              }
+            ]
+          }
+        ],
+        "total_count": 1,
         "offset": 0,
         "limit": 100
       }
@@ -1835,7 +1853,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:01:00Z",
-            "updated_on": "2026-01-01T00:01:00Z"
+            "updated_on": "2026-01-01T00:02:00Z"
           },
           {
             "id": 2,
@@ -1850,7 +1868,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:02:00Z",
-            "updated_on": "2026-01-01T00:02:00Z"
+            "updated_on": "2026-01-01T00:03:00Z"
           }
         ],
         "total_count": 2
@@ -1880,7 +1898,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:03:00Z",
-            "updated_on": "2026-01-01T00:03:00Z"
+            "updated_on": "2026-01-01T00:04:00Z"
           },
           {
             "id": 4,
@@ -1895,7 +1913,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:04:00Z",
-            "updated_on": "2026-01-01T00:04:00Z"
+            "updated_on": "2026-01-01T00:05:00Z"
           }
         ],
         "total_count": 2
@@ -2161,7 +2179,7 @@
               }
             ],
             "created_on": "2026-01-01T00:03:00Z",
-            "updated_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z",
             "closed_on": null
           },
           {
@@ -2209,7 +2227,7 @@
               }
             ],
             "created_on": "2026-01-01T00:02:00Z",
-            "updated_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z",
             "closed_on": null
           },
           {
@@ -2253,7 +2271,7 @@
               }
             ],
             "created_on": "2026-01-01T00:01:00Z",
-            "updated_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z",
             "closed_on": null
           }
         ],

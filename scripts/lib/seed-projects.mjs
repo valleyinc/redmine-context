@@ -9,6 +9,9 @@
 
 import { api, ensureByMarker, log } from './seed-helpers.mjs';
 
+/** Identifier do 2º projeto (trackers habilitados, membership de seed-bruno). */
+export const SECOND_PROJECT = 'rc-fixtures-2';
+
 /**
  * Projetos do seed por identifier; o nome de cada versão/categoria é a marca.
  * @type {Record<string, { name: string, versions: string[], categories: string[] }>}
@@ -19,7 +22,7 @@ export const PROJECT_FIXTURES = {
     versions: ['[seed] v1.0', '[seed] v2.0'],
     categories: ['[seed] Backend', '[seed] Frontend'],
   },
-  'rc-fixtures-2': {
+  [SECOND_PROJECT]: {
     name: 'RC Fixtures 2',
     versions: ['[seed] P2 v1.0', '[seed] P2 v2.0'],
     categories: ['[seed] P2 Infra', '[seed] P2 Docs'],
@@ -31,8 +34,6 @@ const COLLECTIONS = {
   versions: { kind: 'version', path: 'versions', key: 'version' },
   categories: { kind: 'category', path: 'issue_categories', key: 'issue_category' },
 };
-
-const PROJECT_WITH_TRACKERS = 'rc-fixtures-2';
 
 /**
  * POST que precisa responder 201; devolve a entidade criada.
@@ -127,10 +128,10 @@ export async function assertProjectFixtures() {
       }
     }
   }
-  const project = await api('GET', `/projects/${PROJECT_WITH_TRACKERS}.json?include=trackers`);
+  const project = await api('GET', `/projects/${SECOND_PROJECT}.json?include=trackers`);
   const trackers = project.json?.project?.trackers?.length ?? 0;
   if (project.status !== 200 || trackers < 1) {
-    throw new Error(`ASSERT ${PROJECT_WITH_TRACKERS}: esperado trackers >= 1, obtido ${trackers} (status ${project.status})`);
+    throw new Error(`ASSERT ${SECOND_PROJECT}: esperado trackers >= 1, obtido ${trackers} (status ${project.status})`);
   }
-  log(`asserções OK: versões e categorias do seed nos 2 projetos; ${PROJECT_WITH_TRACKERS} com ${trackers} trackers`);
+  log(`asserções OK: versões e categorias do seed nos 2 projetos; ${SECOND_PROJECT} com ${trackers} trackers`);
 }

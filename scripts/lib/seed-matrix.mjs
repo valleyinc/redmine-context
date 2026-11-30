@@ -6,9 +6,11 @@
 // com journals/anexos; os usuários) e anota cada caso encontrado como uma chave em
 // `found`. Cada caso de MATRIX é nome legível → chave; os ausentes saem todos numa
 // mensagem só. A issue movida mora no rc-fixtures-2, por isso as issues dos dois
-// projetos entram. Troca exige valor antigo E novo (null→X é atribuição, não troca);
-// o CF desvinculado só vale no journal marcado `[seed:cf-desvinculado]`. As contagens devolvidas alimentam a comparação da execução
-// dupla no CI (scripts/ci-e2e-up.sh): seed idempotente não muda nenhuma delas.
+// projetos entram. Troca exige valor antigo E novo (null→X é atribuição, não
+// troca); o CF desvinculado só vale no journal marcado `[seed:cf-desvinculado]`;
+// as memberships de cada projeto viram `membership:<projeto>:<nome de exibição>`.
+// As contagens devolvidas alimentam a comparação da execução dupla no CI
+// (scripts/ci-e2e-up.sh): seed idempotente não muda nenhuma delas.
 
 import { isLinked, markedCfDetail } from './seed-cf-unlinked.mjs';
 import { api, getIssue } from './seed-helpers.mjs';
@@ -32,6 +34,7 @@ const MATRIX = {
   'CF desvinculado (journal [seed:cf-desvinculado])': 'cf-unlinked',
   'anexo adicionado': 'attachment:+',
   'anexo removido': 'attachment:-',
+  'membership de Bruno Seed (rc-fixtures-2)': 'membership:rc-fixtures-2:Bruno Seed', // #344
 };
 for (const identifier in PROJECT_FIXTURES) {
   for (const name of PROJECT_FIXTURES[identifier].versions) {
@@ -86,12 +89,12 @@ function noteJournals(issue, found) {
 /**
  * Confere cada caso de MATRIX no estado da instância e devolve as contagens do seed.
  * Lança um erro só, nomeando todos os casos ausentes.
- * @returns {Promise<{ issues: number, journals: number, anexos: number, usuarios: number, versoes: number, categorias: number }>}
+ * @returns {Promise<{ issues: number, journals: number, anexos: number, usuarios: number, versoes: number, categorias: number, memberships: number }>}
  */
 export async function assertSeedMatrix() {
   /** @type {Record<string, true>} */
   const found = {};
-  const counts = { issues: 0, journals: 0, anexos: 0, usuarios: 0, versoes: 0, categorias: 0 };
+  const counts = { issues: 0, journals: 0, anexos: 0, usuarios: 0, versoes: 0, categorias: 0, memberships: 0 };
 
   for (const identifier in PROJECT_FIXTURES) {
     const project = await api('GET', `/projects/${identifier}.json`);
@@ -112,6 +115,10 @@ export async function assertSeedMatrix() {
           counts[count] += 1;
         }
       }
+    }
+    for (const membership of await getJson(`/projects/${identifier}/memberships.json?limit=${LIMIT}`, 'memberships')) {
+      found[`membership:${identifier}:${(membership.user ?? membership.group).name}`] = true;
+      counts.memberships += 1;
     }
     for (const { id } of await getJson(`/issues.json?project_id=${identifier}&status_id=*&limit=${LIMIT}`, 'issues')) {
       const issue = await getIssue(id, 'journals,attachments');

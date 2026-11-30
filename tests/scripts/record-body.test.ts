@@ -162,14 +162,14 @@ describe('dados pessoais (D10)', () => {
 });
 
 /** Issue com os carimbos de uma subida do stack e o start_date que o Redmine põe por padrão (o dia). */
-function issue(createdOn: string, startDate: string) {
+function issue(createdOn: string, startDate: string, closedOn: string | null = null) {
   const stamps = { created_on: createdOn, updated_on: createdOn };
   return {
     id: 3,
     start_date: startDate,
     due_date: '2026-12-31',
     ...stamps,
-    closed_on: null,
+    closed_on: closedOn,
     journals: [
       { id: 1, ...stamps },
       { id: 2, ...stamps },
@@ -178,19 +178,33 @@ function issue(createdOn: string, startDate: string) {
 }
 
 describe('datas voláteis', () => {
-  it('carimbo do servidor vira o minuto `id` de 2026-01-01; start_date vira o dia fixo; o resto fica', () => {
+  it('created_on vira o minuto `id` de 2026-01-01, updated_on 1 min depois; start_date vira o dia fixo; o resto fica', () => {
     expect(redact(issue('2026-11-27T20:44:35Z', '2026-11-27'), BASE)).toEqual({
       id: 3,
       start_date: '2026-01-01',
       due_date: '2026-12-31',
       created_on: '2026-01-01T00:03:00Z',
-      updated_on: '2026-01-01T00:03:00Z',
+      updated_on: '2026-01-01T00:04:00Z',
       closed_on: null,
       journals: [
-        { id: 1, created_on: '2026-01-01T00:01:00Z', updated_on: '2026-01-01T00:01:00Z' },
-        { id: 2, created_on: '2026-01-01T00:02:00Z', updated_on: '2026-01-01T00:02:00Z' },
+        { id: 1, created_on: '2026-01-01T00:01:00Z', updated_on: '2026-01-01T00:02:00Z' },
+        { id: 2, created_on: '2026-01-01T00:02:00Z', updated_on: '2026-01-01T00:03:00Z' },
       ],
     });
+  });
+
+  it('issue fechada: closed_on 2 min depois de created_on, depois de updated_on', () => {
+    const closed = redact(issue('2026-11-27T20:44:35Z', '2026-11-27', '2026-11-27T20:44:35Z'), BASE);
+
+    expect(closed).toMatchObject({
+      created_on: '2026-01-01T00:03:00Z',
+      updated_on: '2026-01-01T00:04:00Z',
+      closed_on: '2026-01-01T00:05:00Z',
+    });
+  });
+
+  it('start_date continua data sem hora, mesmo com id que passa do dia', () => {
+    expect(redact({ id: 1500, start_date: '2026-11-27' }, BASE)).toEqual({ id: 1500, start_date: '2026-01-02' });
   });
 
   it('objeto sem id fica no início da linha do tempo', () => {

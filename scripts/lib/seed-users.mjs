@@ -4,10 +4,12 @@
 //
 // Dá ao bundle nomes de gente para resolver: 3 usuários `seed-*` (nenhum admin),
 // o grupo `seed-equipe` (com seed-bruno dentro) e memberships diretas de
-// seed-ana, seed-carla e do grupo no projeto. seed-carla recebe a atribuição de
-// uma issue num journal marcado e só então é bloqueada (`status: 3`) — é o autor
-// de referências cujo usuário não está mais ativo. Depois de bloqueada, nada
-// mais é feito com ela: re-execuções não reatribuem nem desbloqueiam.
+// seed-ana, seed-carla e do grupo no projeto, mais seed-bruno direto no
+// rc-fixtures-2 (#344: o 2º projeto grava memberships não vazias). seed-carla
+// recebe a atribuição de uma issue num journal marcado e só então é bloqueada
+// (`status: 3`) — é o autor de referências cujo usuário não está mais ativo.
+// Depois de bloqueada, nada mais é feito com ela: re-execuções não reatribuem
+// nem desbloqueiam.
 //
 // A issue "[seed] Trocas de responsável" (#259) nasce com seed-ana e troca de
 // responsável em journals marcados: ana → carla ANTES do bloqueio (o Redmine
@@ -31,6 +33,7 @@
 // deve gravar os 403 em endpoints SÓ de admin (ex. /users.json), não de projeto.
 
 import { api, ensureByMarker, getIssue, log, putIssue } from './seed-helpers.mjs';
+import { SECOND_PROJECT } from './seed-projects.mjs';
 
 const API_USER = 'seed-ana'; // não-admin com api_key (403 do M6-07.1)
 const GROUP_MEMBER = 'seed-bruno'; // membro do projeto só via grupo
@@ -65,6 +68,8 @@ const USERS = {
 
 /** Quem precisa de membership direta no projeto (o grupo leva seed-bruno junto). */
 const DIRECT_MEMBERS = [API_USER, LOCKED_USER, GROUP];
+/** Membership direta no 2º projeto (#344): seed-bruno, que no 1º só entra pelo grupo. */
+const SECOND_PROJECT_MEMBERS = [GROUP_MEMBER];
 /** O que a asserção confere no projeto: seed-bruno aparece com a membership herdada do grupo. */
 const PROJECT_MEMBERS = [API_USER, LOCKED_USER, GROUP, GROUP_MEMBER];
 
@@ -98,6 +103,26 @@ async function projectMemberIds(project) {
     ids[(membership.user ?? membership.group).id] = true;
   }
   return ids;
+}
+
+/**
+ * Cria a membership de cada nome que ainda não é membro do projeto.
+ * @param {string} project identifier
+ * @param {string[]} names logins ou nome do grupo
+ * @param {Record<string, number>} ids id por login/nome do grupo
+ * @param {number} roleId
+ */
+async function ensureMemberships(project, names, ids, roleId) {
+  const memberIds = await projectMemberIds(project);
+  for (const name of names) {
+    if (memberIds[ids[name]]) {
+      log(`membership ${name} (${project}): já existe`);
+      continue;
+    }
+    const membership = { user_id: ids[name], role_ids: [roleId] };
+    await call('POST', `/projects/${project}/memberships.json`, { membership }, 201);
+    log(`membership ${name} (${project}): criada`);
+  }
 }
 
 /**
@@ -140,7 +165,8 @@ async function ensureAssigneeChange(issueId, step, users) {
 }
 
 /**
- * Garante usuários, grupo e memberships; atribui uma issue a seed-carla num
+ * Garante usuários, grupo e memberships (as do 2º projeto também: ele vem antes,
+ * do ensureProjectFixtures); atribui uma issue a seed-carla num
  * journal marcado e a bloqueia; a issue de trocas de responsável passa por ela
  * antes e depois do bloqueio.
  * @param {string} project identifier do projeto (rc-fixtures)
@@ -176,16 +202,8 @@ export async function ensureSeedUsers(project, issueId) {
   if (!role) {
     throw new Error('GET /roles.json: nenhum papel disponível');
   }
-  const memberIds = await projectMemberIds(project);
-  for (const name of DIRECT_MEMBERS) {
-    if (memberIds[ids[name]]) {
-      log(`membership ${name} (${project}): já existe`);
-      continue;
-    }
-    const membership = { user_id: ids[name], role_ids: [role.id] };
-    await call('POST', `/projects/${project}/memberships.json`, { membership }, 201);
-    log(`membership ${name} (${project}): criada`);
-  }
+  await ensureMemberships(project, DIRECT_MEMBERS, ids, role.id);
+  await ensureMemberships(SECOND_PROJECT, SECOND_PROJECT_MEMBERS, ids, role.id);
 
   let assigneeIssueId = await findAssigneeIssue(project);
   if (assigneeIssueId === undefined) {

@@ -2,12 +2,12 @@
 
 Consumidor de Redmine que entrega contexto completo de issues — texto e mídia (áudio/vídeo/imagem) extraída **100% localmente** — para qualquer LLM, via MCP server, CLI e TUI.
 
-![Demo: um print anexado a uma issue vira contexto pesquisável, sem nada sair da máquina](demo/redmine-context.gif)
+![Demo: um print anexado a uma issue vira contexto pesquisável, sem nada sair da máquina](https://raw.githubusercontent.com/vdeserto/redmine-context/main/demo/redmine-context.gif)
 
 O print de erro anexado na issue é opaco para qualquer ferramenta. Com `--extract`,
 o `tesseract` roda **na sua máquina** e o stack trace passa a fazer parte do
 contexto — o mesmo bundle que o MCP entrega ao seu LLM. Nada é enviado para
-lugar nenhum. O roteiro dessa gravação é reprodutível: [`demo/demo.tape`](demo/demo.tape).
+lugar nenhum. O roteiro dessa gravação é reprodutível: [`demo/demo.tape`](https://github.com/vdeserto/redmine-context/blob/main/demo/demo.tape).
 
 > Planejamento: `documentation/development/PLAN.md` · Backlog: `documentation/development/BACKLOG.md` · Decisões: `documentation/adr/`
 
@@ -38,7 +38,7 @@ redmine-context --version
 ### Binários de mídia (opcionais, 100% local)
 
 A extração de texto de anexos roda **100% na sua máquina**
-([ADR-002](documentation/adr/ADR-002-midia-100-local-politica-binarios.md)), por
+([ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)), por
 binários externos que **não** acompanham o pacote npm. Todos são **opcionais**:
 sem eles o bundle de texto sai normalmente (degradação graciosa) — apenas o texto
 daquela mídia fica ausente, com o motivo registrado no anexo. O
@@ -83,7 +83,7 @@ headless): **ffmpeg** ([builds BtbN](https://github.com/BtbN/FFmpeg-Builds)),
 **modelo GGUF**. O **tesseract** não tem artefato estático oficial — instale-o
 pelo gerenciador do seu SO (tabela acima). Cada download terá SHA-256 pinado, URL
 fixa e escrita atômica
-([ADR-002](documentation/adr/ADR-002-midia-100-local-politica-binarios.md)).
+([ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md)).
 
 ### Troubleshooting com `redmine-context doctor`
 
@@ -235,7 +235,7 @@ ativa, o cliente ganha as tools read-only `get_issue_context`, `search_issues`,
 
 O texto de anexos de **imagem** (PNG/JPEG/GIF/WebP) é extraído **100% localmente**
 via [`tesseract`](https://github.com/tesseract-ocr/tesseract) (idiomas `por+eng`
-por padrão), conforme o [ADR-002](documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
+por padrão), conforme o [ADR-002](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
 O texto extraído é sempre marcado como **não confiável** (`<untrusted-content>`)
 no bundle. Áudio/vídeo entram no M4 pelo mesmo caminho.
 
@@ -255,7 +255,7 @@ Um `.doc`/`.ppt`/`.xls` antigo (formato binário pré-2007) não é OOXML e não
 ausente, o bundle é gerado do mesmo jeito — o anexo apenas registra o status de
 falha com a dica de instalação; a falha de um anexo nunca derruba os demais nem o
 bundle. As extrações são cacheadas por `(instância, anexo, digest, versão+modelo+params
-do extrator)` ([ADR-004](documentation/adr/ADR-004-cache-duas-camadas.md)): um
+do extrator)` ([ADR-004](https://github.com/vdeserto/redmine-context/blob/main/documentation/adr/ADR-004-cache-duas-camadas.md)): um
 comentário novo **não** reprocessa o OCR, e CLI e MCP compartilham o mesmo cache.
 
 Verifique a instalação de todos os binários (tesseract, pdftotext, ffmpeg,
@@ -269,7 +269,7 @@ redmine-context doctor    # exit 0 se tudo presente, 1 se faltar algum
 
 ## TUI interativa
 
-![A TUI: banner com o gradiente da paleta ativa e a tela de Aparência trocando entre as 12 paletas](demo/tui.gif)
+![A TUI: banner com o gradiente da paleta ativa e a tela de Aparência trocando entre as 12 paletas](https://raw.githubusercontent.com/vdeserto/redmine-context/main/demo/tui.gif)
 
 `redmine-context` **sem argumentos** (num terminal interativo) abre a interface
 de texto completa — mesma credencial e mesmo core da CLI/MCP:

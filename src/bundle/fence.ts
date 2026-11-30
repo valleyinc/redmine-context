@@ -16,13 +16,16 @@ const NAMED = {
 } as const;
 /** Entidade nomeada ou numérica; `;` opcional, como os navegadores aceitam. Linear: uma varredura por `&`. */
 const ENTITY = new RegExp(`&(?:(${Object.keys(NAMED).join('|')})|#(x[0-9a-f]+|\\d+));?`, 'iy');
-/** Leituras de uma sequência de terminal: some a CSI inteira (o terminal), só o introdutor, ou só o ESC/C1 como Cc (texto cru, null). */
+/** Leituras: some a CSI inteira (o terminal), só o introdutor, ou nada (crua, null: controle invisível vira espaço). */
 const CSI_FULL = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
 const CSI_INTRO = /\u001B\[|\u009B/y;
 const HAS_CSI = /[\u001B\u009B]/;
 const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
 const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
+/** Unidade só de controle invisível: na leitura crua vira espaço, porque o tokenizer do LLM separa nela. */
+const INVISIBLE = /^(?:[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc})+$/u;
+const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/u;
 const DROP = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu;
 const HYPHEN = /\p{Pd}/gu;
 /** Sósias das letras do nome, da barra, de traços e do espaço. PARCIAL: o resto é risco aceito (ADR-006). */
@@ -100,7 +103,8 @@ function unmask(value: string): string {
 }
 
 /** Dobra de uma unidade: sósias → NFKD → sem DROP → hífens → sósias de novo (a NFKD desmonta U+203E em espaço + marca). */
-function foldUnit(value: string): string {
+function foldUnit(value: string, raw: boolean): string {
+  if (raw && INVISIBLE.test(value)) return ' ';
   return unmask(unmask(value).normalize('NFKD').replace(DROP, '').replace(HYPHEN, '-'));
 }
 
@@ -123,7 +127,7 @@ function fold(text: string, csi: RegExp | null): { view: string; origin: number[
     const unit = unitAt(text, i, csi);
     let folded = memo.get(unit.value);
     if (folded === undefined) {
-      folded = foldUnit(unit.value);
+      folded = foldUnit(unit.value, csi === null);
       memo.set(unit.value, folded);
     }
     view += folded;
@@ -164,10 +168,8 @@ function brokenSequences(text: string, ordered: Array<[number, string]>): Array<
 function swapDelimiters(text: string): string {
   const glyphs = new Map<number, string>(); // início da unidade no original → glifo
   markDelimiters(text, CSI_FULL, glyphs);
-  if (HAS_CSI.test(text)) {
-    markDelimiters(text, CSI_INTRO, glyphs);
-    markDelimiters(text, null, glyphs);
-  }
+  if (HAS_CSI.test(text)) markDelimiters(text, CSI_INTRO, glyphs);
+  if (HAS_INVISIBLE.test(text)) markDelimiters(text, null, glyphs);
   if (glyphs.size === 0) return text;
   const ordered = [...glyphs].sort(([a], [b]) => a - b);
   const swaps = [...ordered, ...brokenSequences(text, ordered)].sort(([a], [b]) => a - b);
@@ -184,7 +186,7 @@ function swapDelimiters(text: string): string {
 /**
  * Neutraliza tentativas de abrir ou fechar a fence dentro do conteúdo.
  *
- * Com sequências de terminal, quebrar um CSI muda a leitura dos vizinhos; uma
+ * Com controles ou sequências de terminal, uma troca pode mudar outra leitura; uma
  * passada confere a saída e, se ainda houver tag, todo ESC/C1 vira U+241B e a
  * troca roda sobre o texto sem sequências (uma leitura só). No máximo três
  * passadas lineares, sem laço até ponto fixo.
@@ -195,6 +197,6 @@ function swapDelimiters(text: string): string {
 export function neutralizeFence(text: string): string {
   if (!MAY_OPEN.test(text)) return text;
   const out = swapDelimiters(text);
-  if (out === text || !HAS_CSI.test(text) || swapDelimiters(out) === out) return out;
+  if (out === text || !HAS_INVISIBLE.test(text) || swapDelimiters(out) === out) return out;
   return swapDelimiters(text.replace(ESC_OR_C1, '\u241B'));
 }

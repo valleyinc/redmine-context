@@ -29,13 +29,19 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI
-   têm três leituras (a CSI inteira some, só o introdutor some, só o ESC/C1 some) e vale o que
-   qualquer uma achar; troca dentro de uma CSI troca também o ESC/C1 dela por `␛`.
+   têm três leituras (a CSI inteira some, só o introdutor some, nada some) e vale o que qualquer
+   uma achar; na leitura crua um controle invisível vira espaço, porque o tokenizer do LLM separa
+   nele. Troca dentro de uma CSI troca também o ESC/C1 dela por `␛`.
    Desvios do texto acima: `>` opcional, `[^<>]`, barras repetidas e `\`, NFKD no lugar de NFKC.
    O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`. O mapa de sósias é PARCIAL
    (letras do nome, barras, traços e espaço já encontrados). Riscos aceitos: sósia fora do mapa,
    entidade em dois níveis (`&amp;lt;`) e sequências de terminal que não são CSI (OSC
-   `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganam quem lê no terminal.
+   `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganam quem lê no terminal. Também é risco
+   aceito a entidade partida por algo que some numa leitura, nas duas direções: `&lt` + `ESC[` +
+   `;untrusted-content` ou `&l` + ZWSP + `t;` (o `;` ou a letra completam a entidade depois que o
+   meio some) e a entidade decodificada servindo de parâmetro de CSI (`\u009b&#x3e;m…`). Nenhum
+   leitor real compõe as duas coisas: o terminal não decodifica entidades e o renderizador HTML
+   não interpreta ANSI nem junta texto em volta de um controle (#358).
 3. **Dois níveis de confiança**: nomes de enumerações que só o admin define (status, tracker,
    prioridade) podem ficar fora da fence. Nomes que usuários ou gerentes editam (usuário,
    projeto, versão, categoria, custom field) passam por sanitização (uma linha, sem caracteres

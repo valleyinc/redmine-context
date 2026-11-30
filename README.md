@@ -510,9 +510,20 @@ não-admin"`, `"custom fields sem admin"`). O rótulo é único por interação 
 que distingue duas gravações do mesmo caminho (admin 200 × não-admin 404/403) —
 o header com a chave não é serializado.
 
+**Dados pessoais e datas** (#261): a gravação tira `mail`, `login`, `api_key`,
+`last_login_on` e `passwd_changed_on` de qualquer nível, e todo `user`/`group`
+(de `/users/:id` e das memberships) fica só com `{id, name}` — o `name` de
+`/users/:id` é o nome de exibição `nome sobrenome`. `created_on`, `updated_on`,
+`closed_on` e `start_date` (o Redmine põe o dia da criação; o seed não o fixa)
+viram uma linha do tempo fixa: o objeto de id N fica em `2026-01-01` + N minutos.
+Os ids de uma base recém-seedada são sempre os mesmos e crescem com a criação, então
+a ordem dos journals se mantém e **duas regravações em bases limpas dão o mesmo
+arquivo** (diff vazio). `tests/scripts/record-body.test.ts` varre o arquivo
+versionado e a saída do filtro por chaves JSON `mail`/`login`/`api_key`.
+
 > O `interactions.json` versionado ainda é o da gravação anterior (4 interações):
 > regravá-lo com a lista acima exige atualizar o replay (contagem e snapshots),
-> o que fica para o filtro de PII/voláteis (#261) e o replay verde (#263).
+> o que fica para o replay verde (#263).
 
 ### Reproduzir instância limpa / derrubar
 

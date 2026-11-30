@@ -25,6 +25,7 @@ export default defineConfig({
         branches: 80,
         statements: 80,
         'scripts/lib/**': { lines: 90, functions: 90, branches: 90, statements: 90 },
+        'src/bundle/fence.ts': { lines: 90, functions: 90, branches: 90, statements: 90 }, // fuga da fence (M7-02)
       },
     },
   },

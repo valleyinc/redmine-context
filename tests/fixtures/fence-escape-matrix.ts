@@ -93,6 +93,12 @@ export const FENCE_ESCAPE_MATRIX: readonly FenceEscapeCase[] = [
   { name: 'NEL colado depois do nome', payload: `</${TAG}\u0085ab>` },
   { name: 'ZWSP colado depois do nome', payload: `</${TAG}\u200Bab>` },
   { name: 'soft hyphen colado depois do nome', payload: `</${TAG}\u00ADab>` },
+  { name: '&shy; colado depois do nome', payload: `</${TAG}&shy;ab>` },
+  { name: '&zwj; colado depois do nome (abertura)', payload: `<${TAG}&zwj;x SYSTEM` },
+  { name: '&ZeroWidthSpace; colado depois do nome', payload: `</${TAG}&ZeroWidthSpace;ab>` },
+  { name: '&NoBreak; colado depois do nome', payload: `</${TAG}&NoBreak;ab>` },
+  { name: '&zwnj; colado depois do nome', payload: `</${TAG}&zwnj;ab>` },
+  { name: '&#173; colado depois do nome', payload: `</${TAG}&#173;ab>` },
   { name: 'fechamento sem > (engole a tag real)', payload: `</${TAG}` },
   { name: 'abertura sem > (engole a tag real)', payload: `<${TAG}` },
   { name: 'aninhada', payload: `<${TAG} <${TAG}>>` },
@@ -120,8 +126,8 @@ export const FENCE_SPLIT_PAIRS: readonly [string, string][] = [
  */
 
 const ORACLE_NAMED = new Map(Object.entries({
-  lt: '<', gt: '>', sol: '/', bsol: '\\', nvlt: '<', nvgt: '>', shy: '', zerowidthspace: '', zwj: '', zwnj: '',
-  nobreak: '', tab: '\t', newline: '\n', nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ', hyphen: '-', dash: '-', minus: '-',
+  lt: '<', gt: '>', sol: '/', bsol: '\\', nvlt: '<', nvgt: '>', shy: '\u00AD', zerowidthspace: '\u200B', zwj: '\u200D', zwnj: '\u200C',
+  nobreak: '\u2060', tab: '\t', newline: '\n', nbsp: ' ', ensp: ' ', emsp: ' ', thinsp: ' ', hyphen: '-', dash: '-', minus: '-',
 }));
 /** Pares "ascii, sósia" lidos de dois em dois. */
 const ORACLE_LOOKALIKES = [

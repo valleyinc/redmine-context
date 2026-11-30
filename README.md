@@ -458,23 +458,27 @@ cobertura E2E-equivalente **offline** na matriz **macOS/Windows** (#77) — onde
 Redmine não está disponível —, gravamos as respostas HTTP do Redmine seedado como
 **fixtures versionadas** e as **reproduzimos sem rede nem docker** (issue #81):
 
-- **Fixtures**: `tests/fixtures/redmine-e2e/interactions.json` — as interações
-  `GET /issues/{id}.json` (com `include`) das 3 issues do seed e o download do
-  anexo de texto. **Segredos redigidos**: nenhuma `api_key`, `Authorization` ou
+- **Fixtures**: `tests/fixtures/redmine-e2e/interactions.json` — as 20
+  interações da tabela abaixo, gravadas do Redmine 6.x seedado (detalhe das 3
+  issues base, download do anexo de texto, enumerações e os endpoints de nomes
+  com 403/404). **Segredos redigidos**: nenhuma `api_key`, `Authorization` ou
   senha real; a URL base do stack é reescrita para `https://redmine.example`.
 - **Replay**: `tests/integration/redmine-replay.test.ts` — substitui o `fetch`
   global por um stub dirigido pelas fixtures (mesmo mecanismo dos demais testes
   do core; o client usa `fetch`/undici, que o `nock` não intercepta) e reexecuta
   `getIssue → normalize → bundle` + o download do anexo, comparando contra
-  snapshots determinísticos. Requisições **não gravadas lançam** — se algo tentar
-  a rede, o teste falha. Roda na suíte padrão (`npm test`), portanto na matriz de
-  3 SOs do CI.
+  snapshots determinísticos. O stub indexa as gravações uma vez por caminho +
+  query; quando o mesmo request foi gravado com admin (200) e não-admin (403/404),
+  o replay fala como admin e usa a gravação 2xx. Requisições **não gravadas
+  lançam** — se algo tentar a rede, o teste falha. Roda na suíte padrão
+  (`npm test`), portanto na matriz de 3 SOs do CI.
 
 **Regravar as fixtures** (só quando o seed/contrato mudar):
 
 ```bash
 npm run ci:e2e:up        # sobe + espera healthy/one-shots + seed (precisa de Docker)
 npm run record:fixtures  # grava tests/fixtures/redmine-e2e/interactions.json (segredos redigidos)
+npm run synthetic:fixtures   # regera as variantes 4.x/5.x a partir da gravação nova
 npx vitest run tests/integration/redmine-replay.test.ts -u   # atualiza os snapshots
 git add tests/fixtures/redmine-e2e tests/integration/__snapshots__
 ```
@@ -522,9 +526,12 @@ a ordem dos journals se mantém e **duas regravações em bases limpas dão o me
 arquivo** (diff vazio). `tests/scripts/record-body.test.ts` varre o arquivo
 versionado e a saída do filtro por chaves JSON `mail`/`login`/`api_key`.
 
-> O `interactions.json` versionado ainda é o da gravação anterior (4 interações):
-> regravá-lo com a lista acima exige atualizar o replay (contagem e snapshots),
-> o que fica para o replay verde (#263).
+O `interactions.json` versionado é essa gravação de 20 interações (#263), e duas
+gravações em stacks limpos deram o mesmo arquivo. Hoje o bundle só consome o
+detalhe da issue, as enumerações (para traduzir ids do histórico) e o download do
+anexo; memberships, versões, categorias, `/users/:id`, `/custom_fields.json` e
+`/issues.json?issue_id=` já estão gravados para os nomes do M8/M9 e ainda não são
+requisitados pelo replay.
 
 **Variantes 4.x/5.x sintéticas** (#262): o stack de teste só sobe Redmine 6.x,
 mas a ferramenta também lê 4.x e 5.x com não-admin (ADR-006). Para cobrir essas
@@ -541,12 +548,16 @@ da linha (4.x = 4.0, 5.x = 5.0), o payload mais pobre que o cliente pode receber
   prioridades, `description` dos trackers e `wiki_page_title`/horas das versões (4.1);
 - `digest` sai de todo anexo (nem a gravação 6.x o traz; o cache tem fallback);
 - no 4.x as memberships dos projetos do seed respondem **403** (não-admin sem
-  `manage_members`, risco do plano), e o cliente precisa degradar para `/users/:id`.
+  `manage_members`, risco do plano); a degradação do cliente para `/users/:id`
+  chega com os nomes do M8 — o bundle de hoje não chama memberships.
 
 **Nada sintético se passa por gravação**: é outro arquivo, com `synthetic: true`,
 `generatedWith` (e não `recordedWith`), `derivedFrom` e um `note` que o declara
 sintético; **toda** interação leva `synthetic: "4.x"` ou `"5.x"` (e mantém o
-`case` de origem); o replay real não lê esse arquivo. `tests/scripts/synthetic-variants.test.ts`
+`case` de origem); o replay da 6.x não o mistura com a gravação: as variantes têm
+um bloco próprio em `redmine-replay.test.ts`, que empacota as 3 issues base sobre
+as interações de cada versão (filtradas pelo rótulo `synthetic`) e confere as
+strings do seed. `tests/scripts/synthetic-variants.test.ts`
 exige o rótulo em toda variante, garante que o `interactions.json` não tem
 `synthetic` e falha se o arquivo sintético não for exatamente o que o gerador
 produz da gravação versionada. Depois de regravar a 6.x, regere:
@@ -554,10 +565,6 @@ produz da gravação versionada. Depois de regravar a 6.x, regere:
 ```bash
 npm run synthetic:fixtures   # reescreve interactions.synthetic.json (sem rede)
 ```
-
-> Hoje as variantes derivam da gravação antiga de 4 interações (sem memberships
-> gravadas: os 403 do 4.x vêm da allowlist de `record-plan.mjs`). Quando a #263
-> versionar a gravação de 20 interações, o mesmo comando regera as variantes.
 
 ### Reproduzir instância limpa / derrubar
 

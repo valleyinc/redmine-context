@@ -137,6 +137,28 @@ describe('dados pessoais (D10)', () => {
       total_count: 2,
     });
   });
+
+  it('user parcial não vira "undefined undefined": nome que falta fica vazio, nome vazio continua vazio', () => {
+    const value = { a: { user: { id: 1 } }, b: { user: { id: 2, firstname: 'Ana' } }, c: { user: { id: 3, name: '' } } };
+
+    expect(redact(value, BASE)).toEqual({
+      a: { user: { id: 1, name: '' } },
+      b: { user: { id: 2, name: 'Ana' } },
+      c: { user: { id: 3, name: '' } },
+    });
+  });
+
+  it('user em array ou escalar não é achatado: cada item segue a redação comum', () => {
+    const value = { user: [{ id: 1, name: 'A', mail: 'a@b' }], group: 8 };
+
+    expect(redact(value, BASE)).toEqual({ user: [{ id: 1, name: 'A' }], group: 8 });
+  });
+
+  it('chave pessoal em qualquer caixa sai; chave com nome de membro do protótipo fica', () => {
+    const value = { Mail: 'a@b', LOGIN: 'x', constructor: 1, toString: 2, valueOf: 3 };
+
+    expect(redact(value, BASE)).toEqual({ constructor: 1, toString: 2, valueOf: 3 });
+  });
 });
 
 /** Issue com os carimbos de uma subida do stack e o start_date que o Redmine põe por padrão (o dia). */
@@ -183,21 +205,23 @@ describe('datas voláteis', () => {
   });
 });
 
-/** Chave JSON de dado pessoal (`"login":`), fora de string escapada (`\"login\":`). */
-const PII_KEY = /(?<!\\)"(mail|login|api_key)"\s*:/;
+/** Chave JSON de dado pessoal (`"login":`), em qualquer caixa, fora de string escapada (`\"login\":`). */
+const PII_KEY = /(?<!\\)"(mail|login|api_key|last_login_on|passwd_changed_on|firstname|lastname)"\s*:/i;
 
 describe('varredura de PII', () => {
   it('o padrão pega chave JSON e ignora o texto livre', () => {
     expect(JSON.stringify(rawUser)).toMatch(PII_KEY);
+    expect(JSON.stringify({ Mail: 'a@b' })).toMatch(PII_KEY);
+    expect(JSON.stringify({ firstname: 'Ana' })).toMatch(PII_KEY);
     expect(JSON.stringify({ notes: 'falha de login: "login": ver mail', text: '{"mail": 1}' })).not.toMatch(PII_KEY);
   });
 
-  it('nenhuma resposta de usuário ou membership gravada leva mail, login ou api_key', () => {
+  it('nenhuma resposta de usuário ou membership gravada leva dado pessoal', () => {
     expect(JSON.stringify(recorded(rawUser))).not.toMatch(PII_KEY);
     expect(JSON.stringify(recorded(rawMemberships))).not.toMatch(PII_KEY);
   });
 
-  it('o interactions.json versionado não leva mail, login nem api_key', () => {
+  it('o interactions.json versionado não leva dado pessoal', () => {
     const path = fileURLToPath(new URL('../fixtures/redmine-e2e/interactions.json', import.meta.url));
 
     expect(readFileSync(path, 'utf8')).not.toMatch(PII_KEY);

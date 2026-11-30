@@ -8,9 +8,13 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { syntheticVariants } from '../../scripts/lib/synthetic-variants.mjs';
+import { serializedVariants, syntheticVariants } from '../../scripts/lib/synthetic-variants.mjs';
 
 /** Lê um JSON de tests/fixtures/redmine-e2e/. */
+function fixturePath(name: string) {
+  return fileURLToPath(new URL(`../fixtures/redmine-e2e/${name}`, import.meta.url));
+}
+
 function fixtureFile(name: string) {
   const path = fileURLToPath(new URL(`../fixtures/redmine-e2e/${name}`, import.meta.url));
   return JSON.parse(readFileSync(path, 'utf8'));
@@ -25,6 +29,8 @@ function recording6x() {
     id: 1,
     status: { id: 1, name: 'New', is_closed: false },
     subject: 'RC Fixture: issue base 1',
+    description: 'corpo da issue',
+    updated_on: '2026-01-01T00:01:00Z',
     total_spent_hours: 0,
     attachments: [{ id: 1, filename: 'fixture-note.txt', digest: 'abc123', thumbnail_url: 'x' }],
     journals: [
@@ -48,6 +54,7 @@ function recording6x() {
       { case: 'enumeração de prioridades', method: 'GET', path: '/enumerations/issue_priorities.json', query: {}, status: 200, statusText: 'OK', bodyKind: 'json', body: { issue_priorities: [{ id: 2, name: 'Normal', is_default: true, active: true }] } },
       { case: 'versões do 1º projeto', method: 'GET', path: '/projects/rc-fixtures/versions.json', query: {}, status: 200, statusText: 'OK', bodyKind: 'json', body: { versions: [{ id: 1, name: 'v1', wiki_page_title: null, estimated_hours: 0, spent_hours: 0 }] } },
       { case: 'custom fields com admin', method: 'GET', path: '/custom_fields.json', query: {}, status: 200, statusText: 'OK', bodyKind: 'json', body: { custom_fields: [{ id: 1, name: 'Severidade', description: null, editable: true, visible: true }] } },
+      { case: 'anexo avulso', method: 'GET', path: '/attachments/1.json', query: {}, status: 200, statusText: 'OK', bodyKind: 'json', body: { attachment: { id: 1, filename: 'fixture-note.txt', digest: 'abc123' } } },
       { case: 'assuntos das issues base numa chamada', method: 'GET', path: '/issues.json', query: { issue_id: '1' }, status: 200, statusText: 'OK', bodyKind: 'json', body: { issues: [listed] } },
     ],
   };
@@ -92,8 +99,42 @@ describe('rótulo synthetic', () => {
     expect(JSON.stringify(REAL)).not.toMatch(/"synthetic"/);
   });
 
-  it('o arquivo sintético versionado é exatamente o que o gerador produz da gravação real', () => {
-    expect(SYNTHETIC).toEqual(syntheticVariants(REAL));
+  it('o arquivo sintético versionado é, byte a byte, o que o gerador produz da gravação real', () => {
+    expect(readFileSync(fixturePath('interactions.synthetic.json'), 'utf8')).toBe(serializedVariants(REAL));
+  });
+
+  it('cada rótulo case aparece uma vez só por versão, inclusive com memberships gravadas', () => {
+    for (const version of ['4.x', '5.x']) {
+      const seen: Record<string, number> = {};
+      for (const interaction of syntheticVariants(recording6x()).interactions) {
+        if (interaction.synthetic === version) {
+          seen[interaction.case] = (seen[interaction.case] ?? 0) + 1;
+        }
+      }
+      for (const label in seen) {
+        expect([version, label, seen[label]]).toEqual([version, label, 1]);
+      }
+    }
+    const v4 = byCase(syntheticVariants(recording6x()), '4.x');
+    expect([v4['memberships do 1º projeto'].status, v4['memberships do 2º projeto'].status]).toEqual([403, 403]);
+  });
+});
+
+describe('remoção só no objeto certo', () => {
+  it('a issue mantém description e updated_on em 4.x e 5.x (só os do journal e do tracker saem)', () => {
+    const variants = syntheticVariants(recording6x());
+    for (const version of ['4.x', '5.x']) {
+      const issue = byCase(variants, version)['detalhe da issue base 1'].body.issue;
+      expect([version, issue.description, issue.updated_on]).toEqual([version, 'corpo da issue', '2026-01-01T00:01:00Z']);
+      expect(issue.journals[0].updated_on).toBeUndefined();
+    }
+  });
+
+  it('anexo avulso (/attachments/:id) também perde o digest', () => {
+    const variants = syntheticVariants(recording6x());
+    for (const version of ['4.x', '5.x']) {
+      expect(byCase(variants, version)['anexo avulso'].body.attachment).toEqual({ id: 1, filename: 'fixture-note.txt' });
+    }
   });
 });
 

@@ -6,10 +6,11 @@
 // com journals/anexos; os usuários) e anota cada caso encontrado como uma chave em
 // `found`. Cada caso de MATRIX é nome legível → chave; os ausentes saem todos numa
 // mensagem só. A issue movida mora no rc-fixtures-2, por isso as issues dos dois
-// projetos entram. Troca exige valor antigo E novo (null→X é atribuição, não troca);
-// o CF desvinculado só vale no journal marcado `[seed:cf-desvinculado]`; as memberships
-// de cada projeto viram `membership:<projeto>:<nome de exibição>`. As contagens devolvidas alimentam a comparação da execução
-// dupla no CI (scripts/ci-e2e-up.sh): seed idempotente não muda nenhuma delas.
+// projetos entram. Troca exige valor antigo E novo (null→X é atribuição, não
+// troca); o CF desvinculado só vale no journal marcado `[seed:cf-desvinculado]`;
+// as memberships de cada projeto viram `membership:<projeto>:<nome de exibição>`.
+// As contagens devolvidas alimentam a comparação da execução dupla no CI
+// (scripts/ci-e2e-up.sh): seed idempotente não muda nenhuma delas.
 
 import { isLinked, markedCfDetail } from './seed-cf-unlinked.mjs';
 import { api, getIssue } from './seed-helpers.mjs';

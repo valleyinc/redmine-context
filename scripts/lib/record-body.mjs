@@ -15,8 +15,8 @@
 // então a ordem dos journals se mantém e duas regravações dão o mesmo arquivo. Uma
 // ordenação dos carimbos reais não serviria: o seed inteiro cabe em 1–2 s e os
 // empates mudam de uma subida para outra. No mesmo objeto, updated_on fica 1 min
-// depois de created_on e closed_on 2 min depois (#344), para as fixtures distinguirem
-// os três carimbos.
+// depois de created_on e closed_on 2 min depois (#344): a distinção vale dentro do
+// objeto; entre objetos, o updated_on do id N coincide com o created_on do id N+1.
 //
 // Limites conhecidos: só `user`/`group` são reconstruídos como `{id, name}` (lista
 // branca); em qualquer outra chave só some o que está em PERSONAL_KEYS. Datas dentro

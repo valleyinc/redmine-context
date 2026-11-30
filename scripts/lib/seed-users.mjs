@@ -5,10 +5,11 @@
 // Dá ao bundle nomes de gente para resolver: 3 usuários `seed-*` (nenhum admin),
 // o grupo `seed-equipe` (com seed-bruno dentro) e memberships diretas de
 // seed-ana, seed-carla e do grupo no projeto, mais seed-bruno direto no
-// rc-fixtures-2 (#344: o 2º projeto grava memberships não vazias). seed-carla recebe a atribuição de
-// uma issue num journal marcado e só então é bloqueada (`status: 3`) — é o autor
-// de referências cujo usuário não está mais ativo. Depois de bloqueada, nada
-// mais é feito com ela: re-execuções não reatribuem nem desbloqueiam.
+// rc-fixtures-2 (#344: o 2º projeto grava memberships não vazias). seed-carla
+// recebe a atribuição de uma issue num journal marcado e só então é bloqueada
+// (`status: 3`) — é o autor de referências cujo usuário não está mais ativo.
+// Depois de bloqueada, nada mais é feito com ela: re-execuções não reatribuem
+// nem desbloqueiam.
 //
 // A issue "[seed] Trocas de responsável" (#259) nasce com seed-ana e troca de
 // responsável em journals marcados: ana → carla ANTES do bloqueio (o Redmine
@@ -32,6 +33,7 @@
 // deve gravar os 403 em endpoints SÓ de admin (ex. /users.json), não de projeto.
 
 import { api, ensureByMarker, getIssue, log, putIssue } from './seed-helpers.mjs';
+import { SECOND_PROJECT } from './seed-projects.mjs';
 
 const API_USER = 'seed-ana'; // não-admin com api_key (403 do M6-07.1)
 const GROUP_MEMBER = 'seed-bruno'; // membro do projeto só via grupo
@@ -67,7 +69,6 @@ const USERS = {
 /** Quem precisa de membership direta no projeto (o grupo leva seed-bruno junto). */
 const DIRECT_MEMBERS = [API_USER, LOCKED_USER, GROUP];
 /** Membership direta no 2º projeto (#344): seed-bruno, que no 1º só entra pelo grupo. */
-const SECOND_PROJECT = 'rc-fixtures-2';
 const SECOND_PROJECT_MEMBERS = [GROUP_MEMBER];
 /** O que a asserção confere no projeto: seed-bruno aparece com a membership herdada do grupo. */
 const PROJECT_MEMBERS = [API_USER, LOCKED_USER, GROUP, GROUP_MEMBER];

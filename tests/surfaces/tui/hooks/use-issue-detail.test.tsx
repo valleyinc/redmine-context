@@ -90,7 +90,8 @@ function Harness({ issueId, options }: { issueId: number | undefined; options?: 
   );
 }
 
-const defaultGuardSpy = vi.fn((operation: () => Promise<unknown>) => operation());
+// Mock<T> do vitest perde o genérico de guard: o `as` na entrega ao hook só devolve a assinatura.
+const defaultGuardSpy = vi.fn<UseAuthGuardResult['guard']>((operation) => operation());
 
 beforeEach(() => {
   defaultGuardSpy.mockClear();

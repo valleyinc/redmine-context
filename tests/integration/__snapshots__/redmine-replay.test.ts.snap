@@ -207,13 +207,13 @@ exports[`replay offline das fixtures do Redmine seedado (M5-06 #81) > JSON canô
       "id": 1,
       "name": "Bug"
     },
-    "updated_on": "2026-01-01T00:01:00Z"
+    "updated_on": "2026-01-01T00:02:00Z"
   },
   "schema_version": "1.0",
   "source": {
     "base_url": "https://redmine.example",
     "issue_id": 1,
-    "issue_updated_on": "2026-01-01T00:01:00Z"
+    "issue_updated_on": "2026-01-01T00:02:00Z"
   },
   "tool_version": "0.1.0"
 }"
@@ -237,7 +237,7 @@ RC Fixture: issue base 1
 - **Autor:** Redmine Admin
 - **Responsável:** (nenhum)
 - **Criada em:** 2026-01-01T00:01:00Z
-- **Atualizada em:** 2026-01-01T00:01:00Z
+- **Atualizada em:** 2026-01-01T00:02:00Z
 - **Progresso:** 0%
 - **Início:** 2026-01-01
 
@@ -330,7 +330,7 @@ RC Fixture: issue base 2
 - **Autor:** Redmine Admin
 - **Responsável:** Carla Seed
 - **Criada em:** 2026-01-01T00:02:00Z
-- **Atualizada em:** 2026-01-01T00:02:00Z
+- **Atualizada em:** 2026-01-01T00:03:00Z
 - **Progresso:** 0%
 - **Início:** 2026-01-01
 
@@ -413,7 +413,7 @@ RC Fixture: issue base 3
 - **Autor:** Redmine Admin
 - **Responsável:** (nenhum)
 - **Criada em:** 2026-01-01T00:03:00Z
-- **Atualizada em:** 2026-01-01T00:03:00Z
+- **Atualizada em:** 2026-01-01T00:04:00Z
 - **Progresso:** 0%
 - **Início:** 2026-01-01
 

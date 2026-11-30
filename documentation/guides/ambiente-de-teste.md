@@ -74,6 +74,7 @@ subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`
 | Usuário bloqueado (`seed-carla`) | `RC Fixture: issue base 2` | `[seed-users]` (atribuída, depois bloqueada) | `seed-users` |
 | 2º projeto (`rc-fixtures-2`) | `[seed] Trocas de projeto` (movida para lá) | `[seed:move]` | `seed-projects` |
 | Versões e categorias | — (objetos dos 2 projetos) | — | `seed-projects` |
+| Membership no 2º projeto (`seed-bruno`) | — (membership direta no `rc-fixtures-2`) | — | `seed-users` |
 | Troca de status (`status_id`) | `[seed] Trocas de estado` | `[seed:status-1]`, `[seed:status-2]` | `seed-changes` |
 | Troca de tracker (`tracker_id`) | `[seed] Trocas de estado` | `[seed:tracker]` | `seed-changes` |
 | Troca de prioridade (`priority_id`) | `[seed] Trocas de estado` | `[seed:priority]` | `seed-changes` |
@@ -94,7 +95,8 @@ subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`
 - **Usuários**: `seed-ana`, `seed-bruno` e `seed-carla`, todos não-admin, com
   senha gerada pelo Redmine (nenhuma senha no código), o grupo `seed-equipe`
   (com `seed-bruno`) e memberships de `seed-ana`, `seed-carla` e do grupo no
-  `rc-fixtures`. A `seed-carla` é bloqueada (`status: 3`) depois do
+  `rc-fixtures`, mais a de `seed-bruno` direto no `rc-fixtures-2` (#344), todas
+  com o 1º papel de `/roles.json`. A `seed-carla` é bloqueada (`status: 3`) depois do
   `[seed:responsavel-1]` — o Redmine não atribui a bloqueado — e re-execuções
   não a reatribuem nem a desbloqueiam; numa base antiga, com ela já bloqueada
   sem a 1ª troca, o seed falha antes de qualquer escrita pedindo `down -v`.
@@ -116,7 +118,7 @@ subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`
 Ao final, asserções via `GET` validam as contagens e a **matriz completa**,
 falhando com o nome de todos os casos ausentes (o processo sai com código
 `!= 0`). O seed imprime uma linha `[seed] contagens: {...}` (issues, journals,
-anexos, usuários, versões, categorias), e o `npm run ci:e2e:up` roda o seed
+anexos, usuários, versões, categorias, memberships dos 2 projetos), e o `npm run ci:e2e:up` roda o seed
 **duas vezes** e falha se essa linha mudar entre as execuções.
 
 Config via ambiente (defaults combinam com o compose de teste; as três
@@ -232,7 +234,10 @@ o header com a chave não é serializado.
 (de `/users/:id` e das memberships) fica só com `{id, name}` — o `name` de
 `/users/:id` é o nome de exibição `nome sobrenome`. `created_on`, `updated_on`,
 `closed_on` e `start_date` (o Redmine põe o dia da criação; o seed não o fixa)
-viram uma linha do tempo fixa: o objeto de id N fica em `2026-01-01` + N minutos.
+viram uma linha do tempo fixa: o objeto de id N nasce em `2026-01-01` + N minutos
+(`created_on` e `start_date`, que segue só data `AAAA-MM-DD`), e no mesmo objeto
+`updated_on` fica 1 minuto depois e `closed_on` 2 minutos depois (#344) — as
+fixtures distinguem os três carimbos.
 Os ids de uma base recém-seedada são sempre os mesmos e crescem com a criação, então
 a ordem dos journals se mantém e **duas regravações em bases limpas dão o mesmo
 arquivo** (diff vazio). `tests/scripts/record-body.test.ts` varre o arquivo

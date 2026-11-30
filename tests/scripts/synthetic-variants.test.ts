@@ -211,7 +211,7 @@ describe('derivação', () => {
       baseIssueIds: [1],
       attachment: { downloadPath: '/attachments/download/1/fixture-note.txt' },
     });
-    expect(fixture.recordedWith).toBeUndefined();
+    expect(fixture).not.toHaveProperty('recordedWith');
   });
 
   it('interação de corpo binário passa intacta, só com o rótulo', () => {

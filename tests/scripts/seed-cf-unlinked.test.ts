@@ -152,16 +152,16 @@ describe('ensureUnlinkedCustomField', () => {
 
     expect(issue?.subject).toBe(SUBJECT);
     expect(markerJournals()).toHaveLength(1);
-    expect(markerJournals()[0].details).toEqual([
+    expect(markerJournals()[0]?.details).toEqual([
       { property: 'cf', name: '7', old_value: null, new_value: expect.any(String) },
     ]);
     expect(fields).toEqual([{ id: 7, name: FIELD_NAME, trackerIds: [], projectIds: [PROJECT_ID], isForAll: false }]);
     expect(runRails).toHaveBeenCalledTimes(2);
-    expect(runRails.mock.calls[0][0]).toContain(FIELD_NAME);
-    expect(runRails.mock.calls[0][0]).toContain(`Tracker.find(${TRACKER_ID})`);
-    expect(runRails.mock.calls[0][0]).toContain(`Project.find(${PROJECT_ID})`);
-    expect(runRails.mock.calls[0][0]).not.toMatch(/is_for_all = true/);
-    expect(runRails.mock.calls[1][0]).toContain(`IssueCustomField.find(7).trackers.delete(Tracker.find(${TRACKER_ID}))`);
+    expect(runRails.mock.calls[0]?.[0]).toContain(FIELD_NAME);
+    expect(runRails.mock.calls[0]?.[0]).toContain(`Tracker.find(${TRACKER_ID})`);
+    expect(runRails.mock.calls[0]?.[0]).toContain(`Project.find(${PROJECT_ID})`);
+    expect(runRails.mock.calls[0]?.[0]).not.toMatch(/is_for_all = true/);
+    expect(runRails.mock.calls[1]?.[0]).toContain(`IssueCustomField.find(7).trackers.delete(Tracker.find(${TRACKER_ID}))`);
   });
 
   it('re-execução com CF já desvinculado e journal marcado: no-op, sem docker', async () => {
@@ -183,8 +183,8 @@ describe('ensureUnlinkedCustomField', () => {
     await ensureUnlinkedCustomField('rc-fixtures', runRails);
 
     expect(runRails).toHaveBeenCalledTimes(1);
-    expect(runRails.mock.calls[0][0]).toContain('trackers.delete');
-    expect(fields[0].trackerIds).toEqual([]);
+    expect(runRails.mock.calls[0]?.[0]).toContain('trackers.delete');
+    expect(fields[0]?.trackerIds).toEqual([]);
     expect(calls.filter((call) => call.startsWith('PUT '))).toEqual([]);
   });
 
@@ -194,8 +194,8 @@ describe('ensureUnlinkedCustomField', () => {
     await ensureUnlinkedCustomField('rc-fixtures', runRails);
 
     expect(runRails).toHaveBeenCalledTimes(2);
-    expect(markerJournals()[0].details[0].name).toBe('9');
-    expect(fields[0].trackerIds).toEqual([]);
+    expect(markerJournals()[0]?.details[0]?.name).toBe('9');
+    expect(fields[0]?.trackerIds).toEqual([]);
   });
 
   it('CF de uma versão anterior com is_for_all: passa a valer só para o projeto da issue', async () => {
@@ -203,7 +203,7 @@ describe('ensureUnlinkedCustomField', () => {
 
     await ensureUnlinkedCustomField('rc-fixtures', runRails);
 
-    expect(runRails.mock.calls[0][0]).toContain('is_for_all: false');
+    expect(runRails.mock.calls[0]?.[0]).toContain('is_for_all: false');
     expect(fields).toEqual([{ id: 3, name: FIELD_NAME, trackerIds: [], projectIds: [PROJECT_ID], isForAll: false }]);
   });
 

@@ -68,6 +68,9 @@ async function fakeRedmine(url: string, init?: Init) {
         continue;
       }
       const attr = ATTR_OF[field];
+      if (attr === undefined) {
+        throw new Error(`campo sem atributo no dublê: ${field}`);
+      }
       const old = issue[attr]?.id;
       details.push({ property: 'attr', name: field, old_value: old === undefined ? null : String(old), new_value: String(body.issue[field]) });
       issue[attr] = { id: body.issue[field] };

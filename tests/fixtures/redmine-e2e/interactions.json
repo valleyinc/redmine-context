@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "recordedWith": "scripts/record-fixtures.mjs",
-  "note": "Fixtures HTTP do Redmine seedado (projetos rc-fixtures e rc-fixtures-2) para REPLAY OFFLINE (#81, M5-06; endpoints de nomes com 403/404 e rótulo `case` por interação: #260). Segredos redigidos: nenhuma api_key/senha/Authorization real. Dados pessoais fora (#261): user/group (inclusive o da membership) só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do tempo fixa (2026-01-01 + id minutos). URL base reescrita para https://redmine.example. Regravar com: npm run ci:e2e:up && npm run record:fixtures.",
+  "note": "Fixtures HTTP do Redmine seedado (projetos rc-fixtures e rc-fixtures-2) para REPLAY OFFLINE (#81, M5-06; endpoints de nomes com 403/404 e rótulo `case` por interação: #260). Segredos redigidos: nenhuma api_key/senha/Authorization real. Dados pessoais fora (#261): user/group (inclusive o da membership) só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do tempo fixa: o objeto de id N tem created_on/start_date em 2026-01-01 + N minutos, updated_on +1 min e closed_on +2 min (#344). URL base reescrita para https://redmine.example. Regravar com: npm run ci:e2e:up && npm run record:fixtures.",
   "baseUrl": "https://redmine.example",
   "baseIssueIds": [
     1,
@@ -67,7 +67,7 @@
             }
           ],
           "created_on": "2026-01-01T00:01:00Z",
-          "updated_on": "2026-01-01T00:01:00Z",
+          "updated_on": "2026-01-01T00:02:00Z",
           "closed_on": null,
           "children": [
             {
@@ -126,7 +126,7 @@
               },
               "notes": "[seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).",
               "created_on": "2026-01-01T00:01:00Z",
-              "updated_on": "2026-01-01T00:01:00Z",
+              "updated_on": "2026-01-01T00:02:00Z",
               "private_notes": false,
               "details": []
             },
@@ -138,7 +138,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:02:00Z",
-              "updated_on": "2026-01-01T00:02:00Z",
+              "updated_on": "2026-01-01T00:03:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -157,7 +157,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:08:00Z",
-              "updated_on": "2026-01-01T00:08:00Z",
+              "updated_on": "2026-01-01T00:09:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -176,7 +176,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:09:00Z",
-              "updated_on": "2026-01-01T00:09:00Z",
+              "updated_on": "2026-01-01T00:10:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -195,7 +195,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:11:00Z",
-              "updated_on": "2026-01-01T00:11:00Z",
+              "updated_on": "2026-01-01T00:12:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -214,7 +214,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:12:00Z",
-              "updated_on": "2026-01-01T00:12:00Z",
+              "updated_on": "2026-01-01T00:13:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -285,7 +285,7 @@
             }
           ],
           "created_on": "2026-01-01T00:02:00Z",
-          "updated_on": "2026-01-01T00:02:00Z",
+          "updated_on": "2026-01-01T00:03:00Z",
           "closed_on": null,
           "attachments": [],
           "relations": [
@@ -306,7 +306,7 @@
               },
               "notes": "[seed] Comentário de fixture na issue base 2 (alvo da relation).",
               "created_on": "2026-01-01T00:03:00Z",
-              "updated_on": "2026-01-01T00:03:00Z",
+              "updated_on": "2026-01-01T00:04:00Z",
               "private_notes": false,
               "details": []
             },
@@ -318,7 +318,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:04:00Z",
-              "updated_on": "2026-01-01T00:04:00Z",
+              "updated_on": "2026-01-01T00:05:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -337,7 +337,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:10:00Z",
-              "updated_on": "2026-01-01T00:10:00Z",
+              "updated_on": "2026-01-01T00:11:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -356,7 +356,7 @@
               },
               "notes": "[seed-users] Atribuída a seed-carla antes do bloqueio.",
               "created_on": "2026-01-01T00:21:00Z",
-              "updated_on": "2026-01-01T00:21:00Z",
+              "updated_on": "2026-01-01T00:22:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -426,7 +426,7 @@
             }
           ],
           "created_on": "2026-01-01T00:03:00Z",
-          "updated_on": "2026-01-01T00:03:00Z",
+          "updated_on": "2026-01-01T00:04:00Z",
           "closed_on": null,
           "attachments": [],
           "journals": [
@@ -438,7 +438,7 @@
               },
               "notes": "[seed] Comentário de fixture na issue base 3 (child da issue base 1).",
               "created_on": "2026-01-01T00:05:00Z",
-              "updated_on": "2026-01-01T00:05:00Z",
+              "updated_on": "2026-01-01T00:06:00Z",
               "private_notes": false,
               "details": []
             },
@@ -450,7 +450,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:06:00Z",
-              "updated_on": "2026-01-01T00:06:00Z",
+              "updated_on": "2026-01-01T00:07:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -469,7 +469,7 @@
               },
               "notes": "",
               "created_on": "2026-01-01T00:07:00Z",
-              "updated_on": "2026-01-01T00:07:00Z",
+              "updated_on": "2026-01-01T00:08:00Z",
               "private_notes": false,
               "details": [
                 {
@@ -762,8 +762,26 @@
       "statusText": "OK",
       "bodyKind": "json",
       "body": {
-        "memberships": [],
-        "total_count": 0,
+        "memberships": [
+          {
+            "id": 5,
+            "project": {
+              "id": 2,
+              "name": "RC Fixtures 2"
+            },
+            "user": {
+              "id": 6,
+              "name": "Bruno Seed"
+            },
+            "roles": [
+              {
+                "id": 3,
+                "name": "Manager"
+              }
+            ]
+          }
+        ],
+        "total_count": 1,
         "offset": 0,
         "limit": 100
       }
@@ -791,7 +809,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:01:00Z",
-            "updated_on": "2026-01-01T00:01:00Z"
+            "updated_on": "2026-01-01T00:02:00Z"
           },
           {
             "id": 2,
@@ -806,7 +824,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:02:00Z",
-            "updated_on": "2026-01-01T00:02:00Z"
+            "updated_on": "2026-01-01T00:03:00Z"
           }
         ],
         "total_count": 2
@@ -835,7 +853,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:03:00Z",
-            "updated_on": "2026-01-01T00:03:00Z"
+            "updated_on": "2026-01-01T00:04:00Z"
           },
           {
             "id": 4,
@@ -850,7 +868,7 @@
             "sharing": "none",
             "wiki_page_title": null,
             "created_on": "2026-01-01T00:04:00Z",
-            "updated_on": "2026-01-01T00:04:00Z"
+            "updated_on": "2026-01-01T00:05:00Z"
           }
         ],
         "total_count": 2
@@ -1111,7 +1129,7 @@
               }
             ],
             "created_on": "2026-01-01T00:03:00Z",
-            "updated_on": "2026-01-01T00:03:00Z",
+            "updated_on": "2026-01-01T00:04:00Z",
             "closed_on": null
           },
           {
@@ -1159,7 +1177,7 @@
               }
             ],
             "created_on": "2026-01-01T00:02:00Z",
-            "updated_on": "2026-01-01T00:02:00Z",
+            "updated_on": "2026-01-01T00:03:00Z",
             "closed_on": null
           },
           {
@@ -1203,7 +1221,7 @@
               }
             ],
             "created_on": "2026-01-01T00:01:00Z",
-            "updated_on": "2026-01-01T00:01:00Z",
+            "updated_on": "2026-01-01T00:02:00Z",
             "closed_on": null
           }
         ],

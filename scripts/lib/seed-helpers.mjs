@@ -1,6 +1,7 @@
 // @ts-check
 //
-// seed-helpers.mjs — chamada REST, log e idempotência por marca do seed (#254).
+// seed-helpers.mjs — log, idempotência por marca e atalhos de issue do seed (#254).
+// A chamada REST vem do cliente único scripts/lib/redmine-api.mjs (#343).
 //
 // Marca = valor que identifica uma entidade criada pelo seed: login do usuário,
 // identifier do projeto, nome da versão/categoria, prefixo das notes do journal.
@@ -10,10 +11,9 @@
 // coleção do tipo (todas as páginas, nas que paginam) e só chama `create` se
 // nenhuma entrada tiver a marca.
 
-export const BASE = (process.env.REDMINE_URL ?? 'http://localhost:3080').replace(/\/+$/, '');
-export const USER = process.env.REDMINE_ADMIN_USER ?? 'admin';
-const PASS = process.env.REDMINE_ADMIN_PASSWORD ?? 'admin';
-export const AUTH = 'Basic ' + Buffer.from(`${USER}:${PASS}`).toString('base64');
+import { AUTH, api, redmineFetch } from './redmine-api.mjs';
+
+export { BASE, USER, api } from './redmine-api.mjs';
 
 /**
  * Onde listar cada tipo e em qual campo a marca aparece. `{parent}` é o
@@ -34,35 +34,6 @@ const snippet = (text) => text.slice(0, 300);
 /** Loga uma linha em stderr (o eslint proíbe console; isto é script de infra). */
 export function log(msg) {
   process.stderr.write(`[seed] ${msg}\n`);
-}
-
-/**
- * Chama a REST API do Redmine com Basic auth.
- * @param {string} method
- * @param {string} path
- * @param {unknown} [body]
- * @returns {Promise<{ status: number, ok: boolean, json: any, text: string }>}
- */
-export async function api(method, path, body) {
-  const res = await fetch(BASE + path, {
-    method,
-    headers: {
-      Authorization: AUTH,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      json = null;
-    }
-  }
-  return { status: res.status, ok: res.ok, json, text };
 }
 
 /**
@@ -161,7 +132,7 @@ export async function putIssue(id, fields, what) {
  * @returns {Promise<string>}
  */
 export async function uploadBytes(bytes) {
-  const res = await fetch(BASE + '/uploads.json', {
+  const res = await redmineFetch('/uploads.json', {
     method: 'POST',
     headers: {
       Authorization: AUTH,

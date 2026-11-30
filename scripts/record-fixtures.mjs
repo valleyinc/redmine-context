@@ -44,17 +44,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CANONICAL_BASE, recordedBody } from './lib/record-body.mjs';
 import { ATTACH_FILENAME, recordingPlan, requestUrl } from './lib/record-plan.mjs';
+import { BASE, api, redmineFetch } from './lib/redmine-api.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const OUT_DIR = join(ROOT, 'tests', 'fixtures', 'redmine-e2e');
 const OUT_FILE = join(OUT_DIR, 'interactions.json');
-
-const BASE = (process.env.REDMINE_URL ?? 'http://localhost:3080').replace(/\/+$/, '');
-const USER = process.env.REDMINE_ADMIN_USER ?? 'admin';
-const PASS = process.env.REDMINE_ADMIN_PASSWORD ?? 'admin';
-const AUTH = 'Basic ' + Buffer.from(`${USER}:${PASS}`).toString('base64');
-
 
 /** Subjects das fixtures (chave de idempotência do seed), na ordem base 1..3. */
 const SUBJECTS = ['RC Fixture: issue base 1', 'RC Fixture: issue base 2', 'RC Fixture: issue base 3'];
@@ -71,26 +66,6 @@ function fail(/** @type {string} */ msg) {
 }
 
 /**
- * Chama a REST do Redmine com Basic auth admin (para DESCOBRIR a api_key e ids).
- * @param {string} path
- * @returns {Promise<{ status: number, json: any }>}
- */
-async function apiBasic(path) {
-  const res = await fetch(BASE + path, {
-    method: 'GET',
-    headers: { Authorization: AUTH, Accept: 'application/json' },
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = null;
-  }
-  return { status: res.status, json };
-}
-
-/**
  * GET autenticado por api_key (X-Redmine-API-Key) — MESMO mecanismo do client
  * (src/client/http.ts). Devolve status/statusText + corpo bruto (texto ou bytes).
  * @param {string} apiKey
@@ -99,8 +74,7 @@ async function apiBasic(path) {
  * @returns {Promise<{ status: number, statusText: string, text?: string, bytes?: Buffer }>}
  */
 async function apiKeyGet(apiKey, path, kind) {
-  const res = await fetch(BASE + path, {
-    method: 'GET',
+  const res = await redmineFetch(path, {
     headers: { 'X-Redmine-API-Key': apiKey, Accept: kind === 'json' ? 'application/json' : '*/*' },
   });
   if (kind === 'json') {
@@ -113,7 +87,7 @@ async function apiKeyGet(apiKey, path, kind) {
 
 /** Descobre a api_key do admin via /users/current.json (Basic auth). */
 async function fetchAdminApiKey() {
-  const me = await apiBasic('/users/current.json');
+  const me = await api('GET', '/users/current.json');
   const key = me.json?.user?.api_key;
   if (me.status !== 200 || typeof key !== 'string' || key.length === 0) {
     fail(`não obtive a api_key do admin (status ${me.status}); o stack está up+seedado (ci:e2e:up)?`);
@@ -127,7 +101,7 @@ async function fetchAdminApiKey() {
  * @returns {Promise<{ activeUserId: number, lockedUserId: number, nonAdminKey: string }>}
  */
 async function resolveUsers() {
-  const got = await apiBasic('/users.json?status=*&limit=100');
+  const got = await api('GET', '/users.json?status=*&limit=100');
   if (got.status !== 200) fail(`GET users falhou: status ${got.status}`);
   /** @type {Record<string, number>} */
   const idByLogin = {};
@@ -139,7 +113,7 @@ async function resolveUsers() {
   if (activeUserId === undefined || lockedUserId === undefined) {
     fail(`não achei ${NON_ADMIN_LOGIN}/${LOCKED_LOGIN} — o seed rodou (ci:e2e:up)?`);
   }
-  const nonAdmin = await apiBasic(`/users/${activeUserId}.json`);
+  const nonAdmin = await api('GET', `/users/${activeUserId}.json`);
   const nonAdminKey = nonAdmin.json?.user?.api_key;
   if (typeof nonAdminKey !== 'string' || nonAdminKey.length === 0) {
     fail(`não obtive a api_key de ${NON_ADMIN_LOGIN} (status ${nonAdmin.status})`);
@@ -151,7 +125,7 @@ async function resolveUsers() {
 
 /** Resolve os ids das 3 fixtures por subject (na ordem base 1..3). */
 async function resolveIds() {
-  const got = await apiBasic('/issues.json?project_id=rc-fixtures&status_id=*&limit=100');
+  const got = await api('GET', '/issues.json?project_id=rc-fixtures&status_id=*&limit=100');
   if (got.status !== 200) fail(`GET issues falhou: status ${got.status} — o seed rodou (ci:e2e:up)?`);
   const bySubject = new Map((got.json?.issues ?? []).map((/** @type {any} */ i) => [i.subject, i.id]));
   const ids = SUBJECTS.map((s) => {
@@ -171,7 +145,7 @@ async function main() {
   const keys = { admin: apiKey, nonAdmin: nonAdminKey };
 
   const id1 = ids[0];
-  const detail = await apiBasic(`/issues/${id1}.json?include=attachments`);
+  const detail = await api('GET', `/issues/${id1}.json?include=attachments`);
   let attachment;
   for (const candidate of detail.json?.issue?.attachments ?? []) {
     if (candidate.filename === ATTACH_FILENAME) {

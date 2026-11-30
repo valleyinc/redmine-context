@@ -212,7 +212,7 @@ async function main() {
       'Fixtures HTTP do Redmine seedado (projetos rc-fixtures e rc-fixtures-2) para REPLAY OFFLINE ' +
       '(#81, M5-06; endpoints de nomes com 403/404 e rótulo `case` por interação: #260). ' +
       'Segredos redigidos: nenhuma api_key/senha/Authorization real. Dados pessoais fora (#261): ' +
-      'usuário e membership só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do ' +
+      'user/group (inclusive o da membership) só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do ' +
       'tempo fixa (2026-01-01 + id minutos). URL base reescrita para ' +
       `${CANONICAL_BASE}. Regravar com: npm run ci:e2e:up && npm run record:fixtures.`,
     baseUrl: CANONICAL_BASE,

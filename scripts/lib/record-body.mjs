@@ -15,19 +15,24 @@
 // então a ordem dos journals se mantém e duas regravações dão o mesmo arquivo. Uma
 // ordenação dos carimbos reais não serviria: o seed inteiro cabe em 1–2 s e os
 // empates mudam de uma subida para outra.
+//
+// Limites conhecidos: só `user`/`group` são reconstruídos como `{id, name}` (lista
+// branca); em qualquer outra chave só some o que está em PERSONAL_KEYS. Datas dentro
+// de `journals.details` (old_value/new_value) não são fixadas — o seed não troca
+// datas hoje; se passar a trocar, a regra precisa cobri-las.
 
 /** Placeholder estável que substitui a URL base real nas fixtures versionadas. */
 export const CANONICAL_BASE = 'https://redmine.example';
 const REDACTED = '[REDACTED]';
 /** Nomes de campo cujo VALOR é redigido (palavra inteira entre `_` ou nas pontas). */
 const SECRET_KEY = /(^|_)(api_?key|token|password|passwd|authorization|secret)($|_)/i;
-/** Campos de dado pessoal que não entram no arquivo. */
+/** Campos de dado pessoal que não entram no arquivo (comparados em minúsculas). */
 const PERSONAL_KEYS = { mail: true, login: true, api_key: true, last_login_on: true, passwd_changed_on: true };
 /** Quem vira só `{id, name}`. */
 const PERSON_KEYS = { user: true, group: true };
 /** Carimbos da subida do stack; start_date é o dia da criação (padrão do Redmine, o seed não o fixa). */
 const VOLATILE_DATES = { created_on: 'datetime', updated_on: 'datetime', closed_on: 'datetime', start_date: 'date' };
-/** Início da linha do tempo fixa: o objeto de id N fica em 2026-01-01 + N minutos. */
+/** Início da linha do tempo fixa: o objeto de id N fica em 2026-01-01 + N minutos (id ≥ 1440 vira outro dia). */
 const TIMELINE_START = Date.UTC(2026, 0, 1);
 const MINUTE = 60_000;
 
@@ -50,12 +55,14 @@ export function redact(value, base) {
     const out = {};
     for (const key in record) {
       const field = record[key];
-      if (PERSONAL_KEYS[key]) {
+      // `=== true` e `typeof` evitam casar membros do protótipo (`constructor`, `toString`).
+      if (PERSONAL_KEYS[key.toLowerCase()] === true) {
         continue;
       }
-      if (PERSON_KEYS[key] && field !== null && typeof field === 'object') {
-        out[key] = { id: field.id, name: field.name ?? `${field.firstname} ${field.lastname}` };
-      } else if (VOLATILE_DATES[key] && typeof field === 'string') {
+      if (PERSON_KEYS[key] === true && field !== null && typeof field === 'object' && !Array.isArray(field)) {
+        const fullName = [field.firstname, field.lastname].filter(Boolean).join(' ');
+        out[key] = { id: field.id, name: field.name ?? fullName };
+      } else if (typeof VOLATILE_DATES[key] === 'string' && typeof field === 'string') {
         const instant = new Date(TIMELINE_START + (record.id ?? 0) * MINUTE).toISOString();
         out[key] = VOLATILE_DATES[key] === 'date' ? instant.slice(0, 10) : instant.replace('.000Z', 'Z');
       } else {

@@ -15,6 +15,7 @@ import {
   useNavigationStack,
 } from '../../../src/surfaces/tui/navigation.js';
 import { Catch } from './catch-boundary.js';
+import { press } from './helpers/keys.js';
 
 /** Componente de teste: chama o hook sem um `NavigationProvider` acima. */
 function ScreenWithoutRouter() {
@@ -82,7 +83,7 @@ describe('TUI: useNavigationStack (pilha push/pop/replace)', () => {
 
   it('push() empilha uma tela nova sem remover a anterior', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('welcome>about');
     });
@@ -90,7 +91,7 @@ describe('TUI: useNavigationStack (pilha push/pop/replace)', () => {
 
   it('navigate() é um alias de push() (compat com a API do M2-01)', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('n');
+    await press(stdin, 'n');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('welcome>about');
     });
@@ -98,25 +99,25 @@ describe('TUI: useNavigationStack (pilha push/pop/replace)', () => {
 
   it('pop() desempilha, voltando para a tela anterior', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('welcome>about');
     });
-    stdin.write('p');
+    await press(stdin, 'p');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('welcome');
     });
   });
 
-  it('pop() na raiz da pilha (1 item) não remove a última tela', () => {
+  it('pop() na raiz da pilha (1 item) não remove a última tela', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('p');
+    await press(stdin, 'p');
     expect(lastFrame()).toBe('welcome');
   });
 
   it('replace() substitui o topo sem aumentar a profundidade da pilha', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('r');
+    await press(stdin, 'r');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('about');
     });
@@ -127,27 +128,27 @@ describe('TUI: useNavigationStack (pilha push/pop/replace)', () => {
 describe('TUI: popTo — retomada de navegação após um fluxo empilhado (M2-13, #36)', () => {
   it('desempilha repetidamente até target virar o topo', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('a'); // welcome>about
+    await press(stdin, 'a'); // welcome>about
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome>about'));
-    stdin.write('a'); // welcome>about>about
+    await press(stdin, 'a'); // welcome>about>about
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome>about>about'));
-    stdin.write('x'); // popTo('welcome')
+    await press(stdin, 'x'); // popTo('welcome')
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome'));
   });
 
   it('cai no fallback de resetTo(target) se target não estiver na pilha (fix review #119)', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome>about'));
-    stdin.write('d'); // popTo('doctor') — não está na pilha
+    await press(stdin, 'd'); // popTo('doctor') — não está na pilha
     // Antes do fix: no-op silencioso (pilha inalterada, usuário preso).
     // Depois do fix: equivalente a resetTo('doctor') — zera a pilha para o alvo.
     await vi.waitFor(() => expect(lastFrame()).toBe('doctor'));
   });
 
-  it('target já no topo é um no-op (nada é removido)', () => {
+  it('target já no topo é um no-op (nada é removido)', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('x'); // popTo('welcome') — já é o único item
+    await press(stdin, 'x'); // popTo('welcome') — já é o único item
     expect(lastFrame()).toBe('welcome');
   });
 });
@@ -155,15 +156,14 @@ describe('TUI: popTo — retomada de navegação após um fluxo empilhado (M2-13
 describe('TUI: resetTo — fim de fluxo multi-tela (fix review #28)', () => {
   it('zera a pilha para uma única tela; pop na raiz não volta ao fluxo encerrado', async () => {
     const { lastFrame, stdin } = render(<StackHarness />);
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome>about'));
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome>about>about'));
-    stdin.write('z');
+    await press(stdin, 'z');
     await vi.waitFor(() => expect(lastFrame()).toBe('welcome'));
-    stdin.write('p');
+    await press(stdin, 'p');
     // pop na raiz é no-op — segue em welcome, sem "voltar" ao fluxo zerado.
-    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(lastFrame()).toBe('welcome');
   });
 });

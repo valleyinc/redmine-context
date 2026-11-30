@@ -5,30 +5,26 @@
  * está com foco. Escrito ANTES da implementação (TDD).
  */
 import { Text } from 'ink';
-import { render } from 'ink-testing-library';
+import { cleanup, render } from 'ink-testing-library';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TextInput, type TextInputProps } from '../../../../src/surfaces/tui/components/text-input.js';
+import { resetTypingGuard } from '../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press, typeText } from '../helpers/keys.js';
+
+// `typeText` espera `isTyping()`: um campo de um teste anterior, ainda montado,
+// deixaria a guarda ligada e a espera passaria sem o campo deste teste.
+afterEach(() => {
+  cleanup();
+  resetTypingGuard();
+});
 
 /** Caractere DEL (0x7f) — tecla Backspace física na maioria dos terminais (ver `parse-keypress` do Ink). */
 const BACKSPACE_KEY = String.fromCharCode(0x7f);
 /** Enter (retorno de carro). */
 const ENTER = '\r';
-
-/**
- * Um tick de microtask — o `useInput()` do Ink resubscreve seu listener
- * (para capturar o valor mais recente) num efeito passivo separado do
- * commit que atualiza o frame; sem esse tick extra, um segundo
- * `stdin.write()` logo em seguida pode rodar contra o closure antigo (mesmo
- * padrão documentado em `../hooks/use-list-navigation.test.tsx`).
- */
-async function tick(): Promise<void> {
-  await new Promise((resolve) => {
-    setImmediate(resolve);
-  });
-}
 
 /** Harness controlado: mantém o valor em estado local, como as telas reais fazem. */
 function Harness({
@@ -60,7 +56,7 @@ describe('TUI: TextInput', () => {
 
   it('eco normal: caracteres digitados aparecem no frame', async () => {
     const { lastFrame, stdin } = render(<Harness />);
-    stdin.write('abc');
+    await typeText(stdin, 'abc');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('marker:abc');
     });
@@ -68,10 +64,9 @@ describe('TUI: TextInput', () => {
 
   it('backspace (DEL físico) remove o último caractere', async () => {
     const { lastFrame, stdin } = render(<Harness />);
-    stdin.write('abc');
+    await typeText(stdin, 'abc');
     await vi.waitFor(() => expect(lastFrame()).toContain('marker:abc'));
-    await tick();
-    stdin.write(BACKSPACE_KEY);
+    await press(stdin, BACKSPACE_KEY);
     // Reason: "marker:ab" sozinho seria um falso positivo (é substring de
     // "marker:abc") — o `$` de fim de linha garante que o "c" foi mesmo removido.
     await vi.waitFor(() => expect(lastFrame()).toMatch(/marker:ab$/m));
@@ -80,9 +75,9 @@ describe('TUI: TextInput', () => {
   it('Enter chama onSubmit com o valor atual', async () => {
     const onSubmit = vi.fn();
     const { stdin, lastFrame } = render(<Harness onSubmit={onSubmit} />);
-    stdin.write('abc');
+    await typeText(stdin, 'abc');
     await vi.waitFor(() => expect(lastFrame()).toContain('marker:abc'));
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(onSubmit).toHaveBeenCalledWith('abc');
     });
@@ -93,16 +88,18 @@ describe('TUI: TextInput', () => {
     // valor bruto não aparece em NENHUM lugar do frame — um marker de
     // depuração que reexibisse `value` cru contradiria o próprio teste.
     const { lastFrame, stdin } = render(<Harness mask="•" showMarker={false} />);
-    stdin.write('senha123');
+    await typeText(stdin, 'senha123');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('•'.repeat('senha123'.length));
     });
     expect(lastFrame()).not.toContain('senha123');
   });
 
-  it('isActive=false: ignora teclado (não captura digitação)', () => {
+  it('isActive=false: ignora teclado (não captura digitação)', async () => {
     const { lastFrame, stdin } = render(<Harness isActive={false} />);
-    stdin.write('abc');
+    // Sem campo ativo não há `isTyping()` a esperar; `press` assenta a árvore,
+    // então a ausência abaixo é lida depois de a tecla ter tido chance de agir.
+    await press(stdin, 'abc');
     expect(lastFrame()).toContain('marker:');
     expect(lastFrame()).not.toContain('marker:abc');
   });
@@ -110,18 +107,16 @@ describe('TUI: TextInput', () => {
   describe('reservedChars (M2-07, #30)', () => {
     it('ignora um caractere reservado isolado (não vira texto digitado)', async () => {
       const { lastFrame, stdin } = render(<Harness reservedChars={['f']} />);
-      stdin.write('f');
-      // Reason: precisamos provar uma AUSÊNCIA — como não há um evento
-      // positivo para esperar, um tick garante que o (não-)efeito já
-      // aconteceria se fosse acontecer, sem depender de timing arbitrário.
-      await new Promise((resolve) => setImmediate(resolve));
+      // Reason: precisamos provar uma AUSÊNCIA — `typeText` só devolve com a
+      // árvore assentada, então o (não-)efeito já teria acontecido.
+      await typeText(stdin, 'f');
       expect(lastFrame()).toContain('marker:');
       expect(lastFrame()).not.toContain('marker:f');
     });
 
     it('caracteres não reservados continuam sendo digitados normalmente', async () => {
       const { lastFrame, stdin } = render(<Harness reservedChars={['f']} />);
-      stdin.write('bug');
+      await typeText(stdin, 'bug');
       await vi.waitFor(() => {
         expect(lastFrame()).toContain('marker:bug');
       });
@@ -129,7 +124,7 @@ describe('TUI: TextInput', () => {
 
     it('uma sequência colada que CONTÉM o caractere reservado ainda é digitada por inteiro', async () => {
       const { lastFrame, stdin } = render(<Harness reservedChars={['f']} />);
-      stdin.write('focus');
+      await typeText(stdin, 'focus');
       await vi.waitFor(() => {
         expect(lastFrame()).toContain('marker:focus');
       });
@@ -137,7 +132,7 @@ describe('TUI: TextInput', () => {
 
     it('sem reservedChars (default): nenhum caractere é bloqueado', async () => {
       const { lastFrame, stdin } = render(<Harness />);
-      stdin.write('f');
+      await typeText(stdin, 'f');
       await vi.waitFor(() => {
         expect(lastFrame()).toContain('marker:f');
       });

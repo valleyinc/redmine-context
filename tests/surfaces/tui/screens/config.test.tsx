@@ -22,6 +22,7 @@ import * as core from '../../../../src/index.js';
 import { ConfigScreen } from '../../../../src/surfaces/tui/screens/config.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press, pressUntil } from '../helpers/keys.js';
 
 /** Segredo canário: se aparecer em qualquer frame, o teste falha (vazamento). */
 const FAKE_API_KEY = 'super-secret-api-key-should-never-leak';
@@ -88,12 +89,12 @@ describe('TUI: tela config', () => {
     vi.mocked(core.describeCredentialSource).mockResolvedValue('keyring');
     const { lastFrame, stdin } = renderConfig(nav);
     // Reason: o listener de `useInput()` é ligado num efeito passivo
-    // (assíncrono) — aguarda o primeiro frame estabilizar antes de escrever,
-    // mesmo padrão de `tests/surfaces/tui/app.test.tsx`.
+    // (assíncrono) — aguarda o primeiro frame estabilizar antes de escrever;
+    // `press` devolve com a tecla já tratada.
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
-    stdin.write('b');
+    await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
     expect(deleteMock).not.toHaveBeenCalled();
   });
@@ -109,7 +110,7 @@ describe('TUI: tela config', () => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
 
-    stdin.write('l');
+    await press(stdin, 'l');
     await vi.waitFor(() => {
       expect(deleteMock).toHaveBeenCalledWith('https://redmine.example');
     });
@@ -130,7 +131,7 @@ describe('TUI: tela config', () => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
 
-    stdin.write('l');
+    await press(stdin, 'l');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('REDMINE_API_KEY');
     });
@@ -148,19 +149,21 @@ describe('TUI: tela config', () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
-    stdin.write('l');
+    await press(stdin, 'l');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('removida');
     });
 
-    stdin.write('x');
-    expect(nav.resetTo).toHaveBeenCalledWith('welcome');
+    // "removida" chega por promise, não por tecla: o handler com o logout
+    // concluído pode ainda não estar assinado. Reenviar é seguro — antes disso
+    // o `x` não é atalho da tela.
+    await pressUntil(stdin, 'x', () => expect(nav.resetTo).toHaveBeenCalledWith('welcome'));
   });
 
-  it('sem instância configurada, "l" não faz nada (nenhum destino para o logout)', () => {
+  it('sem instância configurada, "l" não faz nada (nenhum destino para o logout)', async () => {
     vi.stubEnv('REDMINE_URL', '');
     const { stdin } = renderConfig();
-    stdin.write('l');
+    await press(stdin, 'l');
     expect(deleteMock).not.toHaveBeenCalled();
   });
 
@@ -175,7 +178,7 @@ describe('TUI: tela config', () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
-    stdin.write('l');
+    await press(stdin, 'l');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('removida');
     });

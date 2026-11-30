@@ -13,10 +13,6 @@ const pkg = requireJson('../package.json') as { version: string };
 /** Versão da ferramenta, sempre igual à `version` do package.json. */
 export const TOOL_VERSION = pkg.version;
 
-// Catálogo de rótulos próprios (ADR-006, decisão 9): `t(key, locale?)` com
-// fallback para pt-BR. A migração dos rótulos do bundle vem na #265/#266.
-export { t, type MessageKey } from './i18n/index.js';
-
 // Superfície pública do core: contrato de tipos + padrão de progresso (ADR-005).
 // As superfícies devem consumir o core somente por aqui / por ./contract.js.
 export * from './contract.js';

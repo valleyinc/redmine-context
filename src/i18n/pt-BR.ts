@@ -9,7 +9,7 @@ export const ptBR = {
   'section.description': 'Descrição',
   'section.history': 'Histórico',
   'section.relations': 'Relações',
-  'field.subject': 'Assunto',
+  'field.subject': 'Assunto', // atributo; section.subject é o título da seção
   'field.description': 'Descrição',
   'field.project': 'Projeto',
   'field.tracker': 'Tracker',

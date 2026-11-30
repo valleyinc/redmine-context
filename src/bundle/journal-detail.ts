@@ -99,6 +99,7 @@ export interface DetailPart {
  *
  * Vocabulário fixo da ferramenta (não conteúdo da instância), portanto texto
  * confiável. Tipado como `MessageKey`: chave fora do catálogo não compila.
+ * Exportado só para o teste — fora de `src/index.ts`.
  */
 export const ATTR_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
   subject: 'field.subject',
@@ -238,7 +239,8 @@ export function journalDetailLabel(detail: JournalDetail, issue: Issue): DetailP
       ? { text: `${t('detail.relation')} (${detail.name})`, trusted: true }
       : { text: detail.name, trusted: false };
   }
-  const key = ATTR_LABEL_KEYS[detail.name];
+  // `hasOwn`: um nome como `constructor` não pode cair no prototype do objeto.
+  const key = Object.hasOwn(ATTR_LABEL_KEYS, detail.name) ? ATTR_LABEL_KEYS[detail.name] : undefined;
   return key === undefined ? { text: detail.name, trusted: false } : { text: t(key), trusted: true };
 }
 
@@ -296,7 +298,7 @@ export function journalDetailValue(
     // superfícies — mantém a política existente em vez de criar uma nova.
     return { text: `${ref.name} (#${id})`, trusted: true };
   }
-  if (id !== undefined && ATTR_LABEL_KEYS[detail.name] !== undefined && detail.name.endsWith('_id')) {
+  if (id !== undefined && Object.hasOwn(ATTR_LABEL_KEYS, detail.name) && detail.name.endsWith('_id')) {
     return { text: `#${id}`, trusted: true };
   }
   return { text: flat, trusted: false };

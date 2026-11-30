@@ -139,7 +139,7 @@ describe('ATTR_LABEL_KEYS: rótulos de atributo vêm do catálogo', () => {
 
   it('toda chave do mapa existe no catálogo com rótulo não vazio', () => {
     for (const key of Object.values(ATTR_LABEL_KEYS)) {
-      expect(key).toMatch(/^field\./);
+      expect(key, 'atributo de issue usa field.*, não section.*').toMatch(/^field\./);
       expect(ptBR[key].trim()).not.toBe('');
     }
   });
@@ -165,5 +165,15 @@ describe('journalDetailLabel: placeholders vêm do catálogo', () => {
 
   it('referência a outra issue sai como "issue #id"', () => {
     expect(journalDetailValue(attr('parent_id', null, '42'), '42', issue())?.text).toBe('issue #42');
+  });
+
+  it('o outro lado de uma relação sai como "issue #id"', () => {
+    const detail: JournalDetail = { property: 'relation', name: 'blocks', old_value: null, new_value: '42' };
+    expect(journalDetailValue(detail, '42', issue())?.text).toBe('issue #42');
+  });
+
+  it('nome herdado do prototype (constructor) não vira rótulo do catálogo', () => {
+    const label = journalDetailLabel(attr('constructor', null, '1'), issue());
+    expect(label).toEqual({ text: 'constructor', trusted: false });
   });
 });

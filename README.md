@@ -177,7 +177,7 @@ ver [Ambiente de teste](#ambiente-de-teste) e [E2E](#e2e-dogfood-cli--mcp)).
 | `npm run seed` | Popula fixtures base no Redmine via REST (ver [Seed](#seed-de-fixtures)) |
 | `npm run e2e` | Roteiro E2E de dogfood (CLI + MCP) contra o Docker (ver [E2E](#e2e-dogfood-cli--mcp)) |
 | `npm run ci:e2e:up` | Sobe + espera healthy/one-shots + seed em 1 comando, p/ o CI (ver [CI](#subir-e-seedar-em-1-comando-ci)) |
-| `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline (ver [Replay offline](#replay-offline-via-fixtures-gravadas-macoswindows)) |
+| `npm run record:fixtures` | Grava fixtures HTTP p/ o replay offline, só contra o Docker (ver [passo a passo](#regravar-as-fixtures-passo-a-passo)) |
 | `npm run synthetic:fixtures` | Regera as variantes 4.x/5.x **sintéticas** a partir da gravação 6.x (sem rede) |
 | `npm run changeset` | Cria um changeset (bump + nota de CHANGELOG) — ver [Release](#release-changesets) |
 | `npm run version` | `changeset version` — aplica bumps e escreve o `CHANGELOG.md` |
@@ -342,67 +342,91 @@ Com o ambiente de pé (healthy + REST habilitada), popule fixtures base:
 npm run seed
 ```
 
-O script (`scripts/seed.mjs`, Node puro, `fetch` nativo, sem dependências) cria
-um projeto de identifier fixo **`rc-fixtures`** e **3 issues** com descrição, via
-REST API. É **idempotente**: cada recurso é verificado por `GET` antes do `POST`
-(projeto por identifier, issues por subject), então re-executar não duplica nada.
-A idempotência por **marca** vive em `scripts/lib/seed-helpers.mjs`
+O script (`scripts/seed.mjs`, Node puro, `fetch` nativo, sem dependências) cria,
+via REST API, os projetos de identifier fixo **`rc-fixtures`** e
+**`rc-fixtures-2`** (este com todos os trackers da instância), 2 versões + 2
+categorias `[seed] …` em cada um (`scripts/lib/seed-projects.mjs`), as **3
+issues base** (descrição, journal `[seed]`, custom field `Severidade`, anexos
+`fixture-note.txt`/`fixture-error.png`, relação e pai/filho — as únicas que o
+replay grava) e uma issue temática por grupo de casos do histórico (tabela
+abaixo).
+
+É **idempotente**: cada recurso é verificado por `GET` antes do `POST`/`PUT`,
+então re-executar não duplica nada. Issues casam por subject; o resto por
+**marca**, em `scripts/lib/seed-helpers.mjs`
 (`ensureByMarker(kind, marker, create, parent?)`): lista a coleção do tipo
 (`user` por login, inclusive bloqueados; `project` por identifier;
 `version`/`category` por nome dentro do projeto; `journal` pelas notes da issue)
 (todas as páginas, nas coleções que paginam) e só cria se nenhuma entrada tiver
-a marca — o campo igual a ela ou começando com ela seguida de espaço em branco
-(os journals do seed começam com `[seed]`). Marca vazia ou tipo sem o `parent`
-de que precisa lançam erro antes de qualquer chamada.
-Também cria um 2º projeto **`rc-fixtures-2`** (com todos os trackers da instância)
-e 2 versões + 2 categorias com nome marcado `[seed] …` em cada projeto
-(`scripts/lib/seed-projects.mjs`).
-Usuários e grupo ficam em `scripts/lib/seed-users.mjs`: 3 usuários não-admin
-(`seed-ana`, `seed-bruno`, `seed-carla`, com senha gerada pelo Redmine — nenhuma
-senha no código), o grupo `seed-equipe` (com `seed-bruno`) e memberships de
-`seed-ana`, `seed-carla` e do grupo no `rc-fixtures`; `seed-carla` recebe a issue
-base 2 num journal `[seed-users]` e depois é **bloqueada** (`status: 3`), e
-re-execuções não a reatribuem nem a desbloqueiam. A api_key de `seed-ana` (para
-gravar respostas 403) sai de `GET /users/<id>.json` com a credencial admin.
-A issue `[seed] Trocas de responsável` passa de `seed-ana` para `seed-carla`
-antes do bloqueio e dela para `seed-bruno` depois (`[seed:responsavel-1]`/`-2`);
-numa base semeada antes disso, com a carla já bloqueada, o seed falha antes de
-qualquer escrita pedindo para recriar a base (`down -v`), sem desbloqueá-la. Se
-o Redmine ignorar uma troca, apague essa issue e rode o seed de novo.
-A issue `[seed] Trocas de estado` (`scripts/lib/seed-changes.mjs`) ganha 2 trocas
-de status, 1 de tracker e 1 de prioridade, cada uma num journal com marca de
-etapa própria (`[seed:status-1]`, `[seed:tracker]`...), com ids descobertos nas
-enumerações da instância.
-A issue `[seed] Anexos no histórico` (`scripts/lib/seed-attachments.mjs`) ganha o
-anexo `seed-added.txt` num journal marcado e perde o `seed-removed.txt` via
-`DELETE /attachments/:id.json` (details `attachment` com `new_value`/`old_value`);
-o filename é a marca, e a remoção já no histórico não se repete.
-A issue `[seed] Trocas de projeto` (`scripts/lib/seed-moves.mjs`) troca categoria
-e versão (vazio → valor e valor → valor) no `rc-fixtures` e é movida para o
-`rc-fixtures-2` levando categoria e versão do projeto 2 no mesmo PUT, um journal
-marcado por etapa (`[seed:category-1]`... `[seed:move]`).
-A issue `[seed] CF desvinculado` (`scripts/lib/seed-cf-unlinked.mjs`) guarda um
-journal `[seed:cf-desvinculado]` com detail `cf` de um custom field que o seed
-cria, preenche e depois desvincula do tracker da issue por `rails runner` no
-container do compose (a REST API não edita custom fields; exige o docker do
-compose, trocável por `COMPOSE_FILE`), e o bundle mostra `campo #<id>` para ele.
-Ao final, asserções via `GET` validam as contagens e a **matriz completa**
-(`scripts/lib/seed-matrix.mjs`) confere cada caso do plano — usuário bloqueado,
-2º projeto, versões e categorias, as 7 trocas (`status_id`, `tracker_id`,
-`priority_id`, `assigned_to_id`, `project_id`, `category_id`,
-`fixed_version_id`), CF desvinculado e anexo +/− — falhando com o nome de
-todos os casos ausentes; o processo sai com código `!= 0` se algo estiver
-errado. O seed imprime uma linha `[seed] contagens: {...}` (issues, journals,
+a marca — o campo igual a ela ou começando com ela seguida de espaço em branco.
+Marca vazia ou tipo sem o `parent` de que precisa lançam erro antes de qualquer
+chamada.
+
+#### Caso → issue do seed
+
+Onde mora cada caso da matriz (`scripts/lib/seed-matrix.mjs`): a issue, pelo
+subject, e a marca do journal que o produz. Módulos em `scripts/lib/seed-*.mjs`.
+
+| Caso da matriz | Issue (subject) | Journal (marca) | Módulo |
+| --- | --- | --- | --- |
+| Usuário bloqueado (`seed-carla`) | `RC Fixture: issue base 2` | `[seed-users]` (atribuída, depois bloqueada) | `seed-users` |
+| 2º projeto (`rc-fixtures-2`) | `[seed] Trocas de projeto` (movida para lá) | `[seed:move]` | `seed-projects` |
+| Versões e categorias | — (objetos dos 2 projetos) | — | `seed-projects` |
+| Troca de status (`status_id`) | `[seed] Trocas de estado` | `[seed:status-1]`, `[seed:status-2]` | `seed-changes` |
+| Troca de tracker (`tracker_id`) | `[seed] Trocas de estado` | `[seed:tracker]` | `seed-changes` |
+| Troca de prioridade (`priority_id`) | `[seed] Trocas de estado` | `[seed:priority]` | `seed-changes` |
+| Troca de responsável (`assigned_to_id`) | `[seed] Trocas de responsável` | `[seed:responsavel-1]`, `[seed:responsavel-2]` | `seed-users` |
+| Troca de projeto (`project_id`) | `[seed] Trocas de projeto` | `[seed:move]` | `seed-moves` |
+| Troca de categoria (`category_id`) | `[seed] Trocas de projeto` | `[seed:category-2]`; `[seed:move]` | `seed-moves` |
+| Troca de versão (`fixed_version_id`) | `[seed] Trocas de projeto` | `[seed:version-2]`; `[seed:move]` | `seed-moves` |
+| CF desvinculado | `[seed] CF desvinculado` | `[seed:cf-desvinculado]` | `seed-cf-unlinked` |
+| Anexo adicionado (+) | `[seed] Anexos no histórico` | `[seed:anexo]` (`seed-added.txt`) | `seed-attachments` |
+| Anexo removido (−) | `[seed] Anexos no histórico` | o do `DELETE`, sem notes (`seed-removed.txt`) | `seed-attachments` |
+
+- **Responsável**: `[seed:responsavel-1]` passa de `seed-ana` para
+  `seed-carla` e `[seed:responsavel-2]` dela para `seed-bruno`.
+- **Troca** só conta com valor antigo **e** novo: `[seed:category-1]` e
+  `[seed:version-1]` (vazio → valor) são atribuições que preparam a troca
+  seguinte; o `[seed:move]` leva projeto, categoria e versão no mesmo `PUT`.
+  Status, tracker e prioridade usam ids descobertos nas enumerações.
+- **Usuários**: `seed-ana`, `seed-bruno` e `seed-carla`, todos não-admin, com
+  senha gerada pelo Redmine (nenhuma senha no código), o grupo `seed-equipe`
+  (com `seed-bruno`) e memberships de `seed-ana`, `seed-carla` e do grupo no
+  `rc-fixtures`. A `seed-carla` é bloqueada (`status: 3`) depois do
+  `[seed:responsavel-1]` — o Redmine não atribui a bloqueado — e re-execuções
+  não a reatribuem nem a desbloqueiam; numa base antiga, com ela já bloqueada
+  sem a 1ª troca, o seed falha antes de qualquer escrita pedindo `down -v`.
+- **Versões e categorias**: `[seed] v1.0`, `[seed] v2.0`, `[seed] Backend` e
+  `[seed] Frontend` no `rc-fixtures`; `[seed] P2 v1.0`, `[seed] P2 v2.0`,
+  `[seed] P2 Infra` e `[seed] P2 Docs` no `rc-fixtures-2`.
+- **CF desvinculado** (o antigo "CF removido", #203): o Redmine esconde os
+  details de um custom field apagado, então o seed cria o campo, o preenche e o
+  **desvincula** do tracker da issue — o detail `cf` fica, o campo sai de
+  `custom_fields` e o bundle mostra `campo #<id>`. A REST API não edita custom
+  fields: o passo usa `rails runner` no container do compose (exige o docker;
+  ver `COMPOSE_FILE`/`COMPOSE_PROJECT_NAME` abaixo).
+- **Anexo +/−**: `seed-removed.txt` é enviado num journal
+  `[seed:anexo-removido]` e apagado por `DELETE /attachments/:id.json`; o
+  filename é a marca e a remoção já no histórico não se repete.
+- **Se o Redmine ignorar uma etapa** (journal com a marca, mas sem o detail), o
+  seed lança na hora: apague a issue temática daquela linha e rode de novo.
+
+Ao final, asserções via `GET` validam as contagens e a **matriz completa**,
+falhando com o nome de todos os casos ausentes (o processo sai com código
+`!= 0`). O seed imprime uma linha `[seed] contagens: {...}` (issues, journals,
 anexos, usuários, versões, categorias), e o `npm run ci:e2e:up` roda o seed
 **duas vezes** e falha se essa linha mudar entre as execuções.
 
-Config via ambiente (defaults combinam com o compose de teste):
+Config via ambiente (defaults combinam com o compose de teste; as três
+primeiras valem também para o `npm run record:fixtures`):
 
-| Variável                 | Padrão                   | Descrição                    |
-| ------------------------ | ------------------------ | ---------------------------- |
-| `REDMINE_URL`            | `http://localhost:3080`  | Base da REST API             |
-| `REDMINE_ADMIN_USER`     | `admin`                  | Usuário admin (Basic auth)   |
-| `REDMINE_ADMIN_PASSWORD` | `admin`                  | Senha do admin (Basic auth)  |
+| Variável | Padrão | Descrição |
+| --- | --- | --- |
+| `REDMINE_URL` | `http://localhost:3080` | Base da REST API |
+| `REDMINE_ADMIN_USER` | `admin` | Usuário admin (Basic auth) |
+| `REDMINE_ADMIN_PASSWORD` | `admin` | Senha do admin (Basic auth) |
+| `COMPOSE_FILE` | `docker/docker-compose.yml` | Compose do passo do CF |
+| `COMPOSE_PROJECT_NAME` | `redmine-context-test` | Stack paralelo (`-p`) |
 
 > Senha do admin: a imagem oficial do Redmine 6 marca o admin default para
 > trocar a senha no primeiro login **web** (`must_change_passwd`). Esse flag é
@@ -473,22 +497,8 @@ Redmine não está disponível —, gravamos as respostas HTTP do Redmine seedad
   lançam** — se algo tentar a rede, o teste falha. Roda na suíte padrão
   (`npm test`), portanto na matriz de 3 SOs do CI.
 
-**Regravar as fixtures** (só quando o seed/contrato mudar):
-
-```bash
-npm run ci:e2e:up        # sobe + espera healthy/one-shots + seed (precisa de Docker)
-npm run record:fixtures  # grava tests/fixtures/redmine-e2e/interactions.json (segredos redigidos)
-npm run synthetic:fixtures   # regera as variantes 4.x/5.x a partir da gravação nova
-npx vitest run tests/integration/redmine-replay.test.ts -u   # atualiza os snapshots
-git add tests/fixtures/redmine-e2e tests/integration/__snapshots__
-```
-
-O `scripts/record-fixtures.mjs` obtém a `api_key` do admin no fluxo real
-(`GET /users/current.json`, Basic auth) e a do não-admin `seed-ana`
-(`GET /users/:id.json` com o admin), mas **nunca** as grava: elas viajam só no
-header (não serializado), campos sensíveis são redigidos para `[REDACTED]` e o
-script **aborta** se alguma chave real aparecer no arquivo. O teste versionado
-reafirma a ausência de segredos por grep.
+Para regravar, siga o [passo a passo](#regravar-as-fixtures-passo-a-passo)
+no fim desta seção.
 
 **O que é gravado** (#260): a lista é fixa em `scripts/lib/record-plan.mjs` e
 travada por `tests/scripts/record-plan.test.ts` — gravar um endpoint fora dela,
@@ -526,12 +536,11 @@ a ordem dos journals se mantém e **duas regravações em bases limpas dão o me
 arquivo** (diff vazio). `tests/scripts/record-body.test.ts` varre o arquivo
 versionado e a saída do filtro por chaves JSON `mail`/`login`/`api_key`.
 
-O `interactions.json` versionado é essa gravação de 20 interações (#263), e duas
-gravações em stacks limpos deram o mesmo arquivo. Hoje o bundle só consome o
-detalhe da issue, as enumerações (para traduzir ids do histórico) e o download do
-anexo; memberships, versões, categorias, `/users/:id`, `/custom_fields.json` e
-`/issues.json?issue_id=` já estão gravados para os nomes do M8/M9 e ainda não são
-requisitados pelo replay.
+O `interactions.json` versionado é essa gravação de 20 interações (#263). Hoje o
+bundle só consome o detalhe da issue, as enumerações (para traduzir ids do
+histórico) e o download do anexo; memberships, versões, categorias,
+`/users/:id`, `/custom_fields.json` e `/issues.json?issue_id=` já estão gravados
+para os nomes do M8/M9 e ainda não são requisitados pelo replay.
 
 **Variantes 4.x/5.x sintéticas** (#262): o stack de teste só sobe Redmine 6.x,
 mas a ferramenta também lê 4.x e 5.x com não-admin (ADR-006). Para cobrir essas
@@ -560,11 +569,67 @@ as interações de cada versão (filtradas pelo rótulo `synthetic`) e confere a
 strings do seed. `tests/scripts/synthetic-variants.test.ts`
 exige o rótulo em toda variante, garante que o `interactions.json` não tem
 `synthetic` e falha se o arquivo sintético não for exatamente o que o gerador
-produz da gravação versionada. Depois de regravar a 6.x, regere:
+produz da gravação versionada — por isso o
+[passo a passo](#regravar-as-fixtures-passo-a-passo) roda
+`npm run synthetic:fixtures` depois de toda regravação da 6.x.
+
+#### Fixtures nunca levam dados reais
+
+> **Regra:** toda fixture — gravada ou sintética — vem **só** do seed sintético
+> do stack Docker de teste. **Nunca** rode `npm run record:fixtures` contra uma
+> instância real, nem com um usuário só de leitura. A redação de PII e segredos
+> (`scripts/lib/record-body.mjs`, o grep de chaves e os testes) é **defesa em
+> profundidade** contra um vazamento do próprio seed, não licença para gravar
+> dados reais: ela não reconhece nomes, descrições, comentários nem anexos de
+> um cliente. O mesmo vale para bundles: o Markdown/JSON de uma issue real
+> (saída de `issue`, `last`, `--out` ou do MCP) **nunca** é commitado, nem como
+> exemplo ou teste — o `.gitignore` barra os `<id>.md`/`<id>.json` da raiz, e
+> qualquer exemplo usa as issues do seed.
+
+#### Regravar as fixtures (passo a passo)
+
+Só quando o seed ou o contrato do cliente mudar; precisa de Docker. A gravação
+usa uma api_key de usuário **não-admin** (`seed-ana`), criada pelo seed, para
+os casos 403/404.
 
 ```bash
-npm run synthetic:fixtures   # reescreve interactions.synthetic.json (sem rede)
+# stack próprio na porta 3087 (deixa o :3080 livre); no stack padrão, omita
+export COMPOSE_PROJECT_NAME=rc-record REDMINE_PORT=3087
+export REDMINE_URL=http://localhost:3087
+npm run ci:e2e:up              # sobe base LIMPA + seed (2x, idempotente)
+npm run record:fixtures        # grava interactions.json (20 interações)
+git diff --stat tests/fixtures # vazio se seed e plano não mudaram
+npm run synthetic:fixtures     # regera as variantes 4.x/5.x (sem rede)
+npm test                       # replay + travas do plano, PII e sintéticos
+docker compose -p rc-record -f docker/docker-compose.yml down -v
 ```
+
+- **Base limpa.** Os ids — e as datas fixas que dependem deles — só se repetem
+  numa base que só viu o seed. Se o stack já existia com outro uso, derrube-o
+  com `down -v` antes. `COMPOSE_PROJECT_NAME` mantém o stack paralelo isolado
+  (inclusive o `rails runner` do CF desvinculado).
+- **Sem chave na linha de comando.** O `scripts/record-fixtures.mjs` descobre
+  sozinho a `api_key` do admin (`GET /users/current.json`, Basic auth com
+  `REDMINE_ADMIN_USER`/`REDMINE_ADMIN_PASSWORD`) e a da `seed-ana`
+  (`GET /users/:id.json` com o admin). Só lê `REDMINE_URL` e as duas de admin
+  (ver [Seed](#seed-de-fixtures)). As chaves viajam só no header (não
+  serializado), campos sensíveis viram `[REDACTED]` e o script **aborta** se
+  alguma chave real aparecer no arquivo; o teste versionado reafirma por grep.
+- **Diff vazio é o esperado.** Duas gravações em bases limpas dão o mesmo
+  arquivo. Diff com seed e plano intactos indica base suja ou algo não
+  determinístico: investigue e não commite a fixture alterada.
+- **Status que não bate aborta.** Se uma resposta vier com status diferente do
+  planejado, o script para com
+  `GET <url> (<caso>, como <admin|seed-ana>) respondeu X, esperado Y` e **não**
+  escreve o arquivo. Recrie a base (`down -v` + `ci:e2e:up`) e grave de novo;
+  se persistir, a mudança é de contrato (permissão do papel, versão do
+  Redmine): ajuste `scripts/lib/record-plan.mjs` **e**
+  `tests/scripts/record-plan.test.ts` juntos — nunca edite o
+  `interactions.json` à mão.
+- **Snapshots.** Se o bundle mudou de propósito, atualize os do replay com
+  `npx vitest run tests/integration/redmine-replay.test.ts -u` e revise o diff.
+  Commite `tests/fixtures/redmine-e2e` (e `tests/integration/__snapshots__`, se
+  mudou).
 
 ### Reproduzir instância limpa / derrubar
 

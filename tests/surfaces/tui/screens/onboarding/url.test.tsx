@@ -20,9 +20,10 @@ function render(tree: Parameters<typeof inkRender>[0]): ReturnType<typeof inkRen
 }
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { isTyping } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { NavigationProvider, useNavigationStack } from '../../../../../src/surfaces/tui/navigation.js';
 import { OnboardingProvider } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
-import { OnboardingUrlScreen } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
+import { OnboardingUrlScreen, URL_PLACEHOLDER } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
 
 /** Enter (retorno de carro). */
@@ -57,6 +58,25 @@ async function submitEnterUntil(
     },
     { timeout: 3000, interval: 40 },
   );
+}
+
+/**
+ * Digita `text` no campo e espera o VALOR aparecer. Antes, espera o campo
+ * ficar ativo: o frame sai no render, mas o `useInput` do campo só entra nos
+ * efeitos pós-commit e, sob carga, a tecla escrita antes se perde (#350). Sem o
+ * placeholder no frame, o texto achado é o valor, não o placeholder.
+ */
+async function typeUrl(
+  stdin: { write: (data: string) => void },
+  lastFrame: () => string | undefined,
+  text: string,
+): Promise<void> {
+  await vi.waitFor(() => expect(isTyping()).toBe(true));
+  stdin.write(text);
+  await vi.waitFor(() => {
+    expect(lastFrame()).toContain(text);
+    expect(lastFrame()).not.toContain(URL_PLACEHOLDER);
+  });
 }
 
 /** Harness: monta a pilha real (para observar `push`) + contexto de onboarding com callback espionável. */
@@ -98,26 +118,21 @@ describe('TUI: OnboardingUrlScreen', () => {
 
   it('digitar aparece no campo (eco normal, sem máscara)', async () => {
     const { lastFrame, stdin } = render(<UrlHarness />);
-    stdin.write('https://redmine.example');
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain('https://redmine.example');
-    });
+    await typeUrl(stdin, lastFrame, 'https://redmine.acme');
   });
 
   it('https:// confirmado com Enter avança para a tela de modo e chama o callback', async () => {
     const onUrlSubmit = vi.fn();
     const { lastFrame, stdin } = render(<UrlHarness onUrlSubmit={onUrlSubmit} />);
-    stdin.write('https://redmine.example');
-    await vi.waitFor(() => expect(lastFrame()).toContain('https://redmine.example'));
+    await typeUrl(stdin, lastFrame, 'https://redmine.acme');
     await submitEnterUntil(stdin, lastFrame, (f) => f.includes('stack:onboarding-url>onboarding-mode'));
-    expect(onUrlSubmit).toHaveBeenCalledWith('https://redmine.example');
+    expect(onUrlSubmit).toHaveBeenCalledWith('https://redmine.acme');
   });
 
   it('http:// é recusado com mensagem acionável quando REDMINE_INSECURE não está definida', async () => {
     delete process.env.REDMINE_INSECURE;
     const { lastFrame, stdin } = render(<UrlHarness />);
-    stdin.write('http://redmine.example');
-    await vi.waitFor(() => expect(lastFrame()).toContain('http://redmine.example'));
+    await typeUrl(stdin, lastFrame, 'http://redmine.example');
     await submitEnterUntil(stdin, lastFrame, (f) => f.includes('TLS é obrigatório'));
     expect(lastFrame()).toContain('stack:onboarding-url');
     expect(lastFrame()).not.toContain('onboarding-mode');
@@ -126,16 +141,14 @@ describe('TUI: OnboardingUrlScreen', () => {
   it('http:// é aceito com aviso quando REDMINE_INSECURE=1 no ambiente do processo', async () => {
     process.env.REDMINE_INSECURE = '1';
     const { lastFrame, stdin } = render(<UrlHarness />);
-    stdin.write('http://redmine.example');
-    await vi.waitFor(() => expect(lastFrame()).toContain('http://redmine.example'));
+    await typeUrl(stdin, lastFrame, 'http://redmine.example');
     await submitEnterUntil(stdin, lastFrame, (f) => f.includes('stack:onboarding-url>onboarding-mode'));
     expect(lastFrame()).toContain('AVISO');
   });
 
   it('URL sem esquema é recusada com mensagem acionável (não avança)', async () => {
     const { lastFrame, stdin } = render(<UrlHarness />);
-    stdin.write('redmine.example');
-    await vi.waitFor(() => expect(lastFrame()).toContain('redmine.example'));
+    await typeUrl(stdin, lastFrame, 'redmine.acme');
     await submitEnterUntil(stdin, lastFrame, (f) => f.includes('https://'));
     expect(lastFrame()).toContain('stack:onboarding-url');
     expect(lastFrame()).not.toContain('onboarding-mode');

@@ -19,6 +19,9 @@ import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
 import { useOnboarding } from './onboarding-context.js';
 
+/** Placeholder do campo de URL (exportado para os testes não o confundirem com valor). */
+export const URL_PLACEHOLDER = 'https://redmine.example';
+
 /** Resultado da classificação de uma URL digitada (ver {@link classifyUrl}). */
 export type UrlClassification =
   | { kind: 'valid' }
@@ -112,7 +115,7 @@ export function OnboardingUrlScreen() {
       </Text>
       <Box marginTop={1}>
         <Text color={theme.muted}>{symbols.pointer} </Text>
-        <TextInput value={url} onChange={setUrl} onSubmit={handleSubmit} placeholder="https://redmine.example" />
+        <TextInput value={url} onChange={setUrl} onSubmit={handleSubmit} placeholder={URL_PLACEHOLDER} />
       </Box>
       {feedback !== undefined ? (
         <Box marginTop={1}>

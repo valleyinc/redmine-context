@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "recordedWith": "scripts/record-fixtures.mjs",
-  "note": "Fixtures HTTP do Redmine seedado (projetos rc-fixtures e rc-fixtures-2) para REPLAY OFFLINE (#81, M5-06; endpoints de nomes com 403/404 e rótulo `case` por interação: #260). Segredos redigidos: nenhuma api_key/senha/Authorization real. Dados pessoais fora (#261): user/group (inclusive o da membership) só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do tempo fixa (2026-01-01 + id minutos). URL base reescrita para https://redmine.example. Regravar com: npm run ci:e2e:up && npm run record:fixtures.",
+  "note": "Fixtures HTTP do Redmine seedado (projetos rc-fixtures e rc-fixtures-2) para REPLAY OFFLINE (#81, M5-06; endpoints de nomes com 403/404 e rótulo `case` por interação: #260). Segredos redigidos: nenhuma api_key/senha/Authorization real. Dados pessoais fora (#261): user/group (inclusive o da membership) só com {id, name}; created_on/updated_on/closed_on/start_date numa linha do tempo fixa: o objeto de id N tem created_on/start_date em 2026-01-01 + N minutos, updated_on +1 min e closed_on +2 min (#344). URL base reescrita para https://redmine.example. Regravar com: npm run ci:e2e:up && npm run record:fixtures.",
   "baseUrl": "https://redmine.example",
   "baseIssueIds": [
     1,

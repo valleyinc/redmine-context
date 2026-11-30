@@ -9,7 +9,8 @@
 // expectationsFor), com drift já começando. Agora vivem aqui, atrás da factory
 // `createE2E({ log, mcpClientName })`. Cada runner injeta seu prefixo de log.
 //
-// `run()` tem timeout por chamada (gap #87); `api`, `BASE` e `sleep` vêm de scripts/lib/redmine-api.mjs (#343).
+// `run()` tem timeout por chamada (gap #87); `api`, `BASE` e `sleep` vêm de
+// scripts/lib/redmine-api.mjs (#343).
 //
 // Node puro, sem dependência nova. As constantes de ambiente têm os mesmos
 // defaults nos dois runners (combinam com docker/docker-compose.yml).

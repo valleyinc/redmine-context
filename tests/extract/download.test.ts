@@ -323,7 +323,7 @@ describe('downloadAttachment: limite de tamanho (M3-07, ADR-002)', () => {
 });
 
 describe('downloadAttachment: derivação do digest no path', () => {
-  it('sem digest (Redmine < 4.x) deriva um digest8 hex determinístico', async () => {
+  it('sem digest (o comum na API) deriva um digest8 hex determinístico', async () => {
     const attachment = makeAttachment({ digest: undefined });
     const path = await downloadAttachment(
       fakeHttp(vi.fn().mockResolvedValue(streamOf(new Uint8Array([1])))),

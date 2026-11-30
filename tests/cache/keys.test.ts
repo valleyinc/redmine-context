@@ -2,7 +2,8 @@
  * Testes do builder de chave attachment-level (M3-03, ADR-004).
  *
  * Cobrem: uso de `attachment.digest` quando presente; FALLBACK determinístico a
- * partir de `(id, filesize, created_on)` para Redmine < 4.x sem digest;
+ * partir de `(id, filesize, created_on)` quando a API não traz digest (o comum,
+ * inclusive 6.x);
  * distinção de chave por qualquer componente (digest, versão, modelo, params);
  * invariância a `updated_on` da issue (o builder sequer o recebe); e a garantia,
  * exercitada contra a {@link DiskCacheStore} real, de que o digest de fallback
@@ -32,7 +33,7 @@ const extractor: ExtractorConfig = {
   params: { language: 'pt', beam_size: 5 },
 };
 
-/** Anexo de exemplo; `digest` presente por padrão (Redmine ≥ 4.x). */
+/** Anexo de exemplo; `digest` presente por padrão (se a instância o expõe). */
 function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
   return {
     id: 7,
@@ -45,7 +46,7 @@ function makeAttachment(overrides: Partial<Attachment> = {}): Attachment {
   };
 }
 
-/** Cria um anexo SEM digest (simula Redmine < 4.x). */
+/** Cria um anexo SEM digest (o comum na API REST, inclusive 6.x). */
 function withoutDigest(overrides: Partial<Attachment> = {}): Attachment {
   const attachment = makeAttachment(overrides);
   delete attachment.digest;
@@ -81,7 +82,7 @@ describe('buildAttachmentKey: digest presente', () => {
   });
 });
 
-describe('buildAttachmentKey: fallback sem digest (Redmine < 4.x)', () => {
+describe('buildAttachmentKey: fallback sem digest (o comum na API)', () => {
   it('deriva digest determinístico de (id, filesize, created_on)', () => {
     const a = buildAttachmentKey({ instanceUrl: INSTANCE_URL, attachment: withoutDigest(), extractor });
     const b = buildAttachmentKey({ instanceUrl: INSTANCE_URL, attachment: withoutDigest(), extractor });

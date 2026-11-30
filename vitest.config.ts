@@ -13,7 +13,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       // scripts/lib entra no threshold desde o gap #320 (seed e gravação de
-      // fixtures); e2e-shared.mjs fica fora: só roda contra o Redmine do E2E.
+      // fixtures). e2e-shared.mjs fica fora: o teste unitário só cobre a
+      // fábrica createE2E; o resto é exercido pelo job e2e contra o Redmine
+      // real e derrubaria o threshold sem medir nada útil.
       include: ['src/**/*.{ts,tsx}', 'scripts/lib/**/*.mjs'],
       // Arquivos só de tipos/interfaces não têm código executável; o v8 os conta
       // como 0% e polui o relatório (gap #87, NIT). Sem impacto no threshold real.

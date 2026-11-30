@@ -60,7 +60,8 @@ export interface BuildAttachmentKeyInput {
 
 /**
  * Deriva um digest DETERMINÍSTICO de um anexo sem `digest` (fallback — o
- * caminho normal, já que a API REST não costuma expor `digest`): SHA-256 hex de `(id, filesize, created_on)` separados por NUL.
+ * caminho normal, já que a API REST não costuma expor `digest`): SHA-256 hex
+ * de `(id, filesize, created_on)` separados por NUL.
  *
  * O resultado é hex puro (64 chars), estável entre execuções e distinto sempre
  * que qualquer um dos três campos muda — servindo como identidade de conteúdo
@@ -81,8 +82,8 @@ export function deriveAttachmentDigest(attachment: Attachment): string {
 /**
  * Monta a {@link AttachmentCacheKey} de um anexo para uma configuração de
  * extrator (ADR-004). Usa `attachment.digest` quando presente; caso ausente
- * (`undefined` ou `""` — o comum na API REST, inclusive 6.x), cai no fallback determinístico
- * de {@link deriveAttachmentDigest}.
+ * (`undefined` ou `""` — o comum na API REST, inclusive 6.x), cai no fallback
+ * determinístico de {@link deriveAttachmentDigest}.
  *
  * @param input - Ver {@link BuildAttachmentKeyInput}.
  * @returns Chave attachment-level pronta para o {@link CacheStore}.

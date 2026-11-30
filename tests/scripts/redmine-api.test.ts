@@ -3,6 +3,7 @@
  * fixtures chamam a REST por aqui. Sem rede: `fetch` global é um dublê.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as redmineApi from '../../scripts/lib/redmine-api.mjs';
 import { BASE, USER, api, redmineFetch, sleep } from '../../scripts/lib/redmine-api.mjs';
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -18,6 +19,19 @@ function lastInit(): RequestInit {
   return init;
 }
 
+/** Headers chegam e o corpo trava até o prazo: `text()`/`arrayBuffer()` rejeitam com TimeoutError. */
+function stallBody() {
+  const timeout = () => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, statusText: 'OK', ok: true, text: timeout, arrayBuffer: timeout })));
+}
+
+/** Nunca responde: o fetch rejeita quando o signal de timeout dispara. */
+function neverAnswer() {
+  vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+    init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+  })));
+}
+
 beforeEach(() => {
   replyWith(200, '{}');
 });
@@ -31,6 +45,10 @@ describe('BASE e USER', () => {
   it('defaults do compose de teste, sem barra final', () => {
     expect(BASE).toBe('http://localhost:3080');
     expect(USER).toBe('admin');
+  });
+
+  it('o header Basic (user:senha) não sai do módulo', () => {
+    expect('AUTH' in redmineApi).toBe(false);
   });
 });
 
@@ -74,6 +92,20 @@ describe('api', () => {
     );
   });
 
+  it('2xx com corpo só de espaço ou quebra de linha conta como vazio', async () => {
+    replyWith(200, ' \n');
+
+    await expect(api('PUT', '/issues/1.json')).resolves.toEqual({ status: 200, ok: true, json: null, text: ' \n' });
+  });
+
+  it('corpo que trava depois dos headers: mesmo erro de timeout, com método e caminho', async () => {
+    stallBody();
+
+    await expect(api('GET', '/issues.json', undefined, { timeoutMs: 20 })).rejects.toThrow(
+      'GET /issues.json: sem resposta em 20ms',
+    );
+  });
+
   it('erro de JSON corta o corpo longo', async () => {
     replyWith(200, 'x'.repeat(5000));
 
@@ -90,26 +122,57 @@ describe('api', () => {
 });
 
 describe('redmineFetch', () => {
-  it('devolve a Response crua (o chamador lê texto ou bytes) com os headers que ele passou', async () => {
-    replyWith(200, 'bytes');
+  it('devolve status e o texto já lido, só com os headers passados (sem Basic auth por padrão)', async () => {
+    replyWith(404, 'nada');
 
-    const res = await redmineFetch('/attachments/download/1/a.txt', { headers: { 'X-Redmine-API-Key': 'k' } });
+    const got = await redmineFetch('/x.json', { headers: { 'X-Redmine-API-Key': 'k' } });
 
-    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe('bytes');
+    expect(got).toEqual({ status: 404, statusText: '', ok: false, text: 'nada' });
     const init = lastInit();
+    expect(init.method).toBe('GET');
     expect(init.headers).toEqual({ 'X-Redmine-API-Key': 'k' });
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('timeout: erro claro com método, caminho e prazo, sem credencial', async () => {
-    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
-      init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-    })));
+  it('binary: devolve os bytes do corpo', async () => {
+    replyWith(200, 'bytes');
 
-    const err = await redmineFetch('/lento.json', { method: 'POST' }, 20).catch((e: Error) => e);
+    const got = await redmineFetch('/attachments/download/1/a.txt', { binary: true });
+
+    expect(got.text).toBeUndefined();
+    expect(got.bytes?.toString()).toBe('bytes');
+  });
+
+  it('admin: acrescenta o Basic auth do admin aos headers', async () => {
+    await redmineFetch('/uploads.json', { method: 'POST', admin: true, headers: { Accept: 'application/json' } });
+
+    expect(lastInit().headers).toEqual({
+      Accept: 'application/json',
+      Authorization: 'Basic ' + Buffer.from('admin:admin').toString('base64'),
+    });
+  });
+
+  it('timeout sem resposta: erro claro com método, caminho e prazo, sem credencial', async () => {
+    neverAnswer();
+
+    const err = await redmineFetch('/lento.json', { method: 'POST', admin: true, timeoutMs: 20 }).catch((e: Error) => e);
 
     expect((err as Error).message).toBe('POST /lento.json: sem resposta em 20ms');
     expect((err as Error).message).not.toMatch(/admin|Basic/);
+  });
+
+  it('timeout sem método informado: a mensagem diz GET', async () => {
+    neverAnswer();
+
+    await expect(redmineFetch('/lento.json', { timeoutMs: 20 })).rejects.toThrow('GET /lento.json: sem resposta em 20ms');
+  });
+
+  it('timeout na leitura do corpo binário: mesmo erro', async () => {
+    stallBody();
+
+    await expect(redmineFetch('/a.bin', { binary: true, timeoutMs: 20 })).rejects.toThrow(
+      'GET /a.bin: sem resposta em 20ms',
+    );
   });
 
   it('outros erros de rede passam adiante sem troca', async () => {
@@ -122,9 +185,7 @@ describe('redmineFetch', () => {
   });
 
   it('api propaga o timeout pelo opts.timeoutMs', async () => {
-    vi.stubGlobal('fetch', vi.fn((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
-      init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
-    })));
+    neverAnswer();
 
     await expect(api('GET', '/lento.json', undefined, { timeoutMs: 20 })).rejects.toThrow(
       'GET /lento.json: sem resposta em 20ms',

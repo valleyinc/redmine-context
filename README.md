@@ -191,6 +191,7 @@ Versionamento e publicação npm via [`@changesets/cli`](https://github.com/chan
 - **Crie um changeset em todo PR de código:** `npm run changeset` (escolha `patch`/`minor`/`major` + a nota). Commite o `.changeset/<slug>.md` junto.
 - **Gate de CI:** `changeset-check.yml` roda `changeset status --since=origin/main` no PR e **reprova** código sem changeset (docs/CI ficam isentos).
 - **Release automático:** `release.yml` (push em `main`, após gates verdes) usa `changesets/action` para abrir o PR **"Version Packages"** (bump + CHANGELOG) e, ao mergeá-lo, roda `npm publish` com **provenance** (`NPM_CONFIG_PROVENANCE` + OIDC `id-token: write`).
+- **Links do README no npm:** o pacote não leva `documentation/` nem `demo/`, então o README aponta para eles por URL absoluta em `main`; como a publicação só sai de `main`, esses arquivos já estão lá quando o pacote é publicado.
 - **Guardado por `NPM_TOKEN`:** o publish só roda com o segredo presente — sem ele o workflow fica inerte (nada é publicado).
 - **Dry-run (não publica):** `npm publish --dry-run` simula o empacotamento do `dist/`.
 
@@ -302,6 +303,7 @@ pré-visualizar ao vivo, `Enter` salva (persistida em `settings.json`, por SO vi
 
 ## Ambiente de teste
 
+Só para quem contribui com o projeto; quem usa o pacote não precisa dele.
 Redmine 6 + Postgres descartáveis em Docker (`docker/`), com seed sintético
 idempotente, usados pelo E2E do CI. `npm run ci:e2e:up` sobe o stack, espera
 os serviços e roda o seed. Na matriz macOS/Windows, o `npm test` reproduz

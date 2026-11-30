@@ -105,7 +105,13 @@ function positiveId(value, what) {
   return Number(text);
 }
 
-/** Detail `cf` do journal marcado, se houver. */
+/** @typedef {any} Json corpo JSON cru do Redmine, sem esquema */
+
+/**
+ * Detail `cf` do journal marcado, se houver.
+ * @param {Json} issue
+ * @returns {Json | undefined}
+ */
 export function markedCfDetail(issue) {
   for (const journal of issue.journals ?? []) {
     if ((journal.notes ?? '').startsWith(`${MARKER} `)) {
@@ -119,7 +125,11 @@ export function markedCfDetail(issue) {
   return undefined;
 }
 
-/** O campo do detail ainda está em `issue.custom_fields`? */
+/**
+ * O campo do detail ainda está em `issue.custom_fields`?
+ * @param {Json} issue
+ * @param {Json} detail
+ */
 export function isLinked(issue, detail) {
   for (const field of issue.custom_fields ?? []) {
     if (String(field.id) === detail.name) {

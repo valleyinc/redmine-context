@@ -15,7 +15,9 @@
 
 import { membershipRequests } from './record-plan.mjs';
 
-/** Release que cada variante modela. @type {Record<string, number>} */
+/** @typedef {any} Json corpo JSON cru gravado do Redmine, sem esquema */
+
+/** Release que cada variante modela. */
 const MODELED_RELEASE = { '4.x': 4.0, '5.x': 5.0 };
 
 /**
@@ -49,7 +51,7 @@ for (const request of MEMBERSHIP_REQUESTS) {
  * @param {unknown} value
  * @param {string} parentKey chave que contém `value` (vale para cada item de uma lista)
  * @param {number} release
- * @returns {any}
+ * @returns {Json}
  */
 function withoutNewerFields(value, parentKey, release) {
   if (Array.isArray(value)) {
@@ -65,9 +67,11 @@ function withoutNewerFields(value, parentKey, release) {
   const added = FIELDS_ADDED[parentKey] ?? {};
   /** @type {Record<string, unknown>} */
   const copy = {};
-  for (const key in value) {
-    if (!(added[key] > release)) {
-      copy[key] = withoutNewerFields(value[key], key, release);
+  const fields = /** @type {Record<string, unknown>} */ (value);
+  for (const key in fields) {
+    const addedIn = added[key];
+    if (addedIn === undefined || addedIn <= release) {
+      copy[key] = withoutNewerFields(fields[key], key, release);
     }
   }
   return copy;
@@ -76,12 +80,12 @@ function withoutNewerFields(value, parentKey, release) {
 /**
  * Arquivo de variantes sintéticas a partir da gravação 6.x (não muda a origem).
  * @param {{ schemaVersion: string, baseUrl: string, baseIssueIds: number[], attachment: object,
- *   interactions: Array<Record<string, any>> }} recording
+ *   interactions: Array<Record<string, Json>> }} recording
  */
 export function syntheticVariants(recording) {
   const interactions = [];
   for (const version in MODELED_RELEASE) {
-    const release = MODELED_RELEASE[version];
+    const release = MODELED_RELEASE[/** @type {keyof typeof MODELED_RELEASE} */ (version)];
     for (const interaction of recording.interactions) {
       if (version === '4.x' && MEMBERSHIP_PATHS[interaction.path]) {
         continue;

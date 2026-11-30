@@ -102,6 +102,7 @@ async function findOrCreateIssue(projectId) {
  * @returns {Promise<Record<string, number>>}
  */
 async function countAttachmentDetails(issueId) {
+  /** @type {Record<string, number>} */
   const counts = {};
   for (const journal of (await getIssue(issueId, 'journals')).journals ?? []) {
     for (const detail of journal.details ?? []) {

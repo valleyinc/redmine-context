@@ -160,17 +160,19 @@ async function ensureIssues() {
 
 /**
  * Resolve os ids das ISSUES fixas na ordem definida (casando por subject).
- * @returns {Promise<number[]>} ids alinhados ao array ISSUES
+ * @returns {Promise<[number, number, number]>} ids alinhados ao array ISSUES
  */
 async function resolveIssueIds() {
   const bySubject = await issueIdsBySubject();
-  return ISSUES.map((issue) => {
+  const ids = ISSUES.map((issue) => {
     const id = bySubject.get(issue.subject);
     if (typeof id !== 'number') {
       throw new Error(`não achei o id da issue "${issue.subject}" para enriquecer`);
     }
     return id;
   });
+  // ISSUES tem 3 entradas e cada id passou pelo typeof acima.
+  return /** @type {[number, number, number]} */ (ids);
 }
 
 /** Descobre o id do custom field 'Severidade' (criado via SQL no one-shot). */

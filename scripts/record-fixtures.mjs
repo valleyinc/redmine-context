@@ -60,8 +60,12 @@ const LOCKED_LOGIN = 'seed-carla';
 /** Loga uma linha em stderr (o eslint proíbe console; script de infra). */
 const log = (/** @type {string} */ msg) => process.stderr.write(`[record] ${msg}\n`);
 
-/** Aborta com erro (sai != 0). */
-function fail(/** @type {string} */ msg) {
+/**
+ * Aborta com erro (sai != 0).
+ * @param {string} msg
+ * @returns {never}
+ */
+function fail(msg) {
   throw new Error(msg);
 }
 
@@ -123,7 +127,7 @@ async function resolveUsers() {
 async function resolveIds() {
   const got = await api('GET', '/issues.json?project_id=rc-fixtures&status_id=*&limit=100');
   if (got.status !== 200) fail(`GET issues falhou: status ${got.status} — o seed rodou (ci:e2e:up)?`);
-  const bySubject = new Map((got.json?.issues ?? []).map((/** @type {any} */ i) => [i.subject, i.id]));
+  const bySubject = new Map((got.json?.issues ?? []).map((/** @type {{ subject: string, id: number }} */ i) => [i.subject, i.id]));
   const ids = SUBJECTS.map((s) => {
     const id = bySubject.get(s);
     if (typeof id !== 'number') fail(`não achei o id da fixture "${s}" — o seed rodou?`);
@@ -151,7 +155,7 @@ async function main() {
   if (!attachment) fail(`anexo "${ATTACH_FILENAME}" não encontrado na issue ${id1} (seed ok?)`);
 
   const planIds = { issueIds: ids, attachmentId: attachment.id, activeUserId, lockedUserId };
-  /** @type {any[]} */
+  /** @type {Array<Record<string, unknown>>} */
   const interactions = [];
   let downloadPath = '';
   for (const request of recordingPlan(planIds)) {
@@ -200,7 +204,7 @@ async function main() {
 
   // GUARDA FINAL: nenhuma api_key real pode estar no arquivo versionado.
   for (const who in keys) {
-    if (serialized.includes(keys[who])) {
+    if (serialized.includes(keys[/** @type {keyof typeof keys} */ (who)])) {
       fail(`ABORTADO: a api_key real (${who}) vazou para o arquivo de fixtures — verifique a redação.`);
     }
   }

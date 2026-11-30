@@ -18,9 +18,11 @@
  * depois do `q` nunca aparece. Por isso cada caso digita ALGO APÓS o `q` e
  * exige que esse sufixo chegue ao campo.
  *
- * Uma tecla por vez + `waitFor` entre elas: o `useInput` do Ink re-subscreve
- * num efeito pós-commit, e um lote síncrono de `stdin.write` cai nessa janela e
- * perde caracteres (mesma razão documentada em `./app.test.tsx`). Além disso,
+ * Antes de digitar, espera o campo ficar ativo (`isTyping()`): o frame sai no
+ * render, mas o `useInput` do campo e a guarda só entram nos efeitos
+ * pós-commit — sob carga, teclas escritas antes se perdiam (#350). Depois, uma
+ * tecla por vez + `waitFor` do valor no frame entre elas (mesma razão
+ * documentada em `./app.test.tsx`). Além disso,
  * uma string escrita de uma vez chegaria como um ÚNICO `input` (colagem), que
  * não é o caso testado aqui — o bug é a tecla ISOLADA.
  */
@@ -68,13 +70,13 @@ async function type(
   for (const char of text) {
     instance.stdin.write(char);
     typed += char;
-    // Espera o render que reconcilia o valor (`valueRef.current = value` roda
-    // DURANTE o render): uma tecla antes dele colapsa o campo na última. Um
-    // intervalo fixo falhava sob carga (#350). Sem o placeholder no frame, o
-    // texto é o VALOR do campo — "redmine." também é substring do placeholder.
+    // Espera o texto chegar ao campo antes da próxima tecla (um intervalo fixo
+    // falhava sob carga, #350). Sem o placeholder no frame, o texto achado é o
+    // VALOR do campo: "redmine." também é substring do placeholder.
     await vi.waitFor(() => {
-      expect(instance.lastFrame()).toContain(typed);
-      expect(instance.lastFrame()).not.toContain(PLACEHOLDER);
+      const frame = instance.lastFrame();
+      expect(frame).toContain(typed);
+      expect(frame).not.toContain(PLACEHOLDER);
     });
   }
 }

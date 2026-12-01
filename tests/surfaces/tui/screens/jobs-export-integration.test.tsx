@@ -36,6 +36,7 @@ import { ExportScreen } from '../../../../src/surfaces/tui/screens/export.js';
 import { JobsScreen } from '../../../../src/surfaces/tui/screens/jobs.js';
 import * as loadedIssueModule from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press } from '../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -116,7 +117,7 @@ describe('TUI: ExportScreen → JobsScreen — integração (#34, primeiro produ
 
     expect(lastFrame()).toContain('Nenhum job nesta sessão ainda.');
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(runExport).toHaveBeenCalledWith('md', process.cwd());
     });
@@ -134,7 +135,7 @@ describe('TUI: ExportScreen → JobsScreen — integração (#34, primeiro produ
     const nav = navMock();
     const { lastFrame, stdin, rerender } = render(<Harness nav={nav} />);
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('[processando]');
     });
@@ -162,7 +163,7 @@ describe('TUI: ExportScreen → JobsScreen — integração (#34, primeiro produ
     const nav = navMock();
     const { lastFrame, stdin, rerender } = render(<Harness nav={nav} />);
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('[processando]');
     });

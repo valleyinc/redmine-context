@@ -3,12 +3,17 @@
  * seleção em listas: setas/`j`/`k` movem o índice selecionado com wrap nas
  * pontas, Enter confirma via `onSelect`. Escrito ANTES da implementação
  * (TDD).
+ *
+ * As teclas passam por `press` (`../helpers/keys.ts`), que só devolve com o
+ * React assentado: a tecla seguinte acha o `useInput` reassinado e uma
+ * AUSÊNCIA lida logo depois já é definitiva (#357).
  */
 import { Text } from 'ink';
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useListNavigation, type UseListNavigationOptions } from '../../../../src/surfaces/tui/hooks/use-list-navigation.js';
+import { press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -46,7 +51,7 @@ describe('TUI: useListNavigation', () => {
 
   it('seta para baixo avança a seleção', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
-    stdin.write(ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('1');
     });
@@ -54,7 +59,7 @@ describe('TUI: useListNavigation', () => {
 
   it('"j" tem o mesmo efeito da seta para baixo', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('1');
     });
@@ -62,72 +67,71 @@ describe('TUI: useListNavigation', () => {
 
   it('seta para cima retrocede a seleção', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => expect(lastFrame()).toBe('1'));
-    stdin.write(ARROW_UP);
+    await press(stdin, ARROW_UP);
     await vi.waitFor(() => expect(lastFrame()).toBe('0'));
   });
 
   it('"k" tem o mesmo efeito da seta para cima', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => expect(lastFrame()).toBe('1'));
-    stdin.write('k');
+    await press(stdin, 'k');
     await vi.waitFor(() => expect(lastFrame()).toBe('0'));
   });
 
   it('avançar a partir do último item dá a volta (wrap) para o primeiro', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => expect(lastFrame()).toBe('1'));
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => expect(lastFrame()).toBe('2'));
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => expect(lastFrame()).toBe('0'));
   });
 
   it('retroceder a partir do primeiro item dá a volta (wrap) para o último', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
-    stdin.write('k');
+    await press(stdin, 'k');
     await vi.waitFor(() => expect(lastFrame()).toBe('2'));
   });
 
   it('Enter confirma a seleção chamando onSelect com o índice atual', async () => {
     const onSelect = vi.fn();
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} onSelect={onSelect} />);
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('1');
     });
-    // Reason: o frame já mostra o índice atualizado, mas o `useInput()` do
-    // Ink resubscreve seu listener (para capturar o `selectedIndex` mais
-    // recente) num efeito passivo separado do commit que atualiza o frame —
-    // um tick extra garante que essa resubscrição já rodou antes do Enter.
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-    stdin.write(ENTER);
+    // `press` do `j` já devolveu com o `useInput` reassinado (`selectedIndex`
+    // em 1); um tick de `setImmediate` não garantia isso sob carga.
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(onSelect).toHaveBeenCalledWith(1);
     });
   });
 
-  it('lista vazia (itemCount 0) não navega nem quebra', () => {
+  it('lista vazia (itemCount 0) não navega nem quebra', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={0} />);
-    expect(() => stdin.write('j')).not.toThrow();
+    // Lido logo após um `stdin.write` cru, o frame ainda era o do render
+    // inicial: sem a guarda de lista vazia (`% 0` dá NaN) o teste passava.
+    await expect(press(stdin, 'j')).resolves.toBeUndefined();
     expect(lastFrame()).toBe('0');
   });
 
-  it('isActive=false desliga a captura de teclado (M2-07, #30): "j" não move a seleção', () => {
+  it('isActive=false desliga a captura de teclado (M2-07, #30): "j" não move a seleção', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} isActive={false} />);
-    stdin.write('j');
+    // `press` assenta a árvore: a ausência abaixo é lida depois de a tecla ter
+    // tido chance de agir (com a escrita crua, passava ignorando `isActive`).
+    await press(stdin, 'j');
     expect(lastFrame()).toBe('0');
   });
 
-  it('isActive=false também ignora Enter (onSelect não é chamado)', () => {
+  it('isActive=false também ignora Enter (onSelect não é chamado)', async () => {
     const onSelect = vi.fn();
     const { stdin } = render(<ListHarness itemCount={3} onSelect={onSelect} isActive={false} />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
@@ -161,7 +165,7 @@ describe('TUI: useListNavigation — initialIndex (#31, preservação de seleç�
   it('depois de aplicado, navegar normalmente segue funcionando a partir do initialIndex', async () => {
     const { lastFrame, stdin } = render(<ListHarness itemCount={3} initialIndex={1} />);
     await vi.waitFor(() => expect(lastFrame()).toBe('1'));
-    stdin.write('j');
+    await press(stdin, 'j');
     await vi.waitFor(() => expect(lastFrame()).toBe('2'));
   });
 });
@@ -172,10 +176,10 @@ describe('useListNavigation: paginação (setas horizontais)', () => {
   it('seta direita avança uma página', async () => {
     const { stdin, selected } = renderNav(100, { pageSize: 10 });
 
-    stdin.write(ARROW_RIGHT);
+    await press(stdin, ARROW_RIGHT);
     await vi.waitFor(() => expect(selected()).toBe(10));
 
-    stdin.write(ARROW_RIGHT);
+    await press(stdin, ARROW_RIGHT);
     await vi.waitFor(() => expect(selected()).toBe(20));
   });
 
@@ -183,7 +187,7 @@ describe('useListNavigation: paginação (setas horizontais)', () => {
     const { stdin, selected } = renderNav(100, { pageSize: 10, initialIndex: 50 });
     await vi.waitFor(() => expect(selected()).toBe(50));
 
-    stdin.write(ARROW_LEFT);
+    await press(stdin, ARROW_LEFT);
     await vi.waitFor(() => expect(selected()).toBe(40));
   });
 
@@ -192,10 +196,13 @@ describe('useListNavigation: paginação (setas horizontais)', () => {
   it('para nas bordas em vez de dar a volta', async () => {
     const { stdin, selected } = renderNav(25, { pageSize: 10 });
 
-    stdin.write(ARROW_LEFT);
-    await vi.waitFor(() => expect(selected()).toBe(0));
+    // Assentado por `press`, o 0 já é o efeito da tecla. Antes o `waitFor`
+    // lia o frame inicial (também 0) e a borda esquerda nunca era verificada:
+    // dar a volta para 15 passava, porque as 5 setas à direita param em 24.
+    await press(stdin, ARROW_LEFT);
+    expect(selected()).toBe(0);
 
-    for (let i = 0; i < 5; i += 1) stdin.write(ARROW_RIGHT);
+    for (let i = 0; i < 5; i += 1) await press(stdin, ARROW_RIGHT);
     await vi.waitFor(() => expect(selected()).toBe(24));
   });
 
@@ -203,7 +210,7 @@ describe('useListNavigation: paginação (setas horizontais)', () => {
   it.each([0, -3])('pageSize %i ainda avança ao menos um item', async (pageSize) => {
     const { stdin, selected } = renderNav(10, { pageSize });
 
-    stdin.write(ARROW_RIGHT);
+    await press(stdin, ARROW_RIGHT);
     await vi.waitFor(() => expect(selected()).toBe(1));
   });
 });

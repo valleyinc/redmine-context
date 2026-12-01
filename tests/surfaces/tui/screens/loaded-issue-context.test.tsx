@@ -15,6 +15,7 @@ import {
   LoadedIssueProvider,
   useLoadedIssue,
 } from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
+import { press } from '../helpers/keys.js';
 
 const ISSUE: Issue = {
   id: 55,
@@ -73,7 +74,7 @@ describe('TUI: useLoadedIssue — unitário', () => {
         <Probe />
       </LoadedIssueProvider>,
     );
-    stdin.write('x');
+    await press(stdin, 'x');
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('issue:55 subject:Issue de teste');
     });

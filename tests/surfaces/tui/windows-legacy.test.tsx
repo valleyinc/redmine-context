@@ -61,6 +61,7 @@ import * as loadedIssueModule from '../../../src/surfaces/tui/screens/loaded-iss
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
 import { renderAtWidth, stripAnsi, visibleLineWidths } from './render-at-width.js';
+import { press } from './helpers/keys.js';
 
 const WIDTH = 80;
 
@@ -164,7 +165,7 @@ describe('Windows legado — HomeScreen (lista) em 80 colunas, glyphs ASCII', ()
     const { lastFrame, stdin, cleanup } = renderHome();
     // '/' abre a busca inline — o placeholder "digite para buscar…" só existe nesse
     // estado. Sem abri-lo, o smoke não cobriria o glyph mais central da issue (#84).
-    stdin.write('/');
+    await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
     const frame = lastFrame() ?? '';
     expectNoUnicodeGlyphs(frame);

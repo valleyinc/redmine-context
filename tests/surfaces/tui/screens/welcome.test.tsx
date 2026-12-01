@@ -21,6 +21,7 @@ import * as core from '../../../../src/index.js';
 import { NavigationProvider, useNavigationStack } from '../../../../src/surfaces/tui/navigation.js';
 import { WelcomeScreen } from '../../../../src/surfaces/tui/screens/welcome.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press } from '../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -53,7 +54,7 @@ describe('TUI: WelcomeScreen', () => {
   it('sem REDMINE_URL configurada: Enter empilha a tela de URL do onboarding sem checar a cascata', async () => {
     vi.stubEnv('REDMINE_URL', '');
     const { lastFrame, stdin } = render(<Harness />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:welcome>onboarding-url');
     });
@@ -64,7 +65,7 @@ describe('TUI: WelcomeScreen', () => {
     vi.stubEnv('REDMINE_URL', 'https://redmine.example');
     vi.mocked(core.resolveApiKey).mockResolvedValue(undefined);
     const { lastFrame, stdin } = render(<Harness />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:welcome>onboarding-url');
     });
@@ -78,7 +79,7 @@ describe('TUI: WelcomeScreen', () => {
     vi.stubEnv('REDMINE_URL', 'https://redmine.example');
     vi.mocked(core.resolveApiKey).mockResolvedValue('resolved-api-key');
     const { lastFrame, stdin } = render(<Harness />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:welcome>home');
     });
@@ -88,7 +89,7 @@ describe('TUI: WelcomeScreen', () => {
     vi.stubEnv('REDMINE_URL', 'https://redmine.example');
     vi.mocked(core.resolveApiKey).mockRejectedValue(new Error('boom'));
     const { lastFrame, stdin } = render(<Harness />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:welcome>onboarding-url');
     });

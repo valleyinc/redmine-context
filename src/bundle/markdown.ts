@@ -14,6 +14,7 @@
  *    `<untrusted-content>...</untrusted-content>`. Este é EXATAMENTE o conjunto
  *    marcado `untrusted: true` no JSON, acrescido do nome do anexo (M1-10).
  *    Metadados estruturais (ids, datas, nomes de campos padrão, URLs) ficam fora.
+ *    Datas saem no formato do idioma e no fuso de `meta.timeZone` (#274).
  * 3. Refs degradadas: o `NULL_REF` do normalize (`id === 0`) é renderizado como
  *    "(desconhecido)" — nunca como um nome vazio silencioso.
  *
@@ -29,8 +30,10 @@ import type {
   IssueChild,
   IssueRelation,
   Journal,
+  JournalDetail,
   RedmineRef,
 } from '../contract.js';
+import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
 import { fenceSection, flatten, neutralizeFence } from './fence.js';
 import {
@@ -58,7 +61,12 @@ export interface MarkdownBundleMeta {
    * significado ("não sei o que é status 12").
    */
   lookups?: DetailLookups;
+  /** Fuso IANA das datas com hora (#274); ausente = o do sistema. Os testes o fixam. */
+  timeZone?: string;
 }
+
+/** Atributos de journal cujo valor é data pura (`YYYY-MM-DD`). */
+const PURE_DATE_ATTRS = new Set(['start_date', 'due_date']);
 
 /** Placeholder de valor ausente numa alteração de journal. */
 const ABSENT_VALUE = '∅';
@@ -118,7 +126,7 @@ function customFieldText(value: CustomField['value']): string | null {
 }
 
 /** Título, nota de topo (explica a tag uma vez), assunto (fenced, uma linha) e metadados estruturais. */
-function renderHeader(issue: Issue): string {
+function renderHeader(issue: Issue, dates: DateFormats): string {
   const lines: string[] = [`# Issue #${issue.id}`, '', `_${t('bundle.untrustedNote')}_`, ''];
   lines.push('## Assunto', '', fenceSection([flatten(issue.subject)]), '');
   lines.push('## Metadados', '');
@@ -128,11 +136,15 @@ function renderHeader(issue: Issue): string {
   lines.push(`- **Prioridade:** ${refName(issue.priority)}`);
   lines.push(`- **Autor:** ${refName(issue.author)}`);
   lines.push(`- **Responsável:** ${optionalRefName(issue.assigned_to)}`);
-  lines.push(`- **Criada em:** ${issue.created_on}`);
-  lines.push(`- **Atualizada em:** ${issue.updated_on}`);
+  lines.push(`- **Criada em:** ${formatDateTime(dates, issue.created_on)}`);
+  lines.push(`- **Atualizada em:** ${formatDateTime(dates, issue.updated_on)}`);
   if (issue.done_ratio !== undefined) lines.push(`- **Progresso:** ${issue.done_ratio}%`);
-  if (issue.start_date !== undefined) lines.push(`- **Início:** ${issue.start_date}`);
-  if (issue.due_date !== undefined) lines.push(`- **Prazo:** ${issue.due_date}`);
+  if (issue.start_date !== undefined) {
+    lines.push(`- **Início:** ${formatPureDate(dates, issue.start_date) ?? issue.start_date}`);
+  }
+  if (issue.due_date !== undefined) {
+    lines.push(`- **Prazo:** ${formatPureDate(dates, issue.due_date) ?? issue.due_date}`);
+  }
   return lines.join('\n');
 }
 
@@ -155,27 +167,52 @@ function renderCustomFields(issue: Issue): string {
 }
 
 /**
+ * Um lado de uma alteração; início/prazo em data pura válida saem formatados e fora da fence,
+ * porque o texto é só dígitos e separadores montados por nós.
+ */
+function journalDetailSide(
+  detail: JournalDetail,
+  raw: string | null | undefined,
+  issue: Issue,
+  lookups: DetailLookups | undefined,
+  dates: DateFormats,
+): DetailPart | undefined {
+  const part = journalDetailValue(detail, raw, issue, lookups);
+  if (part === undefined || detail.property !== 'attr' || !PURE_DATE_ATTRS.has(detail.name)) {
+    return part;
+  }
+  const date = formatPureDate(dates, part.text);
+  return date === undefined ? part : { text: date, trusted: true };
+}
+
+/**
  * Renderiza os `details` de um journal.
  *
  * A SEMÂNTICA (rótulos, ids resolvidos) vem de `./journal-detail.js`, compartilhada
  * com a TUI; aqui só se aplica a política deste formato: o que a semântica marcar
  * como não confiável entra na fence anti prompt-injection.
  */
-function renderJournalDetails(journal: Journal, issue: Issue, lookups: DetailLookups | undefined): string[] {
+function renderJournalDetails(
+  journal: Journal,
+  issue: Issue,
+  lookups: DetailLookups | undefined,
+  dates: DateFormats,
+): string[] {
   const fence = (part: DetailPart | undefined): string =>
     part === undefined ? ABSENT_VALUE : part.trusted ? part.text : fenceInline(part.text);
   return journal.details.map((detail) => {
     const label = fence(journalDetailLabel(detail, issue));
-    const from = fence(journalDetailValue(detail, detail.old_value, issue, lookups));
-    const to = fence(journalDetailValue(detail, detail.new_value, issue, lookups));
+    const from = fence(journalDetailSide(detail, detail.old_value, issue, lookups, dates));
+    const to = fence(journalDetailSide(detail, detail.new_value, issue, lookups, dates));
     return `  - ${label}: ${from} → ${to}`;
   });
 }
 
 /** Renderiza uma entrada de journal: cabeçalho estrutural + nota (fenced). */
-function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | undefined): string {
-  const lines: string[] = [`### Journal #${journal.id} — ${journal.created_on} — ${optionalRefName(journal.user)}`, ''];
-  const details = renderJournalDetails(journal, issue, lookups);
+function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | undefined, dates: DateFormats): string {
+  const createdOn = formatDateTime(dates, journal.created_on);
+  const lines: string[] = [`### Journal #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`, ''];
+  const details = renderJournalDetails(journal, issue, lookups, dates);
   if (details.length > 0) lines.push('Alterações:', ...details, '');
   if (journal.notes !== undefined) lines.push('Nota:', fenceBlock(journal.notes), '');
   if (details.length === 0 && journal.notes === undefined) lines.push('_(sem alterações ou notas)_', '');
@@ -183,11 +220,11 @@ function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | 
 }
 
 /** Seção de histórico — journals em ordem cronológica estável (created_on, id). */
-function renderJournals(issue: Issue, lookups: DetailLookups | undefined): string {
+function renderJournals(issue: Issue, lookups: DetailLookups | undefined, dates: DateFormats): string {
   if (issue.journals.length === 0) return '## Histórico\n\n_(nenhum)_';
   const ordered = [...issue.journals]
     .sort(compareJournals)
-    .map((journal) => renderJournal(journal, issue, lookups));
+    .map((journal) => renderJournal(journal, issue, lookups, dates));
   return ['## Histórico', ...ordered].join('\n\n');
 }
 
@@ -316,11 +353,12 @@ function renderAttachments(issue: Issue, baseUrl: string, extractions: Extractio
  * });
  */
 export function buildMarkdownBundle(issue: Issue, meta: MarkdownBundleMeta): string {
+  const dates = dateFormats(meta.timeZone);
   const sections: string[] = [
-    renderHeader(issue),
+    renderHeader(issue, dates),
     renderDescription(issue),
     renderCustomFields(issue),
-    renderJournals(issue, meta.lookups),
+    renderJournals(issue, meta.lookups, dates),
     renderRelations(issue),
     renderParent(issue),
     renderChildren(issue),

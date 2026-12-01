@@ -69,6 +69,8 @@ export interface FetchIssueBundleOptions {
    * não-bloqueio de forma determinística. Só usado quando `cacheFirst` é `true`.
    */
   background?: BackgroundExtractor;
+  /** Fuso IANA das datas com hora no Markdown (#274); ausente = o do sistema. */
+  timeZone?: string;
 }
 
 /** Resultado final: conteúdo serializado pronto para stdout/arquivo. */
@@ -172,6 +174,7 @@ export async function* fetchIssueBundle(
     toolVersion,
     ...(extractions !== undefined ? { extractions } : {}),
     ...(lookups !== undefined ? { lookups } : {}),
+    ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
   };
   const content =
     format === 'json' ? buildJsonBundle(issue, meta).canonical : buildMarkdownBundle(issue, meta);

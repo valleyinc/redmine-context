@@ -79,6 +79,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
 9. **Idioma no core**: catálogo de rótulos próprios em pt-BR, en e es, com o idioma como entrada
    das funções do core. Precedência: variável de ambiente > config > pt-BR. Conteúdo da
    instância não é traduzido.
+   *Datas (M7-05.2, `src/i18n/dates.ts`):* o Markdown mostra as datas no formato do idioma
+   (`30/11/2026 14:05`), via `Intl.DateTimeFormat`, no fuso de `timeZone` (opcional; ausente é o
+   do sistema). Início e prazo são datas puras, formatadas em UTC, sem mudar de dia. Espaço
+   especial do ICU vira espaço comum. O JSON continua em ISO.
 10. **MCP prompts como API pública**: os slash commands vêm de prompts MCP, agnósticos de
     harness, com nomes em inglês e congelados como os das tools (`issue`, `last`, `search`).
     Novo argumento opcional é mudança minor; renomear, remover ou tornar um argumento

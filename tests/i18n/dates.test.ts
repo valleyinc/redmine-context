@@ -55,6 +55,7 @@ describe('i18n: datas no formato do idioma (#274)', () => {
 
   it('data pura inválida ou fora do formato YYYY-MM-DD devolve undefined', () => {
     expect(formatPureDate(utc, '2026-02-30')).toBeUndefined();
+    expect(formatPureDate(utc, '2026-13-45')).toBeUndefined();
     expect(formatPureDate(utc, '30/11/2026')).toBeUndefined();
     expect(formatPureDate(utc, '2026-11-30T14:05:00Z')).toBeUndefined();
     expect(formatPureDate(utc, '')).toBeUndefined();

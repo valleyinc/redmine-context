@@ -29,6 +29,15 @@ describe('i18n: catálogo pt-BR e t()', () => {
     expect(t('bundle.packedBy', { version: '1.0.0' })).toBe('Empacotado por redmine-context v1.0.0.');
   });
 
+  // A palavra e o #id (ou o tipo) vêm juntos do catálogo: a ordem é do idioma, não do código (#266).
+  it('referências do histórico são templates completos', () => {
+    expect(t('bundle.issueRef', { id: 42 })).toBe('issue #42');
+    expect(t('detail.customField', { id: 19 })).toBe('campo #19');
+    expect(t('detail.attachment', { id: 12 })).toBe('Anexo #12');
+    expect(t('detail.attachmentName', { name: 'a.log' })).toBe('Anexo a.log');
+    expect(t('detail.relation', { type: 'blocks' })).toBe('Relação (blocks)');
+  });
+
   it('variável ausente fica literal no texto', () => {
     expect(t('relation.delay')).toBe('atraso: {days}d');
   });

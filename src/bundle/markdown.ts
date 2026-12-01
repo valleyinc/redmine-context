@@ -31,7 +31,8 @@ import type {
   Journal,
   RedmineRef,
 } from '../contract.js';
-import { neutralizeFence } from './fence.js';
+import { t } from '../i18n/index.js';
+import { fenceSection, flatten, neutralizeFence } from './fence.js';
 import {
   journalDetailLabel,
   journalDetailValue,
@@ -78,7 +79,7 @@ const ABSENT_REF = '(nenhum)';
  * @returns Bloco fence pronto para inserção como seção.
  */
 export function fenceBlock(text: string): string {
-  return `<untrusted-content>\n${neutralizeFence(text)}\n</untrusted-content>`;
+  return fenceSection([text]);
 }
 
 /**
@@ -116,9 +117,10 @@ function customFieldText(value: CustomField['value']): string | null {
   return Array.isArray(value) ? value.join(', ') : value;
 }
 
-/** Cabeçalho + assunto (fenced) + metadados estruturais da issue. */
+/** Título, nota de topo (explica a tag uma vez), assunto (fenced, uma linha) e metadados estruturais. */
 function renderHeader(issue: Issue): string {
-  const lines: string[] = [`# Issue #${issue.id}`, '', '## Assunto', '', fenceBlock(issue.subject), ''];
+  const lines: string[] = [`# Issue #${issue.id}`, '', `_${t('bundle.untrustedNote')}_`, ''];
+  lines.push('## Assunto', '', fenceSection([flatten(issue.subject)]), '');
   lines.push('## Metadados', '');
   lines.push(`- **Projeto:** ${refName(issue.project)}`);
   lines.push(`- **Tracker:** ${refName(issue.tracker)}`);
@@ -134,9 +136,9 @@ function renderHeader(issue: Issue): string {
   return lines.join('\n');
 }
 
-/** Seção de descrição (fenced) — placeholder estrutural quando ausente. */
+/** Seção de descrição: um bloco só, com as quebras de linha do próprio texto; placeholder quando ausente. */
 function renderDescription(issue: Issue): string {
-  const body = issue.description === undefined ? '_(sem descrição)_' : fenceBlock(issue.description);
+  const body = issue.description === undefined ? '_(sem descrição)_' : fenceSection([issue.description]);
   return `## Descrição\n\n${body}`;
 }
 

@@ -26,6 +26,12 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    este sanitizado como no item 3) fica fora do bloco. A neutralização de fuga normaliza com
    NFKC e cobre atributos, sinais de menor e maior de largura cheia, entidades HTML e
    caracteres de largura zero.
+   *Exceção (M7-03.1):* um valor que é o único do seu bloco mantém as quebras: a descrição
+   (achatá-la destruiria listas e código) e o texto extraído de anexo. Ali só a fronteira da
+   fence importa, pois uma linha forjada só forja conteúdo que já é não confiável. Valores em
+   blocos com vários deles (custom fields, alterações de journal, relações) passam por
+   `flatten`, que reconhece todo fim de linha (`\r` solto, VT, FF, NEL, LS, PS). O helper
+   `fenceSection` não achata; isso fica com quem chama.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI

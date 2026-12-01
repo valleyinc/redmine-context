@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { neutralizeFence } from '../../src/bundle/fence.js';
+import { fenceSection, flatten, neutralizeFence } from '../../src/bundle/fence.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
 
@@ -94,5 +94,54 @@ describe('neutralizeFence: tempo linear (regressão de ReDoS)', () => {
     const start = performance.now();
     neutralizeFence(input);
     expect(performance.now() - start).toBeLessThan(1000); // folgado para CI; quadrático leva minutos
+  });
+});
+
+describe('fenceSection: um bloco por seção, neutralizado depois de montado (#269)', () => {
+  it('junta as linhas num bloco só, com o nome da tag de sempre', () => {
+    expect(fenceSection(['primeira', 'segunda'])).toBe('<untrusted-content>\nprimeira\nsegunda\n</untrusted-content>');
+  });
+
+  it('com uma linha só equivale ao fenceBlock', () => {
+    expect(fenceSection(['Bug crítico no login'])).toBe(fenceBlock('Bug crítico no login'));
+  });
+
+  // I4 da revisão do #355: valor a valor, 'foo <' + '\n' + '/untrusted-content>' fecharia a fence.
+  it.each(FENCE_SPLIT_PAIRS)('par dividido em duas linhas não fecha a fence: %j + %j', (a, b) => {
+    expect(countFenceTags(fenceSection([a, b]))).toBe(2);
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('matriz: $name', ({ payload }) => {
+    const out = fenceSection(['antes', payload, 'depois']);
+    expect(countFenceTags(out)).toBe(2);
+    expect(out.startsWith('<untrusted-content>\n')).toBe(true);
+    expect(out.endsWith('\n</untrusted-content>')).toBe(true);
+  });
+
+  it.each(LEGIT_TEXTS)('texto legítimo passa intacto: %s', (text) => {
+    expect(fenceSection([text])).toBe(`<untrusted-content>\n${text}\n</untrusted-content>`);
+  });
+});
+
+describe('flatten: um valor externo numa linha só', () => {
+  it.each([
+    ['a\nb', 'a b'],
+    ['a\r\n  b', 'a b'],
+    ['  a  \n\n  b  ', 'a b'],
+    ['sem quebra', 'sem quebra'],
+    ['', ''],
+  ])('%j vira %j', (raw, expected) => {
+    expect(flatten(raw)).toBe(expected);
+  });
+
+  // Todo fim de linha que um parser (CommonMark, Unicode, JS) reconhece — não só o \n.
+  it.each(['\r', '\v', '\f', '\u0085', '\u2028', '\u2029'])('fim de linha %j também achata', (eol) => {
+    expect(flatten(`a${eol}## Metadados${eol}  b`)).toBe('a ## Metadados b');
+  });
+
+  it('é linear: 1 milhão de espaços sem quebra em menos de 100 ms', () => {
+    const start = performance.now();
+    flatten(`a${' '.repeat(1_000_000)}b`);
+    expect(performance.now() - start).toBeLessThan(100);
   });
 });

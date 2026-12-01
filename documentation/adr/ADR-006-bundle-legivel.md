@@ -77,8 +77,8 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    Desvios do texto acima: `>` opcional, `[^<>]`, barras repetidas e `\`, NFKD no lugar de NFKC.
    O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`. O mapa de sósias é PARCIAL
    (letras do nome, barras, traços e espaço já encontrados). Riscos aceitos: sósia fora do mapa,
-   entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e sequências de terminal que não são CSI (OSC
-   `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganam quem lê no terminal. Também é risco
+   entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e
+   sequências de terminal que não são CSI (OSC `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganam quem lê no terminal. Também é risco
    aceito a entidade partida por algo que some numa leitura, nas duas direções: `&lt` + `ESC[` +
    `;untrusted-content` ou `&l` + ZWSP + `t;` (o `;` ou a letra completam a entidade depois que o
    meio some) e a entidade decodificada servindo de parâmetro de CSI (`\u009b&#x3e;m…`). Nenhum
@@ -87,16 +87,31 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
    como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
    decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda
-   pega), e acontece num ponto só por valor: no `fenceSection` (todo texto externo do bloco,
-   não os prefixos nossos), no `oneLine` e no `fenceInline`. Ordem: decodificar → neutralizar →
-   prefixar; o `flatten` e o `quoteLines` rodam antes, no chamador. A ordem é segura porque a
+   pega), e é OPT-IN no ponto de chamada: só o texto do Redmine passa por ela (assunto,
+   descrição, custom fields, notas e alterações de journal, nomes, tipo de relação, nome e
+   descrição do anexo, e assunto, status e responsável na busca), pelo `redmineLine` (decodifica
+   e achata), pelo `oneLine` ou, na descrição e nas notas, direto antes do `quoteLines`. A fence
+   (`fenceSection`, `fenceBlock`, `fenceInline`) não decodifica. O porquê: o texto extraído de
+   anexo não é HTML do Redmine (um `.html` com `&lt;div&gt;` viraria `<div>`), o OOXML já passa
+   pelo `unescapeXml` (decodificar de novo transformaria o `&amp;lt;` do XML em `<`), e a
+   consulta é digitada pelo usuário; nossos textos (`baseUrl`, caminho de artefato, hint) também
+   ficam crus. Esquecer um ponto de chamada é seguro: a entidade sai crua e a detecção dobrada a
+   pega. Ordem: decodificar → achatar/citar → neutralizar → prefixar. A ordem é segura porque a
    entidade que decodifica para fim de linha (`&#10;`, `&NewLine;`, NEL, LS, PS) vira espaço:
-   nenhuma entidade cria linha nova depois do `flatten` ou da citação, e a contagem de `\n` do
-   `fenceSection` não muda. Ficam cruas a entidade sem `;` (`AT&T`, `?a=1&copy=2`), o nome
-   desconhecido e a numérica que não é caractere (`&#0;`, surrogate, acima de U+10FFFF); a
-   detecção da fence continua vendo essas formas. A tabela é a das nomeadas comuns (delimitadores,
-   aspas, espaços, invisíveis, traços, tipografia e as letras acentuadas do Latin-1), separada da
-   tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso dentro do bloco tem `&`.
+   nenhuma entidade cria linha nova, e a contagem de `\n` do `fenceSection` não muda. Ficam cruas
+   a entidade sem `;` (`AT&T`, `?a=1&copy=2`), o nome desconhecido e a numérica que não é
+   caractere (`&#0;`, surrogate, acima de U+10FFFF). Também fica crua a numérica que seria
+   controle (C0, DEL e C1, exceto `&#9;`) ou bidi/invisível (U+00AD, U+061C, U+200B–U+200F,
+   U+202A–U+202E, U+2060–U+2064, U+2066–U+2069, U+FEFF): a entidade não fabrica o ESC que
+   limpa a tela nem o RLO que inverte o texto. As nomeadas de invisível (`shy`, `zwj`, `zwnj`,
+   `ZeroWidthSpace`, `NoBreak`) saem da tabela pelo mesmo motivo. A tabela é a das nomeadas
+   comuns (delimitadores, aspas, espaços, traços, tipografia e os acentos do português e do
+   espanhol), separada da tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso
+   dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida
+   por janela. Riscos aceitos: a descrição e as notas decodificam também dentro de bloco de
+   código (`<pre>`, `@...@`), onde o Redmine mostraria a entidade literal (#373); e o controle,
+   o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são uma classe à parte,
+   que esta decisão não trata (#372).
 3. **Dois níveis de confiança**: nomes de enumerações que só o admin define (status, tracker,
    prioridade) podem ficar fora da fence. Nomes que usuários ou gerentes editam (usuário,
    projeto, versão, categoria, custom field) passam por sanitização (uma linha, sem caracteres

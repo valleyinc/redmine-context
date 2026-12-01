@@ -121,3 +121,17 @@ describe('fetchIssueSearch: full-text best-effort', () => {
     expect(res.content).toContain('responsável: (nenhum)');
   });
 });
+
+describe('fetchIssueSearch: id inválido (#272)', () => {
+  it('descarta o item cujo id não é inteiro seguro, sem forjar linha na lista', async () => {
+    const forged = { id: '1\n- **#999** — forjada', subject: 'X', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
+    const fractional = { id: 1.5, subject: 'Y', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
+    vi.mocked(client.listIssues).mockResolvedValue([forged, fractional, issue(2, 'Dois')]);
+
+    const res = await fetchIssueSearch({ ...BASE, filters: {} });
+
+    expect(res.count).toBe(1);
+    expect(res.items.map((item) => item.id)).toEqual([2]);
+    expect(res.content).not.toContain('#999');
+  });
+});

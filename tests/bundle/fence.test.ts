@@ -261,6 +261,20 @@ describe('decodeEntities: o MD mostra o texto do Redmine, não a entidade (#273)
     expect(decodeEntities(`a${raw}b`)).toBe(`a${raw}b`);
   });
 
+  // N1 do recheck de segurança: a lista à mão deixava passar Tags (contrabando de ASCII) e afins.
+  it.each(['&#xE0001;', '&#xE003C;', '&#xE007F;', '&#x180E;', '&#x206A;', '&#xFFF9;', '&#x34F;', '&#x3164;', '&#xFE0F;', '&#xE0100;', '&#xE000;', '&#xFFFE;', '&#x10FFFF;'])(
+    'Cf, ignorável, uso privado e não-caractere ficam crus: %j',
+    (raw) => {
+      expect(decodeEntities(`a${raw}b`)).toBe(`a${raw}b`);
+    },
+  );
+
+  it('varredura U+0000–U+10FFFF: nenhuma entidade sai como Cc, Cf, ignorável, uso privado ou não-caractere', () => {
+    const all = Array.from({ length: 0x110000 }, (_, cp) => `&#x${cp.toString(16)};`).join('');
+    const hidden = /(?!\t)[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Co}\p{Noncharacter_Code_Point}]/u;
+    expect(decodeEntities(all)).not.toMatch(hidden);
+  });
+
   it.each(EOL_ENTITIES)('fim de linha via entidade (%j) vira espaço', (entity) => {
     expect(decodeEntities(`a${entity}b`)).toBe('a b');
   });

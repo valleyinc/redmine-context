@@ -25,6 +25,7 @@ export const ptBR = {
   'field.doneRatio': 'Progresso',
   'field.startDate': 'Início',
   'field.dueDate': 'Prazo',
+  'field.timeZone': 'Fuso', // fuso IANA das datas com hora do bundle
   'field.estimatedHours': 'Estimativa',
   'field.isPrivate': 'Privada',
   'detail.customField': 'campo', // campo #19, quando o id não resolve para nome

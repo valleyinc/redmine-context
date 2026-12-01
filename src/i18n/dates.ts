@@ -17,7 +17,7 @@ export interface DateFormats {
 }
 
 const PURE_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const SPECIAL_SPACES = /[  ]/g;
+const SPECIAL_SPACES = /[\u00a0\u202f]/g;
 
 /**
  * Monta os formatadores de data de um idioma e fuso.

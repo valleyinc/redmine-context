@@ -6,8 +6,8 @@
  *
  * 1. Determinismo: coleções recebem a ordenação estável DECLARADA — reutilizada
  *    de `./json.ts` ({@link compareJournals}, {@link byId}) sem duplicar a regra.
- *    Dois bundles do mesmo estado são byte-idênticos; não há `generated_at` no
- *    corpo (o timestamp vive apenas no envelope do JSON, #15).
+ *    Dois bundles do mesmo estado são byte-idênticos para o mesmo fuso; não há
+ *    `generated_at` no corpo (o timestamp vive apenas no envelope do JSON, #15).
  * 2. Anti prompt-injection: TODO conteúdo textual derivado do Redmine (subject,
  *    descrição, notas de journal, valores de custom field, nomes e descrições de
  *    anexo, subjects de filhos) é isolado dentro de fences
@@ -138,6 +138,8 @@ function renderHeader(issue: Issue, dates: DateFormats): string {
   lines.push(`- **Responsável:** ${optionalRefName(issue.assigned_to)}`);
   lines.push(`- **Criada em:** ${formatDateTime(dates, issue.created_on)}`);
   lines.push(`- **Atualizada em:** ${formatDateTime(dates, issue.updated_on)}`);
+  // As horas não levam offset: o fuso é declarado uma vez, para o leitor saber em que hora está.
+  lines.push(`- **${t('field.timeZone')}:** ${dates.time.resolvedOptions().timeZone}`);
   if (issue.done_ratio !== undefined) lines.push(`- **Progresso:** ${issue.done_ratio}%`);
   if (issue.start_date !== undefined) {
     lines.push(`- **Início:** ${formatPureDate(dates, issue.start_date) ?? issue.start_date}`);

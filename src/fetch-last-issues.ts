@@ -28,6 +28,7 @@ import { createHttpClient, listIssues } from './client/index.js';
 import type { QueryParams } from './client/index.js';
 import type { CoreEvent, ProgressEvent, Result } from './contract.js';
 import { fetchIssueBundle, type BundleFormat } from './fetch-issue-bundle.js';
+import { dateFormats } from './i18n/dates.js';
 
 /** Critério de ordenação aceito por {@link fetchLastIssues}. */
 export type LastIssuesOrder = 'updated' | 'created' | 'priority';
@@ -84,6 +85,11 @@ export interface FetchLastIssuesOptions {
   cacheFirst?: boolean | undefined;
   /** Raiz do cache em disco repassada a `fetchIssueBundle`. */
   cacheDir?: string | undefined;
+  /**
+   * Fuso IANA das datas no Markdown, repassado a `fetchIssueBundle` (#274); ausente = o do sistema.
+   * @throws {RangeError} Fuso desconhecido, antes de qualquer request.
+   */
+  timeZone?: string | undefined;
 }
 
 /** Resultado final: bundles das últimas issues, prontos para stdout/CallToolResult. */
@@ -122,6 +128,7 @@ function clampCount(count: number | undefined): number {
  *   com o {@link LastIssuesResult}.
  * @throws {RedmineAuthError} Em 401 (propagado do client).
  * @throws {RedmineHttpError} Em outros status ≥ 400.
+ * @throws {RangeError} Em `timeZone` desconhecido, antes de qualquer request.
  * @throws {Error} Em falha de rede/TLS/JSON inválido.
  * @example
  * for await (const event of fetchLastIssues({ ...creds, order: 'priority', format: 'md' })) {
@@ -132,6 +139,7 @@ export async function* fetchLastIssues(
   options: FetchLastIssuesOptions,
 ): AsyncIterable<CoreEvent<LastIssuesResult>> {
   const { baseUrl, apiKey, format, toolVersion, insecure = false } = options;
+  dateFormats(options.timeZone); // fuso inválido lança RangeError aqui, antes de listar
   const order = options.order ?? LAST_DEFAULT_ORDER;
   const count = clampCount(options.count);
 
@@ -166,6 +174,7 @@ export async function* fetchLastIssues(
       extractAttachments: options.extractAttachments ?? false,
       ...(options.cacheFirst !== undefined ? { cacheFirst: options.cacheFirst } : {}),
       ...(options.cacheDir !== undefined ? { cacheDir: options.cacheDir } : {}),
+      ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
     })) {
       if (event.kind === 'progress') {
         yield event;

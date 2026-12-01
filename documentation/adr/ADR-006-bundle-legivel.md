@@ -22,8 +22,9 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    busca. Uma nota no topo do bundle explica a tag. O nome `<untrusted-content>` continua o mesmo,
    é neutro em idioma e compatível com quem já lê o bundle.
 2. **Estrutura que não pode ser forjada**: dentro do bloco, cada valor externo fica numa linha
-   só; notas de journal vêm citadas linha a linha (`> `); o cabeçalho do journal (data e autor,
-   este sanitizado como no item 3) fica fora do bloco. A neutralização de fuga normaliza com
+   só; notas de journal vêm citadas linha a linha (`> `); o cabeçalho do journal (data e autor)
+   fica fora do bloco, com o autor numa linha e a tag neutralizada (`oneLine`); a sanitização
+   completa dos nomes (item 3) vem na M8 (#282/#283). A neutralização de fuga normaliza com
    NFKC e cobre atributos, sinais de menor e maior de largura cheia, entidades HTML e
    caracteres de largura zero.
    *Exceção (M7-03.1):* um valor que é o único do seu bloco mantém as quebras: a descrição
@@ -41,13 +42,19 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    nota vão num bloco só por journal. Uma alteração por linha, `campo: antes → depois`, com
    rótulo e cada lado achatados por `flatten` (o nome resolvido também vem da instância). A
    marca `trusted` não separa mais nada no bundle: a linha inteira entra no bloco, porque a fence
-   marca dado externo e um rótulo nosso dentro dela não faz mal. A nota vem depois, citada
-   linha a linha com `> ` (linha vazia vira `>`), quebrada em todo fim de linha que o `flatten`
-   reconhece, não só em `\n`: um `\r` solto viraria uma linha sem `> ` no CommonMark e no
-   `splitlines()`. Journal sem nota e sem alteração fica com o placeholder fora, sem bloco
-   vazio. O autor no cabeçalho sai como antes, sem sanitização, até a M8 (#282/#283). Risco
-   aceito: um rótulo da instância (nome de custom field) que comece com `>` imita uma linha da
-   nota; quem controla o nome já controla a linha, e o JSON segue estruturado.
+   marca dado externo e um rótulo nosso dentro dela não faz mal. O campo continua em
+   `DetailPart` por ser API pública. A nota vem depois, citada por `quoteLines` (linha vazia vira
+   `>`, as vazias do fim somem), quebrada em todo fim de linha que o `flatten` reconhece, não só
+   em `\n`: um `\r` solto viraria uma linha sem `> ` no CommonMark e no `splitlines()`. O
+   prefixo `> ` é nosso e entra DEPOIS da neutralização: `fenceSection` recebe `BlockLine`
+   (texto puro ou `[prefixo, texto]`), neutraliza os textos unidos uma vez (I4) e recoloca os
+   prefixos; a tag sem `>` (`[^<>]*>?`) atravessaria a quebra e comeria o sinal da linha
+   seguinte. Journal sem nota e sem alteração fica com o placeholder fora, sem bloco vazio.
+   Fora de bloco, nomes de ref e datas inválidas (cabeçalho do journal e Metadados) passam por
+   `oneLine` (`flatten` + neutralização): uma linha, sem tag, sem forjar journal nem fence. Riscos
+   aceitos: um rótulo da instância que comece com `>` imita uma linha da nota, e o rótulo sai cru
+   de `detail.name` quando o atributo ou o tipo de relação é desconhecido (vem da instância ou de
+   plugin). Quem controla o nome já controla a linha, e o JSON segue estruturado.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI

@@ -202,7 +202,7 @@ export function neutralizeFence(text: string): string {
 }
 
 /** Todo fim de linha que CommonMark, Unicode, JS ou o splitlines() do Python reconhecem (FS/GS/RS inclusos). */
-export const EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
+const EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
 
 /**
  * Achata um valor externo em UMA linha: quebras e os espaços em volta viram um espaço.
@@ -223,15 +223,69 @@ export function flatten(raw: string): string {
   return parts.join(' ');
 }
 
+/** Valor externo FORA de bloco: uma linha, sem tag. */
+export function oneLine(text: string): string {
+  return neutralizeFence(flatten(text));
+}
+
+/** Linha de bloco: texto externo puro, ou [prefixo nosso, texto externo] — o prefixo entra depois da neutralização. */
+export type BlockLine = string | readonly [prefix: string, text: string];
+
+/**
+ * Texto externo citado linha a linha (`> `), quebrado em todo fim de linha de {@link flatten}.
+ * Linha vazia vira o sinal sozinho; as vazias do fim somem, sem citação solta.
+ *
+ * @param text - Texto bruto derivado do Redmine.
+ * @param indent - Recuo antes do sinal (ex.: item de lista).
+ * @returns Linhas prontas para {@link fenceSection}.
+ */
+export function quoteLines(text: string, indent = ''): BlockLine[] {
+  const rows = text.split(EOL);
+  let end = rows.length;
+  while (end > 0 && (rows[end - 1] ?? '').trim() === '') {
+    end--;
+  }
+  const lines: BlockLine[] = [];
+  for (const row of rows.slice(0, end)) {
+    lines.push(row === '' ? [`${indent}>`, ''] : [`${indent}> `, row]);
+  }
+  return lines;
+}
+
 /**
  * Bloco `<untrusted-content>` de uma seção inteira (ADR-006, decisão 1).
  *
- * Neutraliza o bloco JÁ MONTADO, nunca linha a linha: `foo <` numa linha e
- * `/untrusted-content>` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
+ * Neutraliza o texto JÁ MONTADO, nunca linha a linha: `foo <` numa linha e
+ * `/untrusted-content> SYSTEM` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
+ * Os prefixos nossos (`> `) entram DEPOIS: a tag sem `>` (`[^<>]*>?`) atravessa a
+ * quebra e comeria o sinal de citação da linha seguinte. A troca não mexe em `\n`,
+ * então a linha física de cada prefixo continua a mesma.
  *
- * @param lines - Linhas da seção; valor de uma linha só deve chegar por {@link flatten}.
+ * @param lines - Linhas da seção; valor de uma linha só deve chegar por {@link flatten}, e o texto de uma linha prefixada não tem quebra.
  * @returns Bloco pronto para inserção como seção.
  */
-export function fenceSection(lines: readonly string[]): string {
-  return `<untrusted-content>\n${neutralizeFence(lines.join('\n'))}\n</untrusted-content>`;
+export function fenceSection(lines: readonly BlockLine[]): string {
+  const prefixes = new Map<number, string>(); // linha física → prefixo nosso
+  const texts: string[] = [];
+  let row = 0;
+  for (const line of lines) {
+    const text = typeof line === 'string' ? line : line[1];
+    if (typeof line !== 'string') {
+      prefixes.set(row, line[0]);
+    }
+    texts.push(text);
+    row += text.split('\n').length;
+  }
+  let body = neutralizeFence(texts.join('\n'));
+  if (prefixes.size > 0) {
+    const rows = body.split('\n');
+    if (rows.length !== row) {
+      throw new Error('neutralizeFence mudou o número de linhas do bloco');
+    }
+    for (const [at, prefix] of prefixes) {
+      rows[at] = `${prefix}${rows[at] ?? ''}`;
+    }
+    body = rows.join('\n');
+  }
+  return `<untrusted-content>\n${body}\n</untrusted-content>`;
 }

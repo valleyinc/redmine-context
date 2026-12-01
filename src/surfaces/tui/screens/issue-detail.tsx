@@ -218,9 +218,8 @@ function buildContentRows(
       // Details resumidos: `campo: antigo → novo`, sempre em muted. Rótulos e
       // ids vêm da MESMA semântica do bundle (`journalDetailLabel`/`Value` do
       // core) — sem ela a tela mostrava o cru do Redmine (`status_id: 12 → 7`,
-      // custom field pelo id). A marca `trusted` das partes não se aplica aqui:
-      // ela existe para a fence anti prompt-injection do bundle, e esta tela é
-      // interface, não prompt.
+      // custom field pelo id). Só `text` importa aqui: esta tela é interface, não
+      // prompt.
       journal.details.forEach((detail, index) => {
         const label = journalDetailLabel(detail, issue).text;
         // Valores de campo TEXTO (descrição/assunto) trazem o conteúdo inteiro:

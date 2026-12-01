@@ -3,13 +3,11 @@
  * login por usuário/senha e colar api_key via `useListNavigation` (M2-04):
  * setas/`j`/`k` navegam, Enter confirma. Escrito ANTES da implementação
  * (TDD).
+ *
+ * As teclas passam por `press` (`../../helpers/keys.ts`), que só devolve com
+ * o React assentado: o Enter acha o `useInput` já reassinado com o item
+ * movido pela seta (#357).
  */
-// Um tick de macrotask: o useInput do Ink resubscreve num efeito pós-commit;
-// escrever ENTER antes disso perde o evento.
-async function tick(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-}
 import { Text } from 'ink';
 import { render as inkRender } from 'ink-testing-library';
 
@@ -28,6 +26,7 @@ import { NavigationProvider, useNavigationStack } from '../../../../../src/surfa
 import { OnboardingProvider } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { OnboardingModeScreen } from '../../../../../src/surfaces/tui/screens/onboarding/mode.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
+import { press } from '../../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo da sequência CSI da seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -72,7 +71,7 @@ describe('TUI: OnboardingModeScreen', () => {
   it('seta para baixo move a seleção (frame muda)', async () => {
     const { lastFrame, stdin } = render(<ModeHarness />);
     const before = lastFrame() ?? '';
-    stdin.write(ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => {
       expect(lastFrame()).not.toBe(before);
     });
@@ -81,7 +80,7 @@ describe('TUI: OnboardingModeScreen', () => {
   it('Enter em "usuário e senha" (item inicial) avança para a tela de login e chama o callback', async () => {
     const onModeSelect = vi.fn();
     const { lastFrame, stdin } = render(<ModeHarness onModeSelect={onModeSelect} />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:onboarding-mode>onboarding-login');
     });
@@ -91,12 +90,8 @@ describe('TUI: OnboardingModeScreen', () => {
   it('Enter em "colar api_key" grava o modo, chama o callback e avança para a tela de api_key (#28)', async () => {
     const onModeSelect = vi.fn();
     const { lastFrame, stdin } = render(<ModeHarness onModeSelect={onModeSelect} />);
-    stdin.write(ARROW_DOWN);
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-    await tick();
-    stdin.write(ENTER);
+    await press(stdin, ARROW_DOWN);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(onModeSelect).toHaveBeenCalledWith('api-key');
     });

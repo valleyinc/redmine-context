@@ -27,6 +27,7 @@ import {
 } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { OnboardingSuccessScreen } from '../../../../../src/surfaces/tui/screens/onboarding/success.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
+import { press } from '../../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -83,7 +84,7 @@ describe('TUI: OnboardingSuccessScreen', () => {
     const { lastFrame, stdin } = render(<SuccessHarness user={USER} />);
     expect(lastFrame()).toContain('stack:onboarding-success');
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:home');
     });

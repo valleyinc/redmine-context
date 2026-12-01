@@ -2,6 +2,9 @@
  * Testes da tela de onboarding "Colar api_key" (#28) — campo único mascarado
  * (nunca ecoa a key em texto); ao confirmar, valida via `callbacks.onApiKeySubmit`
  * ANTES de navegar para a splash. Escrito ANTES da implementação (TDD).
+ *
+ * A key entra por `typeText` (espera o campo ativo) e o Enter por `press`, que
+ * só devolve com o React assentado (`../../helpers/keys.ts`, #357).
  */
 import { Text } from 'ink';
 import { render as inkRender } from 'ink-testing-library';
@@ -18,6 +21,7 @@ function render(tree: Parameters<typeof inkRender>[0]): ReturnType<typeof inkRen
   return instance;
 }
 
+import { resetTypingGuard } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { NavigationProvider, useNavigationStack } from '../../../../../src/surfaces/tui/navigation.js';
 import type { ScreenName } from '../../../../../src/surfaces/tui/screen.js';
 import {
@@ -27,6 +31,7 @@ import {
 } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { OnboardingApiKeyScreen } from '../../../../../src/surfaces/tui/screens/onboarding/api-key.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
+import { press, typeText } from '../../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -105,8 +110,11 @@ function ReAuthApiKeyHarness({
   );
 }
 
+// `typeText` espera `isTyping()`: um campo de um teste anterior deixaria a
+// guarda ligada e a espera passaria sem o campo deste teste.
 afterEach(() => {
   while (INSTANCES.length > 0) INSTANCES.pop()?.unmount();
+  resetTypingGuard();
 });
 
 describe('TUI: OnboardingApiKeyScreen', () => {
@@ -114,7 +122,7 @@ describe('TUI: OnboardingApiKeyScreen', () => {
     const { lastFrame, stdin } = render(
       <ApiKeyHarness onApiKeySubmit={() => new Promise(() => {})} />,
     );
-    stdin.write(PASTED_KEY);
+    await typeText(stdin, PASTED_KEY);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('•'.repeat(PASTED_KEY.length));
     });
@@ -124,9 +132,9 @@ describe('TUI: OnboardingApiKeyScreen', () => {
   it('Enter chama onApiKeySubmit com a key digitada e mostra o spinner de validação', async () => {
     const onApiKeySubmit = vi.fn(() => new Promise<OnboardingLoginOutcome>(() => {}));
     const { lastFrame, stdin } = render(<ApiKeyHarness onApiKeySubmit={onApiKeySubmit} />);
-    stdin.write(PASTED_KEY);
+    await typeText(stdin, PASTED_KEY);
     await vi.waitFor(() => expect(lastFrame()).toContain('•'.repeat(PASTED_KEY.length)));
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(onApiKeySubmit).toHaveBeenCalledWith(PASTED_KEY);
     });
@@ -143,9 +151,9 @@ describe('TUI: OnboardingApiKeyScreen', () => {
       }),
     );
     const { lastFrame, stdin } = render(<ApiKeyHarness onApiKeySubmit={onApiKeySubmit} />);
-    stdin.write(PASTED_KEY);
+    await typeText(stdin, PASTED_KEY);
     await vi.waitFor(() => expect(lastFrame()).toContain('•'.repeat(PASTED_KEY.length)));
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('stack:onboarding-success');
     });
@@ -160,9 +168,9 @@ describe('TUI: OnboardingApiKeyScreen', () => {
       }),
     );
     const { lastFrame, stdin } = render(<ReAuthApiKeyHarness onApiKeySubmit={onApiKeySubmit} retry={retry} />);
-    stdin.write(PASTED_KEY);
+    await typeText(stdin, PASTED_KEY);
     await vi.waitFor(() => expect(lastFrame()).toContain('•'.repeat(PASTED_KEY.length)));
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     // Reason: "stack:about" também é PREFIXO de "stack:about>onboarding-api-key"
     // — casa a linha inteira (fim de linha) para não passar antes do popTo.
     await vi.waitFor(() => {
@@ -186,9 +194,9 @@ describe('TUI: OnboardingApiKeyScreen', () => {
       }),
     );
     const { lastFrame, stdin } = render(<ApiKeyHarness onApiKeySubmit={onApiKeySubmit} />);
-    stdin.write(PASTED_KEY);
+    await typeText(stdin, PASTED_KEY);
     await vi.waitFor(() => expect(lastFrame()).toContain('•'.repeat(PASTED_KEY.length)));
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('inválida ou expirada');
     });

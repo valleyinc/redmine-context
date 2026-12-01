@@ -20,59 +20,27 @@ function render(tree: Parameters<typeof inkRender>[0]): ReturnType<typeof inkRen
 }
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { isTyping } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
+import { resetTypingGuard } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { NavigationProvider, useNavigationStack } from '../../../../../src/surfaces/tui/navigation.js';
 import { OnboardingProvider } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { OnboardingUrlScreen, URL_PLACEHOLDER } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
+import { press, typeText } from '../../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
 
 /**
- * Confirma com Enter de forma DETERMINÍSTICA: o `useInput()` do Ink resubscreve
- * seu listener num efeito passivo, um tick DEPOIS do commit que renderiza o
- * campo — então um único Enter enviado logo após a digitação pode cair numa
- * janela sem listener e se perder (flake real observado no `windows-latest`,
- * issue #186). Aqui reenviamos Enter a CADA poll até `done(frame)` valer.
- *
- * É seguro reenviar: a tela de URL é idempotente sob Enter — revalida a MESMA
- * URL (mesma transição no caso válido; mesma mensagem de erro no inválido), e
- * paramos de enviar assim que a condição-alvo aparece.
- *
- * @param stdin - Stdin do harness de teste (ink-testing-library).
- * @param lastFrame - Leitor do último frame renderizado.
- * @param done - Predicado sobre o frame que sinaliza a condição-alvo.
- */
-async function submitEnterUntil(
-  stdin: { write(data: string): void },
-  lastFrame: () => string | undefined,
-  done: (frame: string) => boolean,
-): Promise<void> {
-  await vi.waitFor(
-    () => {
-      const frame = lastFrame() ?? '';
-      if (done(frame)) return;
-      stdin.write(ENTER);
-      throw new Error(`condição não atingida ainda: ${frame.slice(0, 60)}`);
-    },
-    { timeout: 3000, interval: 40 },
-  );
-}
-
-/**
- * Digita `text` no campo e espera o VALOR aparecer. Antes, espera o campo
- * ficar ativo: o frame sai no render, mas o `useInput` do campo só entra nos
- * efeitos pós-commit e, sob carga, a tecla escrita antes se perde (#350). Sem o
- * placeholder no frame, o texto achado é o valor, não o placeholder.
+ * Digita `text` no campo (`typeText` espera o campo ativo) e espera o VALOR
+ * aparecer. Sem o placeholder no frame, o texto achado é o valor, não o
+ * placeholder — que também começa com "https://redmine.".
  */
 async function typeUrl(
   stdin: { write: (data: string) => void },
   lastFrame: () => string | undefined,
   text: string,
 ): Promise<void> {
-  await vi.waitFor(() => expect(isTyping()).toBe(true));
-  stdin.write(text);
+  await typeText(stdin, text);
   await vi.waitFor(() => {
     expect(lastFrame()).toContain(text);
     expect(lastFrame()).not.toContain(URL_PLACEHOLDER);
@@ -101,8 +69,11 @@ function UrlHarness({ onUrlSubmit }: { onUrlSubmit?: (url: string) => void }) {
   );
 }
 
+// `typeText` espera `isTyping()`: um campo de um teste anterior deixaria a
+// guarda ligada e a espera passaria sem o campo deste teste.
 afterEach(() => {
   while (INSTANCES.length > 0) INSTANCES.pop()?.unmount();
+  resetTypingGuard();
 });
 
 describe('TUI: OnboardingUrlScreen', () => {
@@ -125,15 +96,20 @@ describe('TUI: OnboardingUrlScreen', () => {
     const onUrlSubmit = vi.fn();
     const { lastFrame, stdin } = render(<UrlHarness onUrlSubmit={onUrlSubmit} />);
     await typeUrl(stdin, lastFrame, 'https://redmine.acme');
-    await submitEnterUntil(stdin, lastFrame, (f) => f.includes('stack:onboarding-url>onboarding-mode'));
+    // `typeText` devolveu com o campo assentado: um Enter basta (o reenvio
+    // do #186 cobria a janela antes da reassinatura do `useInput`).
+    await press(stdin, ENTER);
+    await vi.waitFor(() => expect(lastFrame()).toContain('stack:onboarding-url>onboarding-mode'));
     expect(onUrlSubmit).toHaveBeenCalledWith('https://redmine.acme');
+    expect(onUrlSubmit).toHaveBeenCalledOnce();
   });
 
   it('http:// é recusado com mensagem acionável quando REDMINE_INSECURE não está definida', async () => {
     delete process.env.REDMINE_INSECURE;
     const { lastFrame, stdin } = render(<UrlHarness />);
     await typeUrl(stdin, lastFrame, 'http://redmine.example');
-    await submitEnterUntil(stdin, lastFrame, (f) => f.includes('TLS é obrigatório'));
+    await press(stdin, ENTER);
+    await vi.waitFor(() => expect(lastFrame()).toContain('TLS é obrigatório'));
     expect(lastFrame()).toContain('stack:onboarding-url');
     expect(lastFrame()).not.toContain('onboarding-mode');
   });
@@ -142,14 +118,18 @@ describe('TUI: OnboardingUrlScreen', () => {
     process.env.REDMINE_INSECURE = '1';
     const { lastFrame, stdin } = render(<UrlHarness />);
     await typeUrl(stdin, lastFrame, 'http://redmine.example');
-    await submitEnterUntil(stdin, lastFrame, (f) => f.includes('stack:onboarding-url>onboarding-mode'));
+    await press(stdin, ENTER);
+    await vi.waitFor(() => expect(lastFrame()).toContain('stack:onboarding-url>onboarding-mode'));
     expect(lastFrame()).toContain('AVISO');
   });
 
   it('URL sem esquema é recusada com mensagem acionável (não avança)', async () => {
     const { lastFrame, stdin } = render(<UrlHarness />);
     await typeUrl(stdin, lastFrame, 'redmine.acme');
-    await submitEnterUntil(stdin, lastFrame, (f) => f.includes('https://'));
+    await press(stdin, ENTER);
+    // A mensagem inteira, não só "https://": qualquer dica com o esquema no
+    // frame faria o teste passar sem o Enter ter sido tratado.
+    await vi.waitFor(() => expect(lastFrame()).toContain('Informe uma URL começando com https://'));
     expect(lastFrame()).toContain('stack:onboarding-url');
     expect(lastFrame()).not.toContain('onboarding-mode');
   });

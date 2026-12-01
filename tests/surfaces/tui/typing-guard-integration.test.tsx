@@ -21,10 +21,10 @@
  * Antes de digitar, espera o campo ficar ativo (`isTyping()`): o frame sai no
  * render, mas o `useInput` do campo e a guarda só entram nos efeitos
  * pós-commit — sob carga, teclas escritas antes se perdiam (#350). Depois, uma
- * tecla por vez + `waitFor` do valor no frame entre elas (mesma razão
- * documentada em `./app.test.tsx`). Além disso,
- * uma string escrita de uma vez chegaria como um ÚNICO `input` (colagem), que
- * não é o caso testado aqui — o bug é a tecla ISOLADA.
+ * tecla por vez por `press` (`./helpers/keys.ts`, #357), que só devolve com o
+ * React assentado, + `waitFor` do valor no frame. Uma string escrita de uma vez
+ * chegaria como um ÚNICO `input` (colagem), que não é o caso testado aqui — o
+ * bug é a tecla ISOLADA.
  */
 import { cleanup, render } from 'ink-testing-library';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -32,6 +32,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../../src/surfaces/tui/app.js';
 import { isTyping, resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { URL_PLACEHOLDER } from '../../../src/surfaces/tui/screens/onboarding/url.js';
+import { press, typeText } from './helpers/keys.js';
 
 afterEach(() => {
   cleanup();
@@ -42,18 +43,14 @@ afterEach(() => {
 /** Enter (CR) — o `key.return` da welcome. */
 const ENTER = '\r';
 
-
 /** Leva o `<App />` real da welcome até a tela de URL do onboarding. */
 async function renderOnboardingUrl() {
   vi.stubEnv('REDMINE_URL', '');
   const instance = render(<App />);
-  instance.stdin.write(ENTER);
+  await press(instance.stdin, ENTER);
   await vi.waitFor(() => {
     expect(instance.lastFrame()).toContain('URL do Redmine');
   });
-  // O frame sai no render; o `useInput` do campo e a guarda só entram nos
-  // efeitos pós-commit. Sob carga, teclas escritas nessa janela se perdem (#350).
-  await vi.waitFor(() => expect(isTyping()).toBe(true));
   return instance;
 }
 
@@ -67,7 +64,8 @@ async function type(
 ): Promise<void> {
   let typed = '';
   for (const char of text) {
-    instance.stdin.write(char);
+    // `typeText` espera o campo ativo (`isTyping()`) antes de cada tecla.
+    await typeText(instance.stdin, char);
     typed += char;
     // Espera o texto chegar ao campo antes da próxima tecla (um intervalo fixo
     // falhava sob carga, #350). Sem o placeholder no frame, o texto achado é o
@@ -103,7 +101,7 @@ describe('guarda de digitação: TextInput ativo ↔ atalho global de sair (#198
     // Welcome não tem campo de texto — `q` ali continua sendo atalho.
     expect(isTyping()).toBe(false);
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => expect(lastFrame()).toContain('URL do Redmine'));
     await vi.waitFor(() => expect(isTyping()).toBe(true));
   });

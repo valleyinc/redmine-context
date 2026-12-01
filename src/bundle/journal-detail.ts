@@ -20,6 +20,7 @@
 
 import type { Issue, JournalDetail, RedmineRef } from '../contract.js';
 import { t, type MessageKey } from '../i18n/index.js';
+import { flatten } from './fence.js';
 
 /**
  * Dicionários `id → nome` para resolver os ids HISTÓRICOS de um journal.
@@ -148,24 +149,6 @@ const RELATION_TYPES = new Set([
  */
 function idToken(raw: string): string | undefined {
   return /^\d+$/.test(raw) ? raw : undefined;
-}
-
-/**
- * Achata um valor de alteração em UMA linha.
- *
- * Editar a descrição de uma issue guarda o texto INTEIRO — com quebras de linha
- * — nos dois lados do detail. Um resumo de alteração é, por definição, de uma
- * linha: no bundle o valor multi-linha quebra o formato `- campo: antes → depois`
- * (e escapa visualmente da fence); na TUI vira várias linhas de tela, furando a
- * conta do viewport, que assume um item por linha.
- *
- * O conteúdo completo continua disponível na seção Descrição do bundle.
- *
- * @param raw - Valor bruto do detail.
- * @returns O mesmo texto com quebras e espaços repetidos colapsados.
- */
-function flatten(raw: string): string {
-  return raw.replace(/\s*\r?\n\s*/g, ' ').trim();
 }
 
 /**

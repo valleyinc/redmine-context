@@ -200,3 +200,30 @@ export function neutralizeFence(text: string): string {
   if (out === text || !HAS_INVISIBLE.test(text) || swapDelimiters(out) === out) return out;
   return swapDelimiters(text.replace(ESC_OR_C1, '\u241B'));
 }
+
+/**
+ * Achata um valor externo em UMA linha: quebras e os espaços em volta viram um espaço.
+ *
+ * Dentro de um bloco de seção cada valor ocupa uma linha (ADR-006, decisão 2), então
+ * um valor multi-linha não forja outra linha do bloco; no histórico, a descrição
+ * editada inteira não quebra o `campo: antes → depois` nem a conta de uma linha por item do viewport da TUI.
+ *
+ * @param raw - Valor bruto derivado do Redmine.
+ * @returns O mesmo texto numa linha, sem espaço nas pontas.
+ */
+export function flatten(raw: string): string {
+  return raw.replace(/\s*\r?\n\s*/g, ' ').trim();
+}
+
+/**
+ * Bloco `<untrusted-content>` de uma seção inteira (ADR-006, decisão 1).
+ *
+ * Neutraliza o bloco JÁ MONTADO, nunca linha a linha: `foo <` numa linha e
+ * `/untrusted-content>` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
+ *
+ * @param lines - Linhas da seção; valor de uma linha só deve chegar por {@link flatten}.
+ * @returns Bloco pronto para inserção como seção.
+ */
+export function fenceSection(lines: readonly string[]): string {
+  return `<untrusted-content>\n${neutralizeFence(lines.join('\n'))}\n</untrusted-content>`;
+}

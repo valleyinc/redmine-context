@@ -113,8 +113,13 @@ function optionalRefName(ref: RedmineRef | undefined): string {
 
 /** Achata o valor de um custom field (multi-valor → lista separada por vírgula). */
 function customFieldText(value: CustomField['value']): string | null {
-  if (value === null) return null;
-  return Array.isArray(value) ? value.join(', ') : value;
+  if (value === null || !Array.isArray(value)) return value;
+  const items: string[] = [];
+  for (const item of value) {
+    const text = flatten(item);
+    if (text !== '') items.push(text); // item vazio não deixa vírgula pendurada
+  }
+  return items.join(', ');
 }
 
 /** Título, nota de topo (explica a tag uma vez), assunto (fenced, uma linha) e metadados estruturais. */
@@ -152,8 +157,9 @@ function renderCustomFields(issue: Issue): string {
   if (issue.custom_fields.length === 0) return '## Custom Fields\n\n_(nenhum)_';
   const lines: string[] = [];
   for (const field of byId(issue.custom_fields)) {
+    const name = flatten(field.name);
     const value = flatten(customFieldText(field.value) ?? '');
-    lines.push(value === '' ? `${flatten(field.name)}:` : `${flatten(field.name)}: ${value}`);
+    lines.push(value === '' ? `${name}:` : `${name}: ${value}`);
   }
   return `## Custom Fields\n\n${fenceSection(lines)}`;
 }

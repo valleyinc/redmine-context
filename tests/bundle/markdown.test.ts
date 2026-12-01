@@ -501,11 +501,29 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
     expect(customFieldsSection(issue)).toContain('<untrusted-content>\nNulo:\nLista vazia:\nTexto vazio:\n</untrusted-content>');
   });
 
+  it('multi-valor ignora itens vazios: sem vírgula pendurada', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'M', value: ['a', '', '  '], raw_value: null },
+      { id: 2, name: 'V', value: ['', ''], raw_value: null },
+    ]);
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nM: a\nV:\n</untrusted-content>');
+  });
+
+  // O primeiro `: ` só delimita o nome quando o nome não tem `: ` (ADR-006, decisão 2): sai literal, como no JSON.
+  it('nome com ": " e nome vazio saem literais, sem escape', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Aprovado: Sim', value: null, raw_value: null },
+      { id: 2, name: '  ', value: 'x', raw_value: null },
+    ]);
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nAprovado: Sim:\n: x\n</untrusted-content>');
+  });
+
   it('issue sem custom fields mantém o placeholder fora de bloco', () => {
     expect(customFieldsSection(degradedIssue())).toBe('## Custom Fields\n\n_(nenhum)_\n\n');
   });
 
-  const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'];
+  // FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
+  const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'];
 
   it.each(EOLS)('valor com fim de linha %j não forja a linha vizinha', (eol) => {
     const issue = withCustomFields([

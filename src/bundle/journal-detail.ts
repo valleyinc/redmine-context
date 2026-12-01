@@ -255,7 +255,9 @@ export function journalDetailValue(
 
   // Um detail `relation` registra a issue do outro lado da relação.
   if (detail.property === 'relation') {
-    return id === undefined ? { text: flat, trusted: false } : { text: `${t('detail.issue')} #${id}`, trusted: true };
+    return id === undefined
+      ? { text: flat, trusted: false }
+      : { text: `${t('bundle.issueRef')} #${id}`, trusted: true };
   }
   if (detail.property !== 'attr') return { text: flat, trusted: false };
 
@@ -263,7 +265,9 @@ export function journalDetailValue(
     return id === undefined ? { text: flat, trusted: false } : { text: `${id}%`, trusted: true };
   }
   if (ISSUE_REF_ATTRS.has(detail.name)) {
-    return id === undefined ? { text: flat, trusted: false } : { text: `${t('detail.issue')} #${id}`, trusted: true };
+    return id === undefined
+      ? { text: flat, trusted: false }
+      : { text: `${t('bundle.issueRef')} #${id}`, trusted: true };
   }
 
   // Dicionário da instância primeiro: resolve QUALQUER id, inclusive o valor

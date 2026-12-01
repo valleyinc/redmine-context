@@ -160,6 +160,15 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    inválido sai como veio. Desde a M7-03.3 as duas formas ficam dentro do bloco do journal, com
    o resto da linha: a exceção `trusted: true`, que deixava a data válida fora da fence, deixou
    de existir no bundle.
+   *Interpolação e plural (M7-05.3, `t(chave, vars, locale)`):* `{nome}` no rótulo recebe
+   `vars.nome`, numa passada só (o valor inserido não é reinterpolado; variável ausente fica
+   literal). Rótulo com plural é um objeto com uma forma por categoria do `Intl.PluralRules`
+   (`one`, `other`...), escolhida por `vars.count` nas regras do idioma do texto; `other` é a
+   reserva. Tamanho do anexo (`{size} bytes`), atraso da relação (`atraso: {days}d`) e rodapé
+   (`Empacotado por redmine-context v{version}.`) saem do catálogo como templates, com a saída
+   igual à de antes: `bytes` e `d` ficam sem plural. No Markdown, custom field vazio (nada
+   visível depois de achatado: `null`, `''`, só espaços ou quebras, lista sem item visível) sai
+   do bloco e entra numa linha `_N campos vazios omitidos_`, fora dele; o JSON mantém todos.
 10. **MCP prompts como API pública**: os slash commands vêm de prompts MCP, agnósticos de
     harness, com nomes em inglês e congelados como os das tools (`issue`, `last`, `search`).
     Novo argumento opcional é mudança minor; renomear, remover ou tornar um argumento

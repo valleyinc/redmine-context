@@ -25,6 +25,40 @@ describe('i18n: catálogo pt-BR e t()', () => {
     }
   });
 
+  // Os rótulos do bundle Markdown e da busca (#265) vêm do catálogo: o texto fixa a saída byte a byte.
+  it('cobre os rótulos de markdown.ts e search-list.ts', () => {
+    const expected: Record<string, string> = {
+      'bundle.issueTitle': 'Issue',
+      'bundle.issueRef': 'issue',
+      'bundle.packedBy': 'Empacotado por',
+      'section.customFields': 'Custom Fields',
+      'section.journal': 'Journal',
+      'section.parent': 'Issue Pai',
+      'section.children': 'Sub-issues',
+      'section.attachments': 'Anexos',
+      'field.createdOn': 'Criada em',
+      'field.updatedOn': 'Atualizada em',
+      'relation.delay': 'atraso',
+      'attachment.title': 'Anexo',
+      'attachment.name': 'Nome',
+      'attachment.url': 'URL',
+      'attachment.description': 'Descrição',
+      'attachment.extractedText': 'Texto extraído',
+      'attachment.reason': 'Motivo',
+      'attachment.artifacts': 'Artefatos',
+      'empty.noneFeminine': '(nenhuma)',
+      'empty.unknown': '(desconhecido)',
+      'empty.noChanges': '(sem alterações ou notas)',
+      'empty.noText': '(sem texto)',
+      'empty.noResults': '(nenhum resultado)',
+      'search.status': 'status',
+      'search.assignee': 'responsável',
+    };
+    for (const key in expected) {
+      expect(t(key as MessageKey)).toBe(expected[key]);
+    }
+  });
+
   it('chave inexistente é erro de tipo', () => {
     // @ts-expect-error chave fora do catálogo é erro de compilação (ADR-006, decisão 9)
     void t('section.inexistente');

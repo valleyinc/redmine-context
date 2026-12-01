@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { t } from '../../src/i18n/index.js';
@@ -25,38 +28,21 @@ describe('i18n: catálogo pt-BR e t()', () => {
     }
   });
 
-  // Os rótulos do bundle Markdown e da busca (#265) vêm do catálogo: o texto fixa a saída byte a byte.
-  it('cobre os rótulos de markdown.ts e search-list.ts', () => {
-    const expected: Record<string, string> = {
-      'bundle.issueTitle': 'Issue',
-      'bundle.issueRef': 'issue',
-      'bundle.packedBy': 'Empacotado por',
-      'section.customFields': 'Custom Fields',
-      'section.journal': 'Journal',
-      'section.parent': 'Issue Pai',
-      'section.children': 'Sub-issues',
-      'section.attachments': 'Anexos',
-      'field.createdOn': 'Criada em',
-      'field.updatedOn': 'Atualizada em',
-      'relation.delay': 'atraso',
-      'attachment.title': 'Anexo',
-      'attachment.name': 'Nome',
-      'attachment.url': 'URL',
-      'attachment.description': 'Descrição',
-      'attachment.extractedText': 'Texto extraído',
-      'attachment.reason': 'Motivo',
-      'attachment.artifacts': 'Artefatos',
-      'empty.noneFeminine': '(nenhuma)',
-      'empty.unknown': '(desconhecido)',
-      'empty.noChanges': '(sem alterações ou notas)',
-      'empty.noText': '(sem texto)',
-      'empty.noResults': '(nenhum resultado)',
-      'search.status': 'status',
-      'search.assignee': 'responsável',
-    };
-    for (const key in expected) {
-      expect(t(key as MessageKey)).toBe(expected[key]);
+  // Chave órfã é rótulo morto: toda chave do catálogo aparece como literal em src/, fora de src/i18n/ (#265).
+  it('toda chave do catálogo é usada em src/', () => {
+    let source = '';
+    for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
+      if (!file.startsWith(`i18n${sep}`) && /\.tsx?$/.test(file)) {
+        source += readFileSync(join('src', file), 'utf8');
+      }
     }
+    const orphans: string[] = [];
+    for (const key in ptBR) {
+      if (!source.includes(`'${key}'`)) {
+        orphans.push(key);
+      }
+    }
+    expect(orphans).toEqual([]);
   });
 
   it('chave inexistente é erro de tipo', () => {

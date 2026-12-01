@@ -122,6 +122,19 @@ describe('fetchIssueSearch: full-text best-effort', () => {
     vi.mocked(client.listIssues).mockResolvedValue([issue(1, 'Alpha', 'New')]);
     const res = await fetchIssueSearch({ ...BASE, filters: {}, limit: 5 });
     expect(res.content).toContain('responsável: (nenhum)');
+    expect(res.items[0]?.assignee).toBe('(nenhum)'); // valor estruturado (API pública) inalterado
+  });
+
+  // Edge case: ref sem nome (degradada) e status ausente viram o mesmo placeholder no texto e na estrutura.
+  it('renderiza ref sem nome e status ausente como (desconhecido)', async () => {
+    const nameless = { id: 3, subject: 'Gama', status: { id: 1 }, assigned_to: { id: 2 } };
+    const statusless = { id: 4, subject: 'Delta' } as unknown as RedmineIssuePayload;
+    vi.mocked(client.listIssues).mockResolvedValue([nameless as unknown as RedmineIssuePayload, statusless]);
+    const res = await fetchIssueSearch({ ...BASE, filters: {} });
+    expect(res.items[0]?.status).toBe('(desconhecido)');
+    expect(res.items[0]?.assignee).toBe('(desconhecido)');
+    expect(res.items[1]?.status).toBe('(desconhecido)');
+    expect(res.content).toContain('status: (desconhecido) — responsável: (desconhecido)');
   });
 });
 

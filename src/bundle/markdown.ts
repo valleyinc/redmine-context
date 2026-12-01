@@ -37,7 +37,7 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { fenceSection, flatten, neutralizeFence, oneLine, quoteLines, type BlockLine } from './fence.js';
+import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, type BlockLine } from './fence.js';
 import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
@@ -98,7 +98,7 @@ export function fenceBlock(text: string): string {
  * @returns Fence inline `<untrusted-content>...</untrusted-content>`.
  */
 export function fenceInline(text: string): string {
-  return `<untrusted-content>${neutralizeFence(text)}</untrusted-content>`;
+  return `<untrusted-content>${neutralizeFence(decodeEntities(text))}</untrusted-content>`;
 }
 
 /**
@@ -255,12 +255,17 @@ function renderParent(issue: Issue): string {
   return `## Issue Pai\n\n${body}`;
 }
 
-/** Linha de uma issue-filha: número, tracker e assunto achatados; o que ficar vazio some. */
+/**
+ * Linha de uma issue-filha: número, tracker e assunto achatados; o que ficar vazio some.
+ * O tracker não passa por `refName`: o `oneLine` decodificaria as entidades antes do `fenceSection`.
+ */
 function renderChild(child: IssueChild): string {
   let line = `- issue #${child.id}`;
-  const tracker = child.tracker === undefined ? '' : flatten(refName(child.tracker));
-  if (tracker !== '') {
-    line += ` [${tracker}]`;
+  if (child.tracker !== undefined) {
+    const tracker = child.tracker.id === 0 ? UNKNOWN_REF : flatten(child.tracker.name);
+    if (tracker !== '') {
+      line += ` [${tracker}]`;
+    }
   }
   const subject = flatten(child.subject ?? '');
   if (subject !== '') {

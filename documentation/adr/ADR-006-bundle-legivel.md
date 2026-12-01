@@ -77,13 +77,26 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    Desvios do texto acima: `>` opcional, `[^<>]`, barras repetidas e `\`, NFKD no lugar de NFKC.
    O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`. O mapa de sósias é PARCIAL
    (letras do nome, barras, traços e espaço já encontrados). Riscos aceitos: sósia fora do mapa,
-   entidade em dois níveis (`&amp;lt;`) e sequências de terminal que não são CSI (OSC
+   entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e sequências de terminal que não são CSI (OSC
    `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganam quem lê no terminal. Também é risco
    aceito a entidade partida por algo que some numa leitura, nas duas direções: `&lt` + `ESC[` +
    `;untrusted-content` ou `&l` + ZWSP + `t;` (o `;` ou a letra completam a entidade depois que o
    meio some) e a entidade decodificada servindo de parâmetro de CSI (`\u009b&#x3e;m…`). Nenhum
    leitor real compõe as duas coisas: o terminal não decodifica entidades e o renderizador HTML
    não interpreta ANSI nem junta texto em volta de um controle (#358).
+   *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
+   como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
+   decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda
+   pega), e acontece num ponto só por valor: no `fenceSection` (todo texto externo do bloco,
+   não os prefixos nossos), no `oneLine` e no `fenceInline`. Ordem: decodificar → neutralizar →
+   prefixar; o `flatten` e o `quoteLines` rodam antes, no chamador. A ordem é segura porque a
+   entidade que decodifica para fim de linha (`&#10;`, `&NewLine;`, NEL, LS, PS) vira espaço:
+   nenhuma entidade cria linha nova depois do `flatten` ou da citação, e a contagem de `\n` do
+   `fenceSection` não muda. Ficam cruas a entidade sem `;` (`AT&T`, `?a=1&copy=2`), o nome
+   desconhecido e a numérica que não é caractere (`&#0;`, surrogate, acima de U+10FFFF); a
+   detecção da fence continua vendo essas formas. A tabela é a das nomeadas comuns (delimitadores,
+   aspas, espaços, invisíveis, traços, tipografia e as letras acentuadas do Latin-1), separada da
+   tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso dentro do bloco tem `&`.
 3. **Dois níveis de confiança**: nomes de enumerações que só o admin define (status, tracker,
    prioridade) podem ficar fora da fence. Nomes que usuários ou gerentes editam (usuário,
    projeto, versão, categoria, custom field) passam por sanitização (uma linha, sem caracteres

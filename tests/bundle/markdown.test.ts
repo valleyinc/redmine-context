@@ -591,9 +591,9 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
       { id: 3, name: 'Lista vazia', value: [], raw_value: [] },
     ]);
     const { canonical } = buildJsonBundle(issue, META);
-    const body = JSON.parse(canonical) as { issue: { custom_fields: Array<{ id: number }> } };
+    const body = JSON.parse(canonical) as { issue: { custom_fields: unknown[] } };
     expect(body.issue.custom_fields).toHaveLength(3);
-    expect(body.issue.custom_fields[1]).toMatchObject({ id: 2, value: null });
+    expect(body.issue.custom_fields[1]).toMatchObject({ id: 2, value: { value: null } });
   });
 
   it('multi-valor ignora itens vazios: sem vírgula pendurada', () => {

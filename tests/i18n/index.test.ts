@@ -75,7 +75,7 @@ describe('i18n: catálogo pt-BR e t()', () => {
     void t('section.inexistente');
   });
 
-  // Interno até a assinatura estabilizar (interpolação/plural na #275): exportar
+  // Interno até a assinatura estabilizar (o locale ainda muda com en/es): exportar
   // congelaria `t` e os nomes das chaves como contrato semver do pacote (#264).
   it('não é exportado pela entrada pública do pacote', () => {
     expect(pkg).not.toHaveProperty('t');

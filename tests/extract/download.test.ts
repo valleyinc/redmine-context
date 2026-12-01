@@ -121,6 +121,14 @@ describe('downloadAttachment: escrita e layout (ADR-004)', () => {
     expect(requestedPath).toContain('/attachments/download/7/');
   });
 
+  it('filename com surrogate órfão não derruba o download: vira U+FFFD na URL (#272)', async () => {
+    const attachment = makeAttachment({ filename: 'a\uD800b.log' });
+    const getBinary = vi.fn().mockResolvedValue(streamOf(new Uint8Array([9])));
+    await downloadAttachment(fakeHttp(getBinary), attachment, { cacheDir, instanceUrl: INSTANCE_URL });
+
+    expect(getBinary.mock.calls[0]?.[0]).toBe('/attachments/download/7/a%EF%BF%BDb.log');
+  });
+
   it('concatena múltiplos chunks do stream na ordem correta', async () => {
     const attachment = makeAttachment();
     const stream = streamOf(new Uint8Array([1, 2]), new Uint8Array([3]), new Uint8Array([4, 5]));

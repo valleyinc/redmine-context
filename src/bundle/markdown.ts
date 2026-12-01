@@ -270,7 +270,7 @@ function renderRelations(issue: Issue): string {
   const lines: string[] = [];
   for (const rel of byId(issue.relations)) {
     const delay = rel.delay === undefined || rel.delay === null ? '' : ` (${t('relation.delay', { days: rel.delay })})`;
-    lines.push(`- **${redmineLine(rel.relation_type)}** → ${t('bundle.issueRef')} #${rel.issue_to_id}${delay}`);
+    lines.push(`- **${redmineLine(rel.relation_type)}** → ${t('bundle.issueRef', { id: rel.issue_to_id })}${delay}`);
   }
   return `${title}\n\n${fenceSection(lines)}`;
 }
@@ -281,7 +281,7 @@ function renderParent(issue: Issue): string {
   if (issue.parent === undefined) {
     return `${title}\n\n_${t('empty.parent')}_`;
   }
-  return `${title}\n\n- ${t('bundle.issueRef')} #${issue.parent.id}`;
+  return `${title}\n\n- ${t('bundle.issueRef', { id: issue.parent.id })}`;
 }
 
 /**
@@ -289,7 +289,7 @@ function renderParent(issue: Issue): string {
  * O tracker não passa por `refName`: o `oneLine` neutralizaria antes do `fenceSection`.
  */
 function renderChild(child: IssueChild): string {
-  let line = `- ${t('bundle.issueRef')} #${child.id}`;
+  let line = `- ${t('bundle.issueRef', { id: child.id })}`;
   const tracker = child.tracker === undefined ? '' : redmineLine(knownName(child.tracker));
   if (tracker !== '') {
     line += ` [${tracker}]`;

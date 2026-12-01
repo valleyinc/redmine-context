@@ -133,4 +133,15 @@ describe('flatten: um valor externo numa linha só', () => {
   ])('%j vira %j', (raw, expected) => {
     expect(flatten(raw)).toBe(expected);
   });
+
+  // Todo fim de linha que um parser (CommonMark, Unicode, JS) reconhece — não só o \n.
+  it.each(['\r', '\v', '\f', '\u0085', '\u2028', '\u2029'])('fim de linha %j também achata', (eol) => {
+    expect(flatten(`a${eol}## Metadados${eol}  b`)).toBe('a ## Metadados b');
+  });
+
+  it('é linear: 1 milhão de espaços sem quebra em menos de 100 ms', () => {
+    const start = performance.now();
+    flatten(`a${' '.repeat(1_000_000)}b`);
+    expect(performance.now() - start).toBeLessThan(100);
+  });
 });

@@ -201,18 +201,26 @@ export function neutralizeFence(text: string): string {
   return swapDelimiters(text.replace(ESC_OR_C1, '\u241B'));
 }
 
+/** Todo fim de linha que CommonMark, Unicode ou JS reconhecem — não só o `\n`. */
+const EOL = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/;
+
 /**
  * Achata um valor externo em UMA linha: quebras e os espaços em volta viram um espaço.
  *
- * Dentro de um bloco de seção cada valor ocupa uma linha (ADR-006, decisão 2), então
- * um valor multi-linha não forja outra linha do bloco; no histórico, a descrição
- * editada inteira não quebra o `campo: antes → depois` nem a conta de uma linha por item do viewport da TUI.
+ * Dentro de um bloco cada valor ocupa uma linha (ADR-006, decisão 2): um valor
+ * multi-linha não forja a linha vizinha. Linear de propósito — a regex anterior
+ * (`\s*\n\s*`) era quadrática numa sequência longa de espaços.
  *
  * @param raw - Valor bruto derivado do Redmine.
  * @returns O mesmo texto numa linha, sem espaço nas pontas.
  */
 export function flatten(raw: string): string {
-  return raw.replace(/\s*\r?\n\s*/g, ' ').trim();
+  const parts: string[] = [];
+  for (const line of raw.split(EOL)) {
+    const trimmed = line.trim();
+    if (trimmed !== '') parts.push(trimmed);
+  }
+  return parts.join(' ');
 }
 
 /**

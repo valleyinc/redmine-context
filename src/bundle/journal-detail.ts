@@ -8,14 +8,13 @@
  * divergiam, com a TUI mostrando os ids crus.
  *
  * Cada parte devolvida diz se é texto NOSSO (`trusted`) ou conteúdo derivado do
- * Redmine (`trusted: false`). Quem renderiza decide a política: o bundle envolve
- * o não confiável em `<untrusted-content>` (anti prompt-injection), a TUI apenas
- * exibe. A distinção é o motivo de este módulo devolver partes em vez de strings
- * já formatadas.
+ * Redmine (`trusted: false`). Desde a M7-03.3 nenhuma superfície interna lê a
+ * marca: o bundle põe a linha inteira de cada alteração no bloco do journal e a
+ * TUI só exibe `text`. Ela fica porque `DetailPart` é API pública (`src/index.ts`):
+ * tirá-la quebraria quem usa a biblioteca.
  *
- * Nada sai como valor CRU sem ser um id inteiro (ver `idToken`): `detail.name` e
- * `old/new_value` são strings livres da API, e um valor forjado escaparia da
- * fence do bundle.
+ * `trusted: true` só sai para id inteiro validado (ver `idToken`), rótulo nosso ou
+ * nome de enumeração: `detail.name` e `old/new_value` são strings livres da API.
  */
 
 import type { Issue, JournalDetail, RedmineRef } from '../contract.js';
@@ -89,8 +88,8 @@ export interface DetailPart {
   /** Texto a exibir. */
   text: string;
   /**
-   * `true` quando o texto é NOSSO (rótulo traduzido, `#id`, `40%`) e dispensa
-   * marcação de conteúdo não confiável; `false` quando vem do Redmine.
+   * `true` quando o texto é NOSSO (rótulo traduzido, `#id`, `40%`); `false` quando
+   * vem do Redmine. Informativo: o bundle Markdown não o usa mais (M7-03.3).
    */
   trusted: boolean;
 }

@@ -37,13 +37,8 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { EOL, fenceSection, flatten, neutralizeFence } from './fence.js';
-import {
-  journalDetailLabel,
-  journalDetailValue,
-  type DetailLookups,
-  type DetailPart,
-} from './journal-detail.js';
+import { fenceSection, flatten, neutralizeFence, oneLine, quoteLines, type BlockLine } from './fence.js';
+import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
 /** Metadados de empacotamento do bundle Markdown (sem timestamp — determinismo). */
@@ -107,13 +102,14 @@ export function fenceInline(text: string): string {
 }
 
 /**
- * Nome legível de uma ref obrigatória, tratando degradação.
+ * Nome legível de uma ref obrigatória, tratando degradação. Sai fora de bloco, por isso
+ * passa por `oneLine`; a sanitização completa dos nomes é da M8 (#282/#283).
  *
  * @param ref - Ref do contrato (possivelmente o placeholder `id === 0`).
  * @returns Nome real ou "(desconhecido)" para o placeholder degradado.
  */
 function refName(ref: RedmineRef): string {
-  return ref.id === 0 ? UNKNOWN_REF : ref.name;
+  return ref.id === 0 ? UNKNOWN_REF : oneLine(ref.name);
 }
 
 /** Nome de uma ref opcional; ausência → "(nenhum)", degradada → "(desconhecido)". */
@@ -143,16 +139,17 @@ function renderHeader(issue: Issue, dates: DateFormats): string {
   lines.push(`- **Prioridade:** ${refName(issue.priority)}`);
   lines.push(`- **Autor:** ${refName(issue.author)}`);
   lines.push(`- **Responsável:** ${optionalRefName(issue.assigned_to)}`);
-  lines.push(`- **Criada em:** ${formatDateTime(dates, issue.created_on)}`);
-  lines.push(`- **Atualizada em:** ${formatDateTime(dates, issue.updated_on)}`);
+  // Data inválida sai como veio do Redmine: fora de bloco, numa linha e sem tag.
+  lines.push(`- **Criada em:** ${oneLine(formatDateTime(dates, issue.created_on))}`);
+  lines.push(`- **Atualizada em:** ${oneLine(formatDateTime(dates, issue.updated_on))}`);
   // As horas não levam offset: o fuso é declarado uma vez, para o leitor saber em que hora está.
   lines.push(`- **${t('field.timeZone')}:** ${dates.time.resolvedOptions().timeZone}`);
   if (issue.done_ratio !== undefined) lines.push(`- **Progresso:** ${issue.done_ratio}%`);
   if (issue.start_date !== undefined) {
-    lines.push(`- **Início:** ${formatPureDate(dates, issue.start_date) ?? issue.start_date}`);
+    lines.push(`- **Início:** ${formatPureDate(dates, issue.start_date) ?? oneLine(issue.start_date)}`);
   }
   if (issue.due_date !== undefined) {
-    lines.push(`- **Prazo:** ${formatPureDate(dates, issue.due_date) ?? issue.due_date}`);
+    lines.push(`- **Prazo:** ${formatPureDate(dates, issue.due_date) ?? oneLine(issue.due_date)}`);
   }
   return lines.join('\n');
 }
@@ -180,57 +177,53 @@ function renderCustomFields(issue: Issue): string {
   return `## Custom Fields\n\n${fenceSection(lines)}`;
 }
 
-/**
- * Um lado de uma alteração; início/prazo em data pura válida saem formatados e fora da fence,
- * porque o texto é só dígitos e separadores montados por nós.
- */
+/** Um lado de uma alteração numa linha só; início/prazo em data pura válida saem no formato do idioma. */
 function journalDetailSide(
   detail: JournalDetail,
   raw: string | null | undefined,
   issue: Issue,
   lookups: DetailLookups | undefined,
   dates: DateFormats,
-): DetailPart | undefined {
+): string {
   const part = journalDetailValue(detail, raw, issue, lookups);
-  if (part === undefined || detail.property !== 'attr' || !PURE_DATE_ATTRS.has(detail.name)) {
-    return part;
+  if (part === undefined) {
+    return ABSENT_VALUE;
   }
-  const date = formatPureDate(dates, part.text);
-  return date === undefined ? part : { text: date, trusted: true };
+  const text = flatten(part.text); // o nome resolvido também vem da instância
+  if (detail.property === 'attr' && PURE_DATE_ATTRS.has(detail.name)) {
+    return formatPureDate(dates, text) ?? text;
+  }
+  return text;
 }
 
 /**
- * Renderiza os `details` de um journal.
+ * Uma entrada de journal: cabeçalho (data e autor) fora do bloco; alterações e nota num bloco só.
  *
- * A SEMÂNTICA (rótulos, ids resolvidos) vem de `./journal-detail.js`, compartilhada
- * com a TUI; aqui só se aplica a política deste formato: o que a semântica marcar
- * como não confiável entra na fence anti prompt-injection.
+ * Uma alteração por linha (`campo: antes → depois`), cada parte achatada por `flatten`. A
+ * marca `trusted` da semântica não importa aqui: tudo entra no bloco, e o rótulo nosso
+ * dentro dele não faz mal. A nota vem depois, citada por `quoteLines` (o `> ` entra depois
+ * da neutralização): assim ela não imita `- Status:`, `###` nem uma alteração. Sem nota nem
+ * alterações, o placeholder fica fora, sem bloco vazio.
  */
-function renderJournalDetails(
-  journal: Journal,
-  issue: Issue,
-  lookups: DetailLookups | undefined,
-  dates: DateFormats,
-): string[] {
-  const fence = (part: DetailPart | undefined): string =>
-    part === undefined ? ABSENT_VALUE : part.trusted ? part.text : fenceInline(part.text);
-  return journal.details.map((detail) => {
-    const label = fence(journalDetailLabel(detail, issue));
-    const from = fence(journalDetailSide(detail, detail.old_value, issue, lookups, dates));
-    const to = fence(journalDetailSide(detail, detail.new_value, issue, lookups, dates));
-    return `  - ${label}: ${from} → ${to}`;
-  });
-}
-
-/** Renderiza uma entrada de journal: cabeçalho estrutural + nota (fenced). */
 function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | undefined, dates: DateFormats): string {
-  const createdOn = formatDateTime(dates, journal.created_on);
-  const lines: string[] = [`### Journal #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`, ''];
-  const details = renderJournalDetails(journal, issue, lookups, dates);
-  if (details.length > 0) lines.push('Alterações:', ...details, '');
-  if (journal.notes !== undefined) lines.push('Nota:', fenceBlock(journal.notes), '');
-  if (details.length === 0 && journal.notes === undefined) lines.push('_(sem alterações ou notas)_', '');
-  return lines.join('\n').trimEnd();
+  const createdOn = oneLine(formatDateTime(dates, journal.created_on));
+  const header = `### Journal #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`;
+  const lines: BlockLine[] = [];
+  for (const detail of journal.details) {
+    const label = flatten(journalDetailLabel(detail, issue).text);
+    const from = journalDetailSide(detail, detail.old_value, issue, lookups, dates);
+    const to = journalDetailSide(detail, detail.new_value, issue, lookups, dates);
+    lines.push(`${label}: ${from} → ${to}`);
+  }
+  if (journal.notes !== undefined) {
+    for (const line of quoteLines(journal.notes)) {
+      lines.push(line); // laço, não spread: nota enorme estouraria a pilha
+    }
+  }
+  if (lines.length === 0) {
+    return `${header}\n\n_(sem alterações ou notas)_`;
+  }
+  return `${header}\n\n${fenceSection(lines)}`;
 }
 
 /** Seção de histórico — journals em ordem cronológica estável (created_on, id). */
@@ -323,8 +316,8 @@ function renderExtraction(result: ExtractionResult): string[] {
   const reason = result.metadata?.['reason'];
   const hint = result.metadata?.['hint'];
   if (typeof result.text === 'string' && result.text.trim() !== '') {
-    for (const line of result.text.split(EOL)) {
-      lines.push(line === '' ? '    >' : `    > ${line}`);
+    for (const [prefix, text] of quoteLines(result.text, '    ')) {
+      lines.push(`${prefix}${text}`);
     }
   } else {
     if (typeof reason === 'string') lines.push(`    - Motivo: ${flatten(reason)}`);

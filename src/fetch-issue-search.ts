@@ -20,6 +20,7 @@
 import { buildSearchListMarkdown, type SearchListItem } from './bundle/index.js';
 import { createHttpClient, listIssues, searchIssues } from './client/index.js';
 import type { QueryParams, RedmineIssuePayload } from './client/index.js';
+import { t } from './i18n/index.js';
 
 /** Limite default de resultados quando a superfície não informa `limit`. */
 export const SEARCH_DEFAULT_LIMIT = 25;
@@ -76,11 +77,6 @@ export interface IssueSearchResult {
   degraded: boolean;
 }
 
-/** Placeholder para responsável ausente (issue sem `assigned_to`). */
-const ABSENT_ASSIGNEE = '(nenhum)';
-/** Placeholder para ref degradada/desconhecida (nome ausente). */
-const UNKNOWN_REF = '(desconhecido)';
-
 /** Extrai uma mensagem legível de um erro desconhecido. */
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -98,7 +94,7 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 function refName(value: unknown): string | undefined {
   const rec = asRecord(value);
   if (rec === undefined) return undefined;
-  return typeof rec.name === 'string' ? rec.name : UNKNOWN_REF;
+  return typeof rec.name === 'string' ? rec.name : t('empty.unknown');
 }
 
 /** Monta os params de `/issues.json` a partir dos filtros definidos. */
@@ -116,8 +112,8 @@ function toSearchListItem(payload: RedmineIssuePayload): SearchListItem {
   return {
     id: payload.id,
     subject: typeof payload.subject === 'string' ? payload.subject : null,
-    status: refName(payload.status) ?? UNKNOWN_REF,
-    assignee: refName(payload.assigned_to) ?? ABSENT_ASSIGNEE,
+    status: refName(payload.status) ?? t('empty.unknown'),
+    assignee: refName(payload.assigned_to) ?? t('empty.none'), // responsável ausente
   };
 }
 

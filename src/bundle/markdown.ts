@@ -141,18 +141,23 @@ function renderHeader(issue: Issue, dates: DateFormats): string {
   lines.push(`- **${t('field.timeZone')}:** ${dates.time.resolvedOptions().timeZone}`);
   if (issue.done_ratio !== undefined) lines.push(`- **${t('field.doneRatio')}:** ${issue.done_ratio}%`);
   if (issue.start_date !== undefined) {
-    lines.push(`- **${t('field.startDate')}:** ${formatPureDate(dates, issue.start_date) ?? oneLine(issue.start_date)}`);
+    const startDate = formatPureDate(dates, issue.start_date) ?? oneLine(issue.start_date);
+    lines.push(`- **${t('field.startDate')}:** ${startDate}`);
   }
   if (issue.due_date !== undefined) {
-    lines.push(`- **${t('field.dueDate')}:** ${formatPureDate(dates, issue.due_date) ?? oneLine(issue.due_date)}`);
+    const dueDate = formatPureDate(dates, issue.due_date) ?? oneLine(issue.due_date);
+    lines.push(`- **${t('field.dueDate')}:** ${dueDate}`);
   }
   return lines.join('\n');
 }
 
 /** Seção de descrição: um bloco só, com as quebras de linha do próprio texto; placeholder quando ausente. */
 function renderDescription(issue: Issue): string {
-  const body = issue.description === undefined ? `_${t('empty.noDescription')}_` : fenceSection([issue.description]);
-  return `## ${t('section.description')}\n\n${body}`;
+  const title = `## ${t('section.description')}`;
+  if (issue.description === undefined) {
+    return `${title}\n\n_${t('empty.noDescription')}_`;
+  }
+  return `${title}\n\n${fenceSection([issue.description])}`;
 }
 
 /**
@@ -243,7 +248,7 @@ function renderJournals(issue: Issue, lookups: DetailLookups | undefined, dates:
 function renderRelations(issue: Issue): string {
   const title = `## ${t('section.relations')}`;
   if (issue.relations.length === 0) {
-    return `${title}\n\n_${t('empty.noneFeminine')}_`;
+    return `${title}\n\n_${t('empty.relations')}_`;
   }
   const lines: string[] = [];
   for (const rel of byId(issue.relations)) {
@@ -255,8 +260,11 @@ function renderRelations(issue: Issue): string {
 
 /** Seção do pai — só o número, montado por nós: fica fora de bloco. */
 function renderParent(issue: Issue): string {
-  const body = issue.parent === undefined ? `_${t('empty.noneFeminine')}_` : `- ${t('bundle.issueRef')} #${issue.parent.id}`;
-  return `## ${t('section.parent')}\n\n${body}`;
+  const title = `## ${t('section.parent')}`;
+  if (issue.parent === undefined) {
+    return `${title}\n\n_${t('empty.parent')}_`;
+  }
+  return `${title}\n\n- ${t('bundle.issueRef')} #${issue.parent.id}`;
 }
 
 /** Linha de uma issue-filha: número, tracker e assunto achatados; o que ficar vazio some. */
@@ -277,7 +285,7 @@ function renderChild(child: IssueChild): string {
 function renderChildren(issue: Issue): string {
   const title = `## ${t('section.children')}`;
   if (issue.children.length === 0) {
-    return `${title}\n\n_${t('empty.noneFeminine')}_`;
+    return `${title}\n\n_${t('empty.children')}_`;
   }
   const lines: string[] = [];
   for (const child of byId(issue.children)) {

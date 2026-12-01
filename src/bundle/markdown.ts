@@ -68,11 +68,6 @@ const PURE_DATE_ATTRS = new Set(['start_date', 'due_date']);
 /** Placeholder de valor ausente numa alteração de journal. */
 const ABSENT_VALUE = '∅';
 
-/** Placeholder para ref degradada (id 0) — nunca um nome vazio silencioso. */
-const UNKNOWN_REF = '(desconhecido)';
-/** Placeholder para ref opcional ausente (distinto de degradada). */
-const ABSENT_REF = '(nenhum)';
-
 /**
  * Isola conteúdo não confiável num bloco `<untrusted-content>` de várias linhas.
  *
@@ -109,12 +104,12 @@ export function fenceInline(text: string): string {
  * @returns Nome real ou "(desconhecido)" para o placeholder degradado.
  */
 function refName(ref: RedmineRef): string {
-  return ref.id === 0 ? UNKNOWN_REF : oneLine(ref.name);
+  return ref.id === 0 ? t('empty.unknown') : oneLine(ref.name);
 }
 
 /** Nome de uma ref opcional; ausência → "(nenhum)", degradada → "(desconhecido)". */
 function optionalRefName(ref: RedmineRef | undefined): string {
-  return ref === undefined ? ABSENT_REF : refName(ref);
+  return ref === undefined ? t('empty.none') : refName(ref);
 }
 
 /** Achata o valor de um custom field (multi-valor → lista separada por vírgula). */
@@ -130,34 +125,39 @@ function customFieldText(value: CustomField['value']): string | null {
 
 /** Título, nota de topo (explica a tag uma vez), assunto (fenced, uma linha) e metadados estruturais. */
 function renderHeader(issue: Issue, dates: DateFormats): string {
-  const lines: string[] = [`# Issue #${issue.id}`, '', `_${t('bundle.untrustedNote')}_`, ''];
-  lines.push('## Assunto', '', fenceSection([flatten(issue.subject)]), '');
-  lines.push('## Metadados', '');
-  lines.push(`- **Projeto:** ${refName(issue.project)}`);
-  lines.push(`- **Tracker:** ${refName(issue.tracker)}`);
-  lines.push(`- **Status:** ${refName(issue.status)}`);
-  lines.push(`- **Prioridade:** ${refName(issue.priority)}`);
-  lines.push(`- **Autor:** ${refName(issue.author)}`);
-  lines.push(`- **Responsável:** ${optionalRefName(issue.assigned_to)}`);
+  const lines: string[] = [`# ${t('bundle.issueTitle')} #${issue.id}`, '', `_${t('bundle.untrustedNote')}_`, ''];
+  lines.push(`## ${t('section.subject')}`, '', fenceSection([flatten(issue.subject)]), '');
+  lines.push(`## ${t('section.metadata')}`, '');
+  lines.push(`- **${t('field.project')}:** ${refName(issue.project)}`);
+  lines.push(`- **${t('field.tracker')}:** ${refName(issue.tracker)}`);
+  lines.push(`- **${t('field.status')}:** ${refName(issue.status)}`);
+  lines.push(`- **${t('field.priority')}:** ${refName(issue.priority)}`);
+  lines.push(`- **${t('field.author')}:** ${refName(issue.author)}`);
+  lines.push(`- **${t('field.assignee')}:** ${optionalRefName(issue.assigned_to)}`);
   // Data inválida sai como veio do Redmine: fora de bloco, numa linha e sem tag.
-  lines.push(`- **Criada em:** ${oneLine(formatDateTime(dates, issue.created_on))}`);
-  lines.push(`- **Atualizada em:** ${oneLine(formatDateTime(dates, issue.updated_on))}`);
+  lines.push(`- **${t('field.createdOn')}:** ${oneLine(formatDateTime(dates, issue.created_on))}`);
+  lines.push(`- **${t('field.updatedOn')}:** ${oneLine(formatDateTime(dates, issue.updated_on))}`);
   // As horas não levam offset: o fuso é declarado uma vez, para o leitor saber em que hora está.
   lines.push(`- **${t('field.timeZone')}:** ${dates.time.resolvedOptions().timeZone}`);
-  if (issue.done_ratio !== undefined) lines.push(`- **Progresso:** ${issue.done_ratio}%`);
+  if (issue.done_ratio !== undefined) lines.push(`- **${t('field.doneRatio')}:** ${issue.done_ratio}%`);
   if (issue.start_date !== undefined) {
-    lines.push(`- **Início:** ${formatPureDate(dates, issue.start_date) ?? oneLine(issue.start_date)}`);
+    const startDate = formatPureDate(dates, issue.start_date) ?? oneLine(issue.start_date);
+    lines.push(`- **${t('field.startDate')}:** ${startDate}`);
   }
   if (issue.due_date !== undefined) {
-    lines.push(`- **Prazo:** ${formatPureDate(dates, issue.due_date) ?? oneLine(issue.due_date)}`);
+    const dueDate = formatPureDate(dates, issue.due_date) ?? oneLine(issue.due_date);
+    lines.push(`- **${t('field.dueDate')}:** ${dueDate}`);
   }
   return lines.join('\n');
 }
 
 /** Seção de descrição: um bloco só, com as quebras de linha do próprio texto; placeholder quando ausente. */
 function renderDescription(issue: Issue): string {
-  const body = issue.description === undefined ? '_(sem descrição)_' : fenceSection([issue.description]);
-  return `## Descrição\n\n${body}`;
+  const title = `## ${t('section.description')}`;
+  if (issue.description === undefined) {
+    return `${title}\n\n_${t('empty.noDescription')}_`;
+  }
+  return `${title}\n\n${fenceSection([issue.description])}`;
 }
 
 /**
@@ -167,14 +167,17 @@ function renderDescription(issue: Issue): string {
  * com `nome:` — um placeholder nosso dentro do bloco se confundiria com o valor.
  */
 function renderCustomFields(issue: Issue): string {
-  if (issue.custom_fields.length === 0) return '## Custom Fields\n\n_(nenhum)_';
+  const title = `## ${t('section.customFields')}`;
+  if (issue.custom_fields.length === 0) {
+    return `${title}\n\n_${t('empty.none')}_`;
+  }
   const lines: string[] = [];
   for (const field of byId(issue.custom_fields)) {
     const name = flatten(field.name);
     const value = flatten(customFieldText(field.value) ?? '');
     lines.push(value === '' ? `${name}:` : `${name}: ${value}`);
   }
-  return `## Custom Fields\n\n${fenceSection(lines)}`;
+  return `${title}\n\n${fenceSection(lines)}`;
 }
 
 /** Um lado de uma alteração numa linha só; início/prazo em data pura válida saem no formato do idioma. */
@@ -207,7 +210,7 @@ function journalDetailSide(
  */
 function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | undefined, dates: DateFormats): string {
   const createdOn = oneLine(formatDateTime(dates, journal.created_on));
-  const header = `### Journal #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`;
+  const header = `### ${t('section.journal')} #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`;
   const lines: BlockLine[] = [];
   for (const detail of journal.details) {
     const label = flatten(journalDetailLabel(detail, issue).text);
@@ -221,18 +224,21 @@ function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | 
     }
   }
   if (lines.length === 0) {
-    return `${header}\n\n_(sem alterações ou notas)_`;
+    return `${header}\n\n_${t('empty.noChanges')}_`;
   }
   return `${header}\n\n${fenceSection(lines)}`;
 }
 
 /** Seção de histórico — journals em ordem cronológica estável (created_on, id). */
 function renderJournals(issue: Issue, lookups: DetailLookups | undefined, dates: DateFormats): string {
-  if (issue.journals.length === 0) return '## Histórico\n\n_(nenhum)_';
+  const title = `## ${t('section.history')}`;
+  if (issue.journals.length === 0) {
+    return `${title}\n\n_${t('empty.none')}_`;
+  }
   const ordered = [...issue.journals]
     .sort(compareJournals)
     .map((journal) => renderJournal(journal, issue, lookups, dates));
-  return ['## Histórico', ...ordered].join('\n\n');
+  return [title, ...ordered].join('\n\n');
 }
 
 /**
@@ -240,24 +246,30 @@ function renderJournals(issue: Issue, lookups: DetailLookups | undefined, dates:
  * (o normalize não o valida e plugins criam tipos), por isso entra achatado no bloco.
  */
 function renderRelations(issue: Issue): string {
-  if (issue.relations.length === 0) return '## Relações\n\n_(nenhuma)_';
+  const title = `## ${t('section.relations')}`;
+  if (issue.relations.length === 0) {
+    return `${title}\n\n_${t('empty.relations')}_`;
+  }
   const lines: string[] = [];
   for (const rel of byId(issue.relations)) {
-    const delay = rel.delay === undefined || rel.delay === null ? '' : ` (atraso: ${rel.delay}d)`;
-    lines.push(`- **${flatten(rel.relation_type)}** → issue #${rel.issue_to_id}${delay}`);
+    const delay = rel.delay === undefined || rel.delay === null ? '' : ` (${t('relation.delay')}: ${rel.delay}d)`;
+    lines.push(`- **${flatten(rel.relation_type)}** → ${t('bundle.issueRef')} #${rel.issue_to_id}${delay}`);
   }
-  return `## Relações\n\n${fenceSection(lines)}`;
+  return `${title}\n\n${fenceSection(lines)}`;
 }
 
 /** Seção do pai — só o número, montado por nós: fica fora de bloco. */
 function renderParent(issue: Issue): string {
-  const body = issue.parent === undefined ? '_(nenhuma)_' : `- issue #${issue.parent.id}`;
-  return `## Issue Pai\n\n${body}`;
+  const title = `## ${t('section.parent')}`;
+  if (issue.parent === undefined) {
+    return `${title}\n\n_${t('empty.parent')}_`;
+  }
+  return `${title}\n\n- ${t('bundle.issueRef')} #${issue.parent.id}`;
 }
 
 /** Linha de uma issue-filha: número, tracker e assunto achatados; o que ficar vazio some. */
 function renderChild(child: IssueChild): string {
-  let line = `- issue #${child.id}`;
+  let line = `- ${t('bundle.issueRef')} #${child.id}`;
   const tracker = child.tracker === undefined ? '' : flatten(refName(child.tracker));
   if (tracker !== '') {
     line += ` [${tracker}]`;
@@ -271,12 +283,15 @@ function renderChild(child: IssueChild): string {
 
 /** Seção de sub-issues: um bloco, uma linha por filha, na ordem do id. */
 function renderChildren(issue: Issue): string {
-  if (issue.children.length === 0) return '## Sub-issues\n\n_(nenhuma)_';
+  const title = `## ${t('section.children')}`;
+  if (issue.children.length === 0) {
+    return `${title}\n\n_${t('empty.children')}_`;
+  }
   const lines: string[] = [];
   for (const child of byId(issue.children)) {
     lines.push(renderChild(child));
   }
-  return `## Sub-issues\n\n${fenceSection(lines)}`;
+  return `${title}\n\n${fenceSection(lines)}`;
 }
 
 /**
@@ -291,7 +306,7 @@ function renderChildren(issue: Issue): string {
  */
 function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
   if (artifacts === undefined || artifacts.length === 0) return [];
-  const lines = ['  - Artefatos:'];
+  const lines = [`  - ${t('attachment.artifacts')}:`];
   for (const art of artifacts) {
     const mime = art.mime === undefined ? '' : ` (${art.mime})`;
     lines.push(`    - ${art.kind}: ${art.path}${mime}`);
@@ -312,7 +327,7 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
  * @returns Linhas a concatenar às do anexo.
  */
 function renderExtraction(result: ExtractionResult): BlockLine[] {
-  const lines: BlockLine[] = [`  - Texto extraído (${result.status}):`];
+  const lines: BlockLine[] = [`  - ${t('attachment.extractedText')} (${result.status}):`];
   const artifacts = renderArtifacts(result.artifacts);
   const reason = result.metadata?.['reason'];
   const hint = result.metadata?.['hint'];
@@ -321,10 +336,10 @@ function renderExtraction(result: ExtractionResult): BlockLine[] {
       lines.push(line);
     }
   } else {
-    if (typeof reason === 'string') lines.push(`    - Motivo: ${flatten(reason)}`);
+    if (typeof reason === 'string') lines.push(`    - ${t('attachment.reason')}: ${flatten(reason)}`);
     if (typeof hint === 'string') lines.push(`    - ${flatten(hint)}`);
     if (typeof reason !== 'string' && typeof hint !== 'string' && artifacts.length === 0) {
-      lines.push('    - _(sem texto)_');
+      lines.push(`    - _${t('empty.noText')}_`);
     }
   }
   for (const line of artifacts) {
@@ -346,10 +361,10 @@ function renderExtraction(result: ExtractionResult): BlockLine[] {
 function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): BlockLine[] {
   // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
-  const lines: BlockLine[] = [`- **Anexo #${att.id}** — ${att.filesize} bytes`];
-  lines.push(`  - Nome: ${flatten(att.filename)}`);
-  lines.push(`  - URL: ${url}`);
-  if (att.description !== undefined) lines.push(`  - Descrição: ${flatten(att.description)}`);
+  const lines: BlockLine[] = [`- **${t('attachment.title')} #${att.id}** — ${att.filesize} bytes`];
+  lines.push(`  - ${t('attachment.name')}: ${flatten(att.filename)}`);
+  lines.push(`  - ${t('attachment.url')}: ${url}`);
+  if (att.description !== undefined) lines.push(`  - ${t('attachment.description')}: ${flatten(att.description)}`);
   const extraction = extractions?.get(att.id);
   if (extraction !== undefined) {
     // Laço, não spread: o texto extraído pode ter centenas de milhares de linhas e estouraria a pilha.
@@ -362,14 +377,17 @@ function renderAttachment(att: Attachment, baseUrl: string, extractions: Extract
 
 /** Seção de anexos: um bloco com todos, ordenados por id. */
 function renderAttachments(issue: Issue, baseUrl: string, extractions: ExtractionMap | undefined): string {
-  if (issue.attachments.length === 0) return '## Anexos\n\n_(nenhum)_';
+  const title = `## ${t('section.attachments')}`;
+  if (issue.attachments.length === 0) {
+    return `${title}\n\n_${t('empty.none')}_`;
+  }
   const lines: BlockLine[] = [];
   for (const att of byId(issue.attachments)) {
     for (const line of renderAttachment(att, baseUrl, extractions)) {
       lines.push(line);
     }
   }
-  return `## Anexos\n\n${fenceSection(lines)}`;
+  return `${title}\n\n${fenceSection(lines)}`;
 }
 
 /**
@@ -399,7 +417,7 @@ export function buildMarkdownBundle(issue: Issue, meta: MarkdownBundleMeta): str
     renderParent(issue),
     renderChildren(issue),
     renderAttachments(issue, meta.baseUrl, meta.extractions),
-    `---\n\n_Empacotado por redmine-context v${meta.toolVersion}._`,
+    `---\n\n_${t('bundle.packedBy')} redmine-context v${meta.toolVersion}._`,
   ];
   return `${sections.join('\n\n')}\n`;
 }

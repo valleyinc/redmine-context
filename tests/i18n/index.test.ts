@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, sep } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { t } from '../../src/i18n/index.js';
@@ -23,6 +26,23 @@ describe('i18n: catálogo pt-BR e t()', () => {
     for (const key in ptBR) {
       expect(t(key as MessageKey).trim()).not.toBe('');
     }
+  });
+
+  // Chave órfã é rótulo morto: toda chave do catálogo aparece como literal em src/, fora de src/i18n/ (#265).
+  it('toda chave do catálogo é usada em src/', () => {
+    let source = '';
+    for (const file of readdirSync('src', { recursive: true, encoding: 'utf8' })) {
+      if (!file.startsWith(`i18n${sep}`) && /\.tsx?$/.test(file)) {
+        source += readFileSync(join('src', file), 'utf8');
+      }
+    }
+    const orphans: string[] = [];
+    for (const key in ptBR) {
+      if (!source.includes(`'${key}'`)) {
+        orphans.push(key);
+      }
+    }
+    expect(orphans).toEqual([]);
   });
 
   it('chave inexistente é erro de tipo', () => {

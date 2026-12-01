@@ -38,7 +38,9 @@ export interface SearchListMeta {
 /** Linha de um resultado, com cada valor achatado. */
 function renderItem(item: SearchListItem): string {
   const subject = item.subject === null ? '' : ` — ${flatten(item.subject)}`;
-  return `- **#${item.id}** — status: ${flatten(item.status)} — responsável: ${flatten(item.assignee)}${subject}`;
+  const status = `${t('search.status')}: ${flatten(item.status)}`;
+  const assignee = `${t('search.assignee')}: ${flatten(item.assignee)}`;
+  return `- **#${item.id}** — ${status} — ${assignee}${subject}`;
 }
 
 /**
@@ -54,7 +56,7 @@ function renderItem(item: SearchListItem): string {
  * );
  */
 export function buildSearchListMarkdown(items: SearchListItem[], meta: SearchListMeta = {}): string {
-  const lines: string[] = [`# Resultados da busca (${items.length})`, '', `_${t('bundle.untrustedNote')}_`, ''];
+  const lines: string[] = [`# ${t('search.title')} (${items.length})`, '', `_${t('bundle.untrustedNote')}_`, ''];
 
   // Texto fixo, nosso: o detalhe (reason phrase, corpo, URL com a consulta) é externo e fica só em `warnings`.
   if (meta.warnings !== undefined && meta.warnings.length > 0) {
@@ -63,7 +65,7 @@ export function buildSearchListMarkdown(items: SearchListItem[], meta: SearchLis
 
   const blockLines: string[] = [];
   if (meta.query !== undefined && meta.query.length > 0) {
-    blockLines.push(`Consulta: ${flatten(meta.query)}`);
+    blockLines.push(`${t('search.query')}: ${flatten(meta.query)}`);
   }
   for (const item of items) {
     blockLines.push(renderItem(item));
@@ -72,7 +74,7 @@ export function buildSearchListMarkdown(items: SearchListItem[], meta: SearchLis
     lines.push(fenceSection(blockLines), '');
   }
   if (items.length === 0) {
-    lines.push('_(nenhum resultado)_');
+    lines.push(`_${t('empty.noResults')}_`);
   }
 
   return `${lines.join('\n').trimEnd()}\n`; // o bloco termina na tag: só sai a linha em branco final

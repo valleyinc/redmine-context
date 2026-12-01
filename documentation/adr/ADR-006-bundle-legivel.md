@@ -166,7 +166,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    (`one`, `other`...), escolhida por `vars.count` nas regras do idioma do texto; `other` é a
    reserva. Tamanho do anexo (`{size} bytes`), atraso da relação (`atraso: {days}d`) e rodapé
    (`Empacotado por redmine-context v{version}.`) saem do catálogo como templates, com a saída
-   igual à de antes: `bytes` e `d` ficam sem plural. No Markdown, custom field vazio (nada
+   igual à de antes: `bytes` e `d` ficam sem plural. As referências também são templates
+   completos, com a palavra e o `#id` (ou o tipo) juntos: `issue #{id}`, `campo #{id}`,
+   `Anexo #{id}`, `Anexo {name}` e `Relação ({type})`; a ordem das palavras é do idioma. Um teste
+   troca o catálogo pt-BR por um de teste (`vi.mock`) e prova que a saída muda. No Markdown, custom field vazio (nada
    visível depois de achatado: `null`, `''`, só espaços ou quebras, lista sem item visível) sai
    do bloco e entra numa linha `_N campos vazios omitidos_`, fora dele; o JSON mantém todos.
 10. **MCP prompts como API pública**: os slash commands vêm de prompts MCP, agnósticos de

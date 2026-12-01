@@ -707,23 +707,24 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     const text = 'linha de log\n'.repeat(200_000).trimEnd();
     const started = performance.now();
     const block = attachments(fullIssue(), [[20, text]]);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(10_000);
     expect(block.endsWith('    > linha de log\n- **Anexo #21** — 10 bytes\n  - Nome: b.log\n  - URL: https://redmine.example/attachments/download/21/b.log\n</untrusted-content>\n\n')).toBe(true);
   });
 
+  // Limite folgado de propósito: o runner de macOS com cobertura leva ~6 s; quadrático levaria minutos.
   it('32 MiB de texto extraído em linhas curtas (teto do pdftotext): bundle sem exceção', () => {
     const started = performance.now();
     const block = attachments(fullIssue(), [[20, 'x\n'.repeat(16 << 20)]]);
-    expect(performance.now() - started).toBeLessThan(5000);
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(block).toContain('  - Texto extraído (done):\n    > x\n    > x\n');
-  });
+  }, 30_000);
 
   it('16 MiB só de quebras: bundle sem RangeError', () => {
     const started = performance.now();
-    const block = attachments(fullIssue(), [[20, `${'\n'.repeat(16 << 20)}x`]]);
-    expect(performance.now() - started).toBeLessThan(5000);
+    const block = attachments(fullIssue(), [[20, `${'\n'.repeat(16 << 20)}x`]]); // 2^24 linhas: o teto do Map antigo
+    expect(performance.now() - started).toBeLessThan(15_000);
     expect(block).toContain('    >\n    > x\n- **Anexo #21**');
-  });
+  }, 30_000);
 
   it('nome de anexo com surrogate órfão não derruba o bundle: U+FFFD na URL', () => {
     const issue = fullIssue();
@@ -926,7 +927,7 @@ describe('buildMarkdownBundle: journal com cabeçalho fora do bloco e nota citad
     issue.journals[1]!.notes = 'linha\n'.repeat(200_000);
     const started = performance.now();
     const md = buildMarkdownBundle(issue, META);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(10_000);
     expect(md.split('\n> linha')).toHaveLength(200_001);
   });
 
@@ -964,7 +965,7 @@ describe('buildMarkdownBundle: nota de journal enorme (#272, N1)', () => {
     issue.journals[1]!.notes = 'linha\n'.repeat(1_000_000);
     const started = performance.now();
     const md = buildMarkdownBundle(issue, META);
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(10_000);
     expect(md).toContain('> linha\n> linha\n</untrusted-content>');
   });
 });

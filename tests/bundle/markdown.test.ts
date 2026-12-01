@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/index.js';
+import { buildJsonBundle, buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/index.js';
 import type { ExtractionResult, Issue } from '../../src/contract.js';
 import { t } from '../../src/i18n/index.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
@@ -552,13 +552,48 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
     expect(customFieldsSection(issue)).toContain('<untrusted-content>\nMódulos: Login, SSO\n</untrusted-content>');
   });
 
-  it('campo vazio fica só com o nome, sem placeholder dentro do bloco', () => {
+  it('sem campo vazio, nenhuma linha de omitidos', () => {
+    expect(customFieldsSection(fullIssue())).not.toContain('omitido');
+  });
+
+  it('1 campo vazio some do bloco e vira a linha no singular, fora do bloco', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Ambiente', value: 'prod', raw_value: 'prod' },
+      { id: 2, name: 'Nulo', value: null, raw_value: null },
+    ]);
+    expect(customFieldsSection(issue)).toBe(
+      '## Custom Fields\n\n<untrusted-content>\nAmbiente: prod\n</untrusted-content>\n\n_1 campo vazio omitido_\n\n',
+    );
+  });
+
+  // Vazio = nada visível depois de achatado: null, '', só espaços ou quebras, lista sem item visível.
+  it('N campos vazios viram a linha no plural, sem bloco quando todos são vazios', () => {
     const issue = withCustomFields([
       { id: 1, name: 'Nulo', value: null, raw_value: null },
       { id: 2, name: 'Lista vazia', value: [], raw_value: [] },
       { id: 3, name: 'Texto vazio', value: '', raw_value: '' },
+      { id: 4, name: 'Só espaços', value: ' \t ', raw_value: ' \t ' },
+      { id: 5, name: 'Só quebras', value: '\r\n\n', raw_value: '\r\n\n' },
+      { id: 6, name: 'Itens vazios', value: ['', '  '], raw_value: ['', '  '] },
     ]);
-    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nNulo:\nLista vazia:\nTexto vazio:\n</untrusted-content>');
+    expect(customFieldsSection(issue)).toBe('## Custom Fields\n\n_6 campos vazios omitidos_\n\n');
+  });
+
+  it('o rótulo dos omitidos vem do catálogo', () => {
+    const issue = withCustomFields([{ id: 1, name: 'Nulo', value: null, raw_value: null }]);
+    expect(customFieldsSection(issue)).toContain(`_${t('empty.omittedCustomFields', { count: 1 })}_`);
+  });
+
+  it('o JSON mantém os campos vazios', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Ambiente', value: 'prod', raw_value: 'prod' },
+      { id: 2, name: 'Nulo', value: null, raw_value: null },
+      { id: 3, name: 'Lista vazia', value: [], raw_value: [] },
+    ]);
+    const { canonical } = buildJsonBundle(issue, META);
+    const body = JSON.parse(canonical) as { issue: { custom_fields: Array<{ id: number }> } };
+    expect(body.issue.custom_fields).toHaveLength(3);
+    expect(body.issue.custom_fields[1]).toMatchObject({ id: 2, value: null });
   });
 
   it('multi-valor ignora itens vazios: sem vírgula pendurada', () => {
@@ -566,16 +601,16 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
       { id: 1, name: 'M', value: ['a', '', '  '], raw_value: null },
       { id: 2, name: 'V', value: ['', ''], raw_value: null },
     ]);
-    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nM: a\nV:\n</untrusted-content>');
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nM: a\n</untrusted-content>\n\n_1 campo vazio omitido_');
   });
 
   // O primeiro `: ` só delimita o nome quando o nome não tem `: ` (ADR-006, decisão 2): sai literal, como no JSON.
   it('nome com ": " e nome vazio saem literais, sem escape', () => {
     const issue = withCustomFields([
-      { id: 1, name: 'Aprovado: Sim', value: null, raw_value: null },
+      { id: 1, name: 'Aprovado: Sim', value: 'não', raw_value: 'não' },
       { id: 2, name: '  ', value: 'x', raw_value: null },
     ]);
-    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nAprovado: Sim:\n: x\n</untrusted-content>');
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nAprovado: Sim: não\n: x\n</untrusted-content>');
   });
 
   it('issue sem custom fields mantém o placeholder fora de bloco', () => {

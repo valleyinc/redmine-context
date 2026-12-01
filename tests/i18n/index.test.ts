@@ -14,12 +14,37 @@ describe('i18n: catálogo pt-BR e t()', () => {
   });
 
   it('aceita locale pt-BR explícito', () => {
-    expect(t('section.history', 'pt-BR')).toBe('Histórico');
+    expect(t('section.history', undefined, 'pt-BR')).toBe('Histórico');
   });
 
   it('locale sem catálogo cai em pt-BR', () => {
-    expect(t('empty.none', 'en')).toBe('(nenhum)');
-    expect(t('empty.none', '')).toBe('(nenhum)');
+    expect(t('empty.none', undefined, 'en')).toBe('(nenhum)');
+    expect(t('empty.none', undefined, '')).toBe('(nenhum)');
+  });
+
+  // Os três rótulos que eram montados em volta do t() saem do catálogo, byte-idênticos (#275).
+  it('interpola as variáveis do template', () => {
+    expect(t('attachment.size', { size: 340 })).toBe('340 bytes');
+    expect(t('relation.delay', { days: 3 })).toBe('atraso: 3d');
+    expect(t('bundle.packedBy', { version: '1.0.0' })).toBe('Empacotado por redmine-context v1.0.0.');
+  });
+
+  it('variável ausente fica literal no texto', () => {
+    expect(t('relation.delay')).toBe('atraso: {days}d');
+  });
+
+  it('valor interpolado não é interpolado de novo', () => {
+    expect(t('bundle.packedBy', { version: '{version}' })).toBe('Empacotado por redmine-context v{version}.');
+  });
+
+  it('escolhe singular ou plural pela contagem, nas regras do idioma', () => {
+    expect(t('empty.omittedCustomFields', { count: 1 })).toBe('1 campo vazio omitido');
+    expect(t('empty.omittedCustomFields', { count: 2 })).toBe('2 campos vazios omitidos');
+    expect(t('empty.omittedCustomFields', { count: 12 })).toBe('12 campos vazios omitidos');
+  });
+
+  it('plural sem contagem cai na forma other', () => {
+    expect(t('empty.omittedCustomFields')).toBe('{count} campos vazios omitidos');
   });
 
   it('nenhuma chave do catálogo tem rótulo vazio', () => {

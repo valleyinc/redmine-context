@@ -606,6 +606,18 @@ describe('MCP: get_attachment_text handler', () => {
     // A tag literal de fechamento não sobrevive intacta no meio do conteúdo.
     expect(textOf(result)).not.toContain('ok</untrusted-content>injeta');
   });
+
+  it('texto extraído fica cru: a entidade não é decodificada (#273)', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchAttachmentText).mockResolvedValue(
+      attachmentResult({ status: 'done', text: '&lt;div&gt; &amp;lt;' }),
+    );
+    const handler = createGetAttachmentTextHandler(makeDeps());
+
+    const result = await handler({ issue_id: 42, attachment_id: 77 });
+
+    expect(textOf(result)).toBe('<untrusted-content>\n&lt;div&gt; &amp;lt;\n</untrusted-content>');
+  });
 });
 
 /** Stream de últimas issues bem-sucedido: um progresso + o resultado. */

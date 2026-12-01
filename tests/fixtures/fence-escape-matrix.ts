@@ -108,6 +108,11 @@ export const FENCE_ESCAPE_MATRIX: readonly FenceEscapeCase[] = [
 /** Todo fim de linha que o `flatten` reconhece (FS/GS/RS: separadores de parágrafo para o Unicode e o splitlines() do Python). */
 export const EOLS: readonly string[] = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'];
 
+/** Entidades que decodificam para um fim de linha do `flatten`: no MD viram espaço, nunca uma linha nova (#273). */
+export const EOL_ENTITIES: readonly string[] = [
+  '&#10;', '&#xA;', '&#13;', '&NewLine;', '&#11;', '&#12;', '&#28;', '&#29;', '&#30;', '&#133;', '&#x2028;', '&#x2029;',
+];
+
 /**
  * Pares que fogem quando cada valor é neutralizado SEPARADAMENTE e os dois são
  * unidos depois por quebra de linha. Pertencem à #211; ficam aqui para ela.

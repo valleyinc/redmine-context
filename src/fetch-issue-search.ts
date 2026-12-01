@@ -174,7 +174,13 @@ export async function fetchIssueSearch(options: FetchIssueSearchOptions): Promis
     payloads = await listIssues(http, { filters: structuredParams(filters), maxItems: limit });
   }
 
-  const items = payloads.slice(0, limit).map(toSearchListItem);
+  const items: SearchListItem[] = [];
+  for (const payload of payloads.slice(0, limit)) {
+    // Id fora de inteiro seguro é payload malformado: uma string multi-linha forjaria a linha vizinha.
+    if (Number.isSafeInteger(payload.id)) {
+      items.push(toSearchListItem(payload));
+    }
+  }
   const content = buildSearchListMarkdown(items, { query, warnings });
   return { content, items, count: items.length, warnings, degraded };
 }

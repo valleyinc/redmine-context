@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { fenceSection, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
-import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
+import { countFenceTags, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
 
 describe('matriz de fuga: só as duas tags reais sobrevivem', () => {
   it.each(FENCE_ESCAPE_MATRIX)('inline: $name', ({ payload }) => {
@@ -147,8 +147,6 @@ describe('flatten: um valor externo numa linha só', () => {
 });
 
 // FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
-const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'];
-
 describe('fenceSection: prefixo nosso entra depois da neutralização (#271, B1)', () => {
   it('a tag sem fechamento não come o > da linha seguinte', () => {
     const out = fenceSection([['> ', 'veja <untrusted-content'], ['> ', 'Status: Novo → Fechado']]);
@@ -157,6 +155,18 @@ describe('fenceSection: prefixo nosso entra depois da neutralização (#271, B1)
 
   it('mistura linha pura, prefixada e texto multi-linha', () => {
     expect(fenceSection(['a\nb', ['> ', 'c'], 'd', ['>', '']])).toBe('<untrusted-content>\na\nb\n> c\nd\n>\n</untrusted-content>');
+  });
+
+  it('o prefixo vale para cada linha física do texto; linha vazia recebe o prefixo sem o espaço do fim', () => {
+    expect(fenceSection(['x', ['    > ', 'a\n\n  b\nc'], 'y'])).toBe(
+      '<untrusted-content>\nx\n    > a\n    >\n    >   b\n    > c\ny\n</untrusted-content>',
+    );
+  });
+
+  it('tag aberta no fim de uma linha não come o prefixo da linha seguinte do mesmo texto', () => {
+    expect(fenceSection([['> ', 'veja <untrusted-content\nStatus: Novo']])).toBe(
+      '<untrusted-content>\n> veja \u2039untrusted-content\n> Status: Novo\n</untrusted-content>',
+    );
   });
 
   it.each(FENCE_SPLIT_PAIRS)('par dividido entre linhas prefixadas (%j, %j): só as duas tags reais', (head, tail) => {
@@ -170,21 +180,24 @@ describe('fenceSection: prefixo nosso entra depois da neutralização (#271, B1)
 });
 
 describe('quoteLines: texto externo citado linha a linha', () => {
-  it('cita cada linha; linha vazia vira o sinal sozinho', () => {
-    expect(quoteLines('a\n\nb')).toEqual([['> ', 'a'], ['>', ''], ['> ', 'b']]);
+  it('uma entrada só: o prefixo e o texto inteiro, que o fenceSection cita linha a linha', () => {
+    expect(quoteLines('a\n\nb')).toEqual([['> ', 'a\n\nb']]);
+    expect(fenceSection(quoteLines('a\n\nb'))).toBe('<untrusted-content>\n> a\n>\n> b\n</untrusted-content>');
   });
 
   it('linhas vazias do fim não deixam citação solta', () => {
     expect(quoteLines('a\n\n  \n')).toEqual([['> ', 'a']]);
+    expect(quoteLines('a  \n b\r\n \t\u2028')).toEqual([['> ', 'a  \n b']]);
     expect(quoteLines('\n')).toEqual([]);
+    expect(quoteLines('')).toEqual([]);
   });
 
   it('recuo vai antes do sinal', () => {
-    expect(quoteLines('a\n\nb', '    ')).toEqual([['    > ', 'a'], ['    >', ''], ['    > ', 'b']]);
+    expect(quoteLines('a\n\nb', '    ')).toEqual([['    > ', 'a\n\nb']]);
   });
 
-  it.each(EOLS)('quebra em todo fim de linha (%j)', (eol) => {
-    expect(quoteLines(`a${eol}- Status: X`)).toEqual([['> ', 'a'], ['> ', '- Status: X']]);
+  it.each(EOLS)('todo fim de linha (%j) vira \\n', (eol) => {
+    expect(quoteLines(`a${eol}${eol}- Status: X`)).toEqual([['> ', 'a\n\n- Status: X']]);
   });
 });
 

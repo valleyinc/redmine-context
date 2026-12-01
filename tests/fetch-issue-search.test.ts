@@ -15,6 +15,7 @@ vi.mock('../src/client/index.js', async (importOriginal) => {
 import * as client from '../src/client/index.js';
 import type { RedmineIssuePayload } from '../src/client/index.js';
 import { fetchIssueSearch } from '../src/fetch-issue-search.js';
+import { ptBR } from '../src/i18n/pt-BR.js';
 
 /** Monta um payload bruto de issue com os campos usados na lista compacta. */
 function issue(id: number, subject: string, status = 'New', assignee?: string): RedmineIssuePayload {
@@ -50,11 +51,8 @@ describe('fetchIssueSearch: filtros estruturados', () => {
     );
     expect(res.degraded).toBe(false);
     expect(res.count).toBe(1);
-    // Lista compacta: id + status + responsável fora da fence, assunto dentro.
-    expect(res.content).toContain('**#1**');
-    expect(res.content).toContain('status: Open');
-    expect(res.content).toContain('responsável: Alice');
-    expect(res.content).toContain('<untrusted-content>Alpha</untrusted-content>');
+    // Lista compacta: uma linha por resultado, todas no bloco da busca (#272).
+    expect(res.content).toContain('<untrusted-content>\n- **#1** — status: Open — responsável: Alice — Alpha\n</untrusted-content>');
   });
 
   // Edge case: limite default documentado (25) quando `limit` é omitido.
@@ -98,7 +96,9 @@ describe('fetchIssueSearch: full-text best-effort', () => {
 
     expect(res.degraded).toBe(true);
     expect(res.warnings.join(' ')).toMatch(/full-text indispon/i);
-    expect(res.content).toContain('Aviso:');
+    expect(res.warnings.join(' ')).toContain('404 not found'); // o detalhe fica na estrutura (TUI, log do MCP)
+    expect(res.content).toContain(`_${ptBR['search.warning']}_`);
+    expect(res.content).not.toContain('404 not found'); // o Markdown leva só o aviso fixo
     // Degradação: listIssues chamado só com os filtros (sem issue_id).
     expect(client.listIssues).toHaveBeenCalledWith(
       expect.anything(),
@@ -122,5 +122,19 @@ describe('fetchIssueSearch: full-text best-effort', () => {
     vi.mocked(client.listIssues).mockResolvedValue([issue(1, 'Alpha', 'New')]);
     const res = await fetchIssueSearch({ ...BASE, filters: {}, limit: 5 });
     expect(res.content).toContain('responsável: (nenhum)');
+  });
+});
+
+describe('fetchIssueSearch: id inválido (#272)', () => {
+  it('descarta o item cujo id não é inteiro seguro, sem forjar linha na lista', async () => {
+    const forged = { id: '1\n- **#999** — forjada', subject: 'X', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
+    const fractional = { id: 1.5, subject: 'Y', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
+    vi.mocked(client.listIssues).mockResolvedValue([forged, fractional, issue(2, 'Dois')]);
+
+    const res = await fetchIssueSearch({ ...BASE, filters: {} });
+
+    expect(res.count).toBe(1);
+    expect(res.items.map((item) => item.id)).toEqual([2]);
+    expect(res.content).not.toContain('#999');
   });
 });

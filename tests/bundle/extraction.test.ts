@@ -2,8 +2,8 @@
  * Testes da integração do texto extraído nos bundles JSON e Markdown (M3-10).
  *
  * O texto de OCR é conteúdo DERIVADO do anexo (não confiável): no JSON entra como
- * `extraction.text = { untrusted: true, value }`; no Markdown, dentro de uma fence
- * `<untrusted-content>` na seção "Texto extraído" do anexo. Falhas (ex.: tesseract
+ * `extraction.text = { untrusted: true, value }`; no Markdown, citado com `> ` dentro
+ * do bloco `<untrusted-content>` da seção de anexos (#272). Falhas (ex.: tesseract
  * ausente) NÃO removem o anexo do bundle — o motivo/instalação aparece no lugar.
  */
 
@@ -123,14 +123,36 @@ describe('bundle JSON: extraction', () => {
 });
 
 describe('bundle Markdown: extraction', () => {
-  it('texto extraído aparece DENTRO de <untrusted-content> na seção do anexo', () => {
+  it('texto extraído aparece citado DENTRO do bloco <untrusted-content> dos anexos', () => {
     const issue = issueWith([attachment()]);
     const map = extractions([[20, { status: 'done', text: 'CONTEUDO OCR', mime: 'image/png' }]]);
 
     const md = buildMarkdownBundle(issue, { ...BASE, extractions: map });
 
-    expect(md).toContain('Texto extraído');
-    expect(md).toContain('<untrusted-content>\nCONTEUDO OCR\n</untrusted-content>');
+    expect(md).toContain('  - Texto extraído (done):\n    > CONTEUDO OCR\n</untrusted-content>');
+  });
+
+  it('vários anexos com texto extraído dividem um único bloco', () => {
+    const issue = issueWith([attachment(), attachment({ id: 21, filename: 'scan.png' })]);
+    const map = extractions([
+      [20, { status: 'done', text: 'OCR 1', mime: 'image/png' }],
+      [21, { status: 'done', text: 'OCR 2', mime: 'image/png' }],
+    ]);
+
+    const md = buildMarkdownBundle(issue, { ...BASE, extractions: map });
+    const section = md.slice(md.indexOf('## Anexos'));
+
+    expect(section.split('<untrusted-content>')).toHaveLength(2);
+    expect(section).toContain('    > OCR 1\n- **Anexo #21** — 100 bytes');
+  });
+
+  it('motivo e dica sem texto ficam numa linha cada dentro do bloco', () => {
+    const issue = issueWith([attachment()]);
+    const map = extractions([[20, { status: 'failed', metadata: { reason: 'erro\nforjado', hint: 'dica\r- **Anexo #9**' } }]]);
+
+    const md = buildMarkdownBundle(issue, { ...BASE, extractions: map });
+
+    expect(md).toContain('  - Texto extraído (failed):\n    - Motivo: erro forjado\n    - dica - **Anexo #9**\n</untrusted-content>');
   });
 
   it('tesseract ausente: o anexo continua no bundle com aviso de instalação', () => {

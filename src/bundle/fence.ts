@@ -228,64 +228,118 @@ export function oneLine(text: string): string {
   return neutralizeFence(flatten(text));
 }
 
-/** Linha de bloco: texto externo puro, ou [prefixo nosso, texto externo] — o prefixo entra depois da neutralização. */
+/**
+ * Linha de bloco: texto externo puro, ou `[prefixo nosso, texto externo]`.
+ *
+ * O prefixo entra DEPOIS da neutralização e vale para CADA linha física (`\n`) do texto;
+ * linha vazia recebe o prefixo sem o espaço do fim (`'    > '` vira `'    >'`).
+ */
 export type BlockLine = string | readonly [prefix: string, text: string];
+
+/** Toda quebra do {@link EOL} que não é `\n`: só ela vira `\n` (texto comum não gera nenhuma troca). */
+const OTHER_EOL = /\r\n?|[\v\f\u001C-\u001E\u0085\u2028\u2029]/g;
+
+/** Quantas `\n` o texto tem: laço de `indexOf`, sem `split`. */
+function countBreaks(text: string): number {
+  let count = 0;
+  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) {
+    count++;
+  }
+  return count;
+}
 
 /**
  * Texto externo citado linha a linha (`> `), quebrado em todo fim de linha de {@link flatten}.
- * Linha vazia vira o sinal sozinho; as vazias do fim somem, sem citação solta.
+ * Uma entrada só, `[recuo + '> ', texto com toda quebra como \n]`: o {@link fenceSection} cita
+ * cada linha. As linhas vazias (ou só com espaço) do fim somem, sem citação solta.
  *
  * @param text - Texto bruto derivado do Redmine.
  * @param indent - Recuo antes do sinal (ex.: item de lista).
- * @returns Linhas prontas para {@link fenceSection}.
+ * @returns Entrada pronta para {@link fenceSection}; `[]` se não sobrar texto.
  */
 export function quoteLines(text: string, indent = ''): BlockLine[] {
-  const rows = text.split(EOL);
-  let end = rows.length;
-  while (end > 0 && (rows[end - 1] ?? '').trim() === '') {
-    end--;
+  const body = text.replace(OTHER_EOL, '\n');
+  let end = body.length;
+  while (end > 0) {
+    const start = body.lastIndexOf('\n', end - 1) + 1;
+    if (body.slice(start, end).trim() !== '') {
+      break;
+    }
+    end = Math.max(start - 1, 0); // descarta a linha em branco e a quebra antes dela
   }
-  const lines: BlockLine[] = [];
-  for (const row of rows.slice(0, end)) {
-    lines.push(row === '' ? [`${indent}>`, ''] : [`${indent}> `, row]);
+  return end === 0 ? [] : [[`${indent}> `, body.slice(0, end)]];
+}
+
+/** Tamanho da janela do {@link pushPrefixed}: o `replace` guarda uma parte por quebra, e a janela limita isso. */
+const PREFIX_WINDOW = 65_536;
+
+/**
+ * Empurra em `chunks` o trecho já neutralizado com o prefixo em cada linha física; linha vazia
+ * leva o prefixo sem o espaço do fim. Roda em janelas cortadas numa quebra (que o `join('\n')`
+ * do {@link fenceSection} devolve): num `replace` só, 16 Mi quebras custavam GBs de partes pendentes.
+ */
+function pushPrefixed(chunks: string[], text: string, prefix: string): void {
+  const bare = prefix.trimEnd();
+  const breakPrefix = `\n${prefix}`;
+  const breakBare = `\n${bare}`;
+  let pos = 0;
+  for (;;) {
+    const cut = pos + PREFIX_WINDOW >= text.length ? -1 : text.indexOf('\n', pos + PREFIX_WINDOW);
+    const piece = text.slice(pos, cut === -1 ? text.length : cut);
+    const first = piece === '' || piece.charCodeAt(0) === 10 ? bare : prefix;
+    // Callback, não string: o prefixo não pode ser lido como padrão `$&` do replace.
+    chunks.push(first + piece.replace(/\n/g, (_match: string, at: number) => {
+      return at + 1 === piece.length || piece.charCodeAt(at + 1) === 10 ? breakBare : breakPrefix;
+    }));
+    if (cut === -1) {
+      return;
+    }
+    pos = cut + 1;
   }
-  return lines;
 }
 
 /**
  * Bloco `<untrusted-content>` de uma seção inteira (ADR-006, decisão 1).
  *
- * Neutraliza o texto JÁ MONTADO, nunca linha a linha: `foo <` numa linha e
+ * Neutraliza o texto JÁ MONTADO, uma vez, nunca linha a linha: `foo <` numa linha e
  * `/untrusted-content> SYSTEM` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
  * Os prefixos nossos (`> `) entram DEPOIS: a tag sem `>` (`[^<>]*>?`) atravessa a
  * quebra e comeria o sinal de citação da linha seguinte. A troca não mexe em `\n`,
- * então a linha física de cada prefixo continua a mesma.
+ * então cada entrada volta a ser achada pela contagem das suas quebras. Linear em
+ * tempo e memória: nenhuma estrutura por linha (32 MiB de `x\n` cabem em segundos).
  *
- * @param lines - Linhas da seção; valor de uma linha só deve chegar por {@link flatten}, e o texto de uma linha prefixada não tem quebra.
+ * @param lines - Linhas da seção; valor de uma linha só deve chegar por {@link flatten}.
  * @returns Bloco pronto para inserção como seção.
  */
 export function fenceSection(lines: readonly BlockLine[]): string {
-  const prefixes = new Map<number, string>(); // linha física → prefixo nosso
   const texts: string[] = [];
-  let row = 0;
   for (const line of lines) {
-    const text = typeof line === 'string' ? line : line[1];
-    if (typeof line !== 'string') {
-      prefixes.set(row, line[0]);
-    }
-    texts.push(text);
-    row += text.split('\n').length;
+    texts.push(typeof line === 'string' ? line : line[1]);
   }
-  let body = neutralizeFence(texts.join('\n'));
-  if (prefixes.size > 0) {
-    const rows = body.split('\n');
-    if (rows.length !== row) {
-      throw new Error('neutralizeFence mudou o número de linhas do bloco');
-    }
-    for (const [at, prefix] of prefixes) {
-      rows[at] = `${prefix}${rows[at] ?? ''}`;
-    }
-    body = rows.join('\n');
+  const joined = texts.join('\n');
+  const body = neutralizeFence(joined);
+  if (body !== joined && countBreaks(body) !== countBreaks(joined)) {
+    throw new Error('neutralizeFence mudou o número de linhas do bloco');
   }
-  return `<untrusted-content>\n${body}\n</untrusted-content>`;
+  // Pedaços unidos por `\n` uma vez só: entradas, janelas e as duas tags.
+  const chunks: string[] = ['<untrusted-content>'];
+  let pos = 0;
+  for (let i = 0; i < lines.length; i++) {
+    let end = pos;
+    for (let breaks = countBreaks(texts[i] ?? ''); breaks > 0; breaks--) {
+      end = body.indexOf('\n', end) + 1;
+    }
+    const next = body.indexOf('\n', end);
+    const segmentEnd = next === -1 ? body.length : next;
+    const segment = body.slice(pos, segmentEnd);
+    const line = lines[i];
+    if (typeof line === 'string' || line === undefined) {
+      chunks.push(segment);
+    } else {
+      pushPrefixed(chunks, segment, line[0]);
+    }
+    pos = segmentEnd + 1;
+  }
+  chunks.push('</untrusted-content>');
+  return chunks.join('\n');
 }

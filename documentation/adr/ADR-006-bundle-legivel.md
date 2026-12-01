@@ -18,9 +18,9 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
 
 ## Decisão
 
-1. **Uma fence por seção**: assunto, descrição, custom fields, cada journal, relações, anexos e
-   busca. Uma nota no topo do bundle explica a tag. O nome `<untrusted-content>` continua o mesmo,
-   é neutro em idioma e compatível com quem já lê o bundle.
+1. **Uma fence por seção**: assunto, descrição, custom fields, cada journal, relações,
+   sub-issues, anexos e busca. Uma nota no topo do bundle explica a tag. O nome
+   `<untrusted-content>` continua o mesmo, é neutro em idioma e compatível com quem já lê o bundle.
 2. **Estrutura que não pode ser forjada**: dentro do bloco, cada valor externo fica numa linha
    só; notas de journal vêm citadas linha a linha (`> `); o cabeçalho do journal (data e autor)
    fica fora do bloco, com o autor numa linha e a tag neutralizada (`oneLine`); a sanitização
@@ -28,16 +28,18 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    NFKC e cobre atributos, sinais de menor e maior de largura cheia, entidades HTML e
    caracteres de largura zero.
    *Exceção (M7-03.1):* um valor que é o único do seu bloco mantém as quebras: a descrição
-   (achatá-la destruiria listas e código) e o texto extraído de anexo. Ali só a fronteira da
-   fence importa, pois uma linha forjada só forja conteúdo que já é não confiável. Valores em
-   blocos com vários deles (custom fields, alterações de journal, relações) passam por
-   `flatten`, que reconhece todo fim de linha (`\r` solto, VT, FF, NEL, LS, PS). O helper
+   (achatá-la destruiria listas e código). Ali só a fronteira da fence importa, pois uma linha
+   forjada só forja conteúdo que já é não confiável. O texto extraído de anexo também mantém as
+   quebras, mas divide o bloco dos anexos (M7-03.4): sai citado com `    > ` por `quoteLines`,
+   para não forjar a linha de outro anexo. Valores em blocos com vários deles (custom fields,
+   alterações de journal, relações, sub-issues, anexos, busca) passam por `flatten`, que
+   reconhece todo fim de linha (`\r` solto, VT, FF, NEL, LS, PS, FS, GS, RS). O helper
    `fenceSection` não achata; isso fica com quem chama.
    *Custom fields (M7-03.2):* uma linha `nome: valor` por campo, sem escape. O primeiro `: `
    só delimita o nome quando o nome não tem `: ` — ambiguidade aceita, pois quem controla o
    nome já controla a linha e o JSON segue estruturado. Também é risco aceito forjar uma
-   linha só *visualmente* com CSI de cursor (`ESC[2K`, `ESC[1E`) para quem dá `cat` no
-   arquivo: para JS, Python e o LLM continua uma linha só.
+   linha só *visualmente* com CSI de cursor (`ESC[2K`, `ESC[1E`), BS ou outro controle C0 para
+   quem dá `cat` no arquivo: para JS, Python e o LLM continua uma linha só.
    *Journals (M7-03.3):* o cabeçalho (`### Journal #id — data — autor`) fica fora; alterações e
    nota vão num bloco só por journal. Uma alteração por linha, `campo: antes → depois`, com
    rótulo e cada lado achatados por `flatten` (o nome resolvido também vem da instância). A
@@ -55,6 +57,17 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    aceitos: um rótulo da instância que comece com `>` imita uma linha da nota, e o rótulo sai cru
    de `detail.name` quando o atributo ou o tipo de relação é desconhecido (vem da instância ou de
    plugin). Quem controla o nome já controla a linha, e o JSON segue estruturado.
+   *Relações, sub-issues, anexos e busca (M7-03.4):* um bloco por seção, uma linha por item, as
+   linhas de antes sem a fence inline; todo valor externo passa por `flatten`. O tipo de relação
+   entra no bloco: o normalize não o valida e plugins criam tipos. A issue pai fica fora, porque é
+   só um número montado por nós; quando ganhar assunto (decisão 7), entra no bloco das
+   sub-issues. Nos anexos, nome e descrição achatados, a URL (filename percent-encoded, surrogate
+   órfão como U+FFFD) e os artefatos ficam no bloco; o texto extraído vem citado por
+   `quoteLines(texto, '    ')`, que devolve UMA entrada `[prefixo, texto]`: o prefixo vale para
+   cada linha física, e o `fenceSection` o aplica em janelas, sem estrutura por linha (32 MiB
+   de texto extraído em cerca de 1 s). A busca ganha a nota de topo; consulta e resultados vão num bloco
+   só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
+   a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI

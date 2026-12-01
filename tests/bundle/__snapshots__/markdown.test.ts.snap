@@ -54,8 +54,10 @@ _(sem alterações ou notas)_
 
 ## Relações
 
+<untrusted-content>
 - **precedes** → issue #101
 - **relates** → issue #102
+</untrusted-content>
 
 ## Issue Pai
 
@@ -63,18 +65,22 @@ _(sem alterações ou notas)_
 
 ## Sub-issues
 
-- issue #200 <untrusted-content>Subtarefa A</untrusted-content>
-- issue #201 [Task] <untrusted-content>Subtarefa B</untrusted-content>
+<untrusted-content>
+- issue #200 Subtarefa A
+- issue #201 [Task] Subtarefa B
+</untrusted-content>
 
 ## Anexos
 
+<untrusted-content>
 - **Anexo #20** — 20 bytes
-  - Nome: <untrusted-content>a.log</untrusted-content>
+  - Nome: a.log
   - URL: https://redmine.example/attachments/download/20/a.log
-  - Descrição: <untrusted-content>Log completo</untrusted-content>
+  - Descrição: Log completo
 - **Anexo #21** — 10 bytes
-  - Nome: <untrusted-content>b.log</untrusted-content>
+  - Nome: b.log
   - URL: https://redmine.example/attachments/download/21/b.log
+</untrusted-content>
 
 ---
 

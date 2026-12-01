@@ -296,7 +296,9 @@ Anexo #2: ∅ → fixture-error.png
 
 ## Relações
 
+<untrusted-content>
 - **relates** → issue #2
+</untrusted-content>
 
 ## Issue Pai
 
@@ -304,16 +306,20 @@ _(nenhuma)_
 
 ## Sub-issues
 
-- issue #3 [Bug] <untrusted-content>RC Fixture: issue base 3</untrusted-content>
+<untrusted-content>
+- issue #3 [Bug] RC Fixture: issue base 3
+</untrusted-content>
 
 ## Anexos
 
+<untrusted-content>
 - **Anexo #1** — 49 bytes
-  - Nome: <untrusted-content>fixture-note.txt</untrusted-content>
+  - Nome: fixture-note.txt
   - URL: https://redmine.example/attachments/download/1/fixture-note.txt
 - **Anexo #2** — 39258 bytes
-  - Nome: <untrusted-content>fixture-error.png</untrusted-content>
+  - Nome: fixture-error.png
   - URL: https://redmine.example/attachments/download/2/fixture-error.png
+</untrusted-content>
 
 ---
 
@@ -387,7 +393,9 @@ Responsável: ∅ → Carla Seed (#7)
 
 ## Relações
 
+<untrusted-content>
 - **relates** → issue #2
+</untrusted-content>
 
 ## Issue Pai
 

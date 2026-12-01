@@ -49,15 +49,15 @@ _(nenhuma)_
 
 ## Anexos
 
+<untrusted-content>
 - **Anexo #20** — 100 bytes
-  - Nome: <untrusted-content>clip.mp4</untrusted-content>
+  - Nome: clip.mp4
   - URL: https://redmine.example/attachments/download/20/clip.mp4
   - Texto extraído (done):
-<untrusted-content>
-transcricao do audio do video
-</untrusted-content>
+    > transcricao do audio do video
   - Artefatos:
     - keyframe: /cache/rc/att/20-ab12cd34/keyframe.jpg (image/jpeg)
+</untrusted-content>
 
 ---
 

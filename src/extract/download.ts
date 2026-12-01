@@ -300,8 +300,9 @@ export async function downloadAttachment(
   await mkdir(dir, { recursive: true });
 
   // O filename entra na URL (percent-encoded) — nunca no path em disco. `%2F`
-  // impede que um `/` no filename altere a rota do servidor.
-  const downloadPath = `/attachments/download/${attachment.id}/${encodeURIComponent(attachment.filename)}`;
+  // impede que um `/` no filename altere a rota do servidor; `toWellFormed` troca
+  // surrogate órfão por U+FFFD, que o `encodeURIComponent` recusaria com URIError.
+  const downloadPath = `/attachments/download/${attachment.id}/${encodeURIComponent(attachment.filename.toWellFormed())}`;
   const stream = await http.getBinary(downloadPath);
 
   // Escreve-e-renomeia: o destino só surge, completo, após o rename atômico.

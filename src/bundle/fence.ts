@@ -202,7 +202,7 @@ export function neutralizeFence(text: string): string {
 }
 
 /** Todo fim de linha que CommonMark, Unicode, JS ou o splitlines() do Python reconhecem (FS/GS/RS inclusos). */
-const EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
+export const EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
 
 /**
  * Achata um valor externo em UMA linha: quebras e os espaços em volta viram um espaço.

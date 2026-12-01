@@ -12,8 +12,11 @@
  *    descrição, notas de journal, valores de custom field, nomes e descrições de
  *    anexo, subjects de filhos) é isolado dentro de fences
  *    `<untrusted-content>...</untrusted-content>`. Este é EXATAMENTE o conjunto
- *    marcado `untrusted: true` no JSON, acrescido do nome do anexo (M1-10).
- *    Metadados estruturais (ids, datas, nomes de campos padrão, URLs) ficam fora.
+ *    marcado `untrusted: true` no JSON, acrescido do nome do anexo (M1-10) e do
+ *    tipo de relação (#272).
+ *    Metadados estruturais (ids, datas, nomes de campos padrão) ficam fora; nas
+ *    seções em bloco (relações, sub-issues, anexos) os montados por nós entram
+ *    junto, na linha do item (#272).
  *    Datas saem no formato do idioma e no fuso de `meta.timeZone` (#274).
  * 3. Refs degradadas: o `NULL_REF` do normalize (`id === 0`) é renderizado como
  *    "(desconhecido)" — nunca como um nome vazio silencioso.
@@ -28,14 +31,13 @@ import type {
   ExtractionResult,
   Issue,
   IssueChild,
-  IssueRelation,
   Journal,
   JournalDetail,
   RedmineRef,
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { fenceSection, flatten, neutralizeFence } from './fence.js';
+import { EOL, fenceSection, flatten, neutralizeFence } from './fence.js';
 import {
   journalDetailLabel,
   journalDetailValue,
@@ -240,42 +242,49 @@ function renderJournals(issue: Issue, lookups: DetailLookups | undefined, dates:
   return ['## Histórico', ...ordered].join('\n\n');
 }
 
-/** Seção de relações — tipo + issue alvo (tudo estrutural). */
+/**
+ * Seção de relações: um bloco, uma linha por relação. O tipo é texto da instância
+ * (o normalize não o valida e plugins criam tipos), por isso entra achatado no bloco.
+ */
 function renderRelations(issue: Issue): string {
   if (issue.relations.length === 0) return '## Relações\n\n_(nenhuma)_';
-  const rows = byId(issue.relations).map((rel: IssueRelation) => {
+  const lines: string[] = [];
+  for (const rel of byId(issue.relations)) {
     const delay = rel.delay === undefined || rel.delay === null ? '' : ` (atraso: ${rel.delay}d)`;
-    return `- **${rel.relation_type}** → issue #${rel.issue_to_id}${delay}`;
-  });
-  return ['## Relações', '', ...rows].join('\n');
+    lines.push(`- **${flatten(rel.relation_type)}** → issue #${rel.issue_to_id}${delay}`);
+  }
+  return `## Relações\n\n${fenceSection(lines)}`;
 }
 
-/** Seção do pai — referência estrutural por número de issue. */
+/** Seção do pai — só o número, montado por nós: fica fora de bloco. */
 function renderParent(issue: Issue): string {
   const body = issue.parent === undefined ? '_(nenhuma)_' : `- issue #${issue.parent.id}`;
   return `## Issue Pai\n\n${body}`;
 }
 
-/** Renderiza uma issue-filha: id/tracker estruturais + subject (fenced). */
+/** Linha de uma issue-filha: número, tracker e assunto, os dois últimos achatados. */
 function renderChild(child: IssueChild): string {
-  const tracker = child.tracker === undefined ? '' : ` [${refName(child.tracker)}]`;
-  const subject = child.subject === undefined ? '' : ` ${fenceInline(child.subject)}`;
+  const tracker = child.tracker === undefined ? '' : ` [${flatten(refName(child.tracker))}]`;
+  const subject = child.subject === undefined ? '' : ` ${flatten(child.subject)}`;
   return `- issue #${child.id}${tracker}${subject}`;
 }
 
-/** Seção de sub-issues — filhos ordenados por id. */
+/** Seção de sub-issues: um bloco, uma linha por filha, na ordem do id. */
 function renderChildren(issue: Issue): string {
   if (issue.children.length === 0) return '## Sub-issues\n\n_(nenhuma)_';
-  const rows = byId(issue.children).map(renderChild);
-  return ['## Sub-issues', '', ...rows].join('\n');
+  const lines: string[] = [];
+  for (const child of byId(issue.children)) {
+    lines.push(renderChild(child));
+  }
+  return `## Sub-issues\n\n${fenceSection(lines)}`;
 }
 
 /**
  * Renderiza as linhas de "Artefatos" de uma extração (M4-08) — ex.: o keyframe de
  * vídeo. Emite só a REFERÊNCIA (tipo + caminho no cache local); o binário NUNCA é
- * embutido (ADR-002). O caminho é dado NOSSO (deriva de id/digest hex do anexo),
- * portanto fora de `<untrusted-content>`. A URL do Redmine do anexo já consta no
- * bloco do anexo (linha "URL"), completando a referência path-de-cache + URL.
+ * embutido (ADR-002). O caminho é dado NOSSO (deriva de id/digest hex do anexo) e
+ * fica no bloco dos anexos com o resto do item. A URL do Redmine do anexo já consta
+ * na linha "URL", completando a referência path-de-cache + URL.
  *
  * @param artifacts - Artefatos derivados da extração.
  * @returns Linhas Markdown a concatenar ao bloco do anexo (vazio se não houver).
@@ -291,27 +300,29 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
 }
 
 /**
- * Renderiza a seção "Texto extraído" de um anexo (M3-10). O texto de OCR é
- * conteúdo DERIVADO do anexo, logo isolado dentro de `<untrusted-content>`. Quando
- * não há texto (skip/falha/unsupported), mostra `status` + `reason`/`hint` — assim
- * o bundle continua saindo e, no caso de tesseract ausente, DIZ como instalar.
+ * Linhas "Texto extraído" de um anexo (M3-10), dentro do bloco dos anexos. O texto
+ * mantém as quebras, mas cada linha sai citada com `> ` (toda quebra do `EOL`):
+ * sem isso, um texto de vários anexos forjaria a linha `- **Anexo #…**` do vizinho.
+ * Sem texto (skip/falha/unsupported), mostra `status` + `reason`/`hint` — assim o
+ * bundle continua saindo e, no caso de tesseract ausente, DIZ como instalar.
  * Artefatos derivados (keyframe, M4-08) são REFERENCIADOS ao final, sem embutir.
  *
  * @param result - Resultado da extração do anexo.
- * @returns Linhas Markdown da seção (para concatenar ao bloco do anexo).
+ * @returns Linhas a concatenar às do anexo.
  */
 function renderExtraction(result: ExtractionResult): string[] {
+  const lines = [`  - Texto extraído (${result.status}):`];
   const artifacts = renderArtifacts(result.artifacts);
   if (typeof result.text === 'string' && result.text.trim() !== '') {
-    return [`  - Texto extraído (${result.status}):`, fenceBlock(result.text), ...artifacts];
+    for (const line of result.text.split(EOL)) {
+      lines.push(line === '' ? '    >' : `    > ${line}`);
+    }
+    return [...lines, ...artifacts];
   }
-  const lines = [`  - Texto extraído (${result.status}):`];
   const reason = result.metadata?.['reason'];
   const hint = result.metadata?.['hint'];
-  if (typeof reason === 'string') lines.push(`    - Motivo: ${reason}`);
-  // `hint` é texto NOSSO (não do Redmine) — ex.: instruções de instalação; fica
-  // fora da fence untrusted por ser confiável.
-  if (typeof hint === 'string') lines.push(`    - ${hint}`);
+  if (typeof reason === 'string') lines.push(`    - Motivo: ${flatten(reason)}`);
+  if (typeof hint === 'string') lines.push(`    - ${flatten(hint)}`);
   if (typeof reason !== 'string' && typeof hint !== 'string' && artifacts.length === 0) {
     lines.push('    - _(sem texto)_');
   }
@@ -319,33 +330,34 @@ function renderExtraction(result: ExtractionResult): string[] {
 }
 
 /**
- * Renderiza um anexo: metadados estruturais + URL de download do Redmine.
- *
- * O nome e a descrição (conteúdo derivado) vão em fence; a URL usa o filename
- * percent-encoded como componente de caminho, mantendo-a válida e imune a fuga.
- * Quando há extração (M3-10), acrescenta a seção "Texto extraído".
+ * Linhas de um anexo: id, tamanho, nome e descrição achatados, URL de download do
+ * Redmine (filename percent-encoded, uma linha só) e, havendo extração (M3-10), o
+ * "Texto extraído".
  *
  * @param att - Anexo normalizado.
  * @param baseUrl - Base URL do Redmine.
  * @param extractions - Extrações por anexo; `undefined` = sem extração.
- * @returns Bloco Markdown do anexo.
+ * @returns Linhas a concatenar ao bloco dos anexos.
  */
-function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): string {
+function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): string[] {
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename)}`;
   const lines: string[] = [`- **Anexo #${att.id}** — ${att.filesize} bytes`];
-  lines.push(`  - Nome: ${fenceInline(att.filename)}`);
+  lines.push(`  - Nome: ${flatten(att.filename)}`);
   lines.push(`  - URL: ${url}`);
-  if (att.description !== undefined) lines.push(`  - Descrição: ${fenceInline(att.description)}`);
+  if (att.description !== undefined) lines.push(`  - Descrição: ${flatten(att.description)}`);
   const extraction = extractions?.get(att.id);
   if (extraction !== undefined) lines.push(...renderExtraction(extraction));
-  return lines.join('\n');
+  return lines;
 }
 
-/** Seção de anexos — referenciados por URL do Redmine, ordenados por id. */
+/** Seção de anexos: um bloco com todos, ordenados por id. */
 function renderAttachments(issue: Issue, baseUrl: string, extractions: ExtractionMap | undefined): string {
   if (issue.attachments.length === 0) return '## Anexos\n\n_(nenhum)_';
-  const rows = byId(issue.attachments).map((att) => renderAttachment(att, baseUrl, extractions));
-  return ['## Anexos', '', ...rows].join('\n');
+  const lines: string[] = [];
+  for (const att of byId(issue.attachments)) {
+    lines.push(...renderAttachment(att, baseUrl, extractions));
+  }
+  return `## Anexos\n\n${fenceSection(lines)}`;
 }
 
 /**

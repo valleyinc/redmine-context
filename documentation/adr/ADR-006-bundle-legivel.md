@@ -37,6 +37,17 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    nome já controla a linha e o JSON segue estruturado. Também é risco aceito forjar uma
    linha só *visualmente* com CSI de cursor (`ESC[2K`, `ESC[1E`) para quem dá `cat` no
    arquivo: para JS, Python e o LLM continua uma linha só.
+   *Journals (M7-03.3):* o cabeçalho (`### Journal #id — data — autor`) fica fora; alterações e
+   nota vão num bloco só por journal. Uma alteração por linha, `campo: antes → depois`, com
+   rótulo e cada lado achatados por `flatten` (o nome resolvido também vem da instância). A
+   marca `trusted` não separa mais nada no bundle: a linha inteira entra no bloco, porque a fence
+   marca dado externo e um rótulo nosso dentro dela não faz mal. A nota vem depois, citada
+   linha a linha com `> ` (linha vazia vira `>`), quebrada em todo fim de linha que o `flatten`
+   reconhece, não só em `\n`: um `\r` solto viraria uma linha sem `> ` no CommonMark e no
+   `splitlines()`. Journal sem nota e sem alteração fica com o placeholder fora, sem bloco
+   vazio. O autor no cabeçalho sai como antes, sem sanitização, até a M8 (#282/#283). Risco
+   aceito: um rótulo da instância (nome de custom field) que comece com `>` imita uma linha da
+   nota; quem controla o nome já controla a linha, e o JSON segue estruturado.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI
@@ -90,9 +101,11 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    especial do ICU vira espaço comum. O JSON continua em ISO. As horas não levam offset: uma linha
    `Fuso` nos Metadados declara o nome IANA resolvido (`UTC`, `America/Sao_Paulo`), porque no MCP
    vale o fuso da máquina do servidor. Fuso inválido lança `RangeError` antes de qualquer request.
-   *Exceção de fence:* nas alterações de journal, `start_date`/`due_date` válidos saem com
-   `trusted: true`, fora da fence, porque o texto é montado por nós (dígitos e `/`). O critério é a
-   regex `YYYY-MM-DD` mais a volta ao ISO (`2026-02-30` não passa); valor inválido continua cercado.
+   Nas alterações de journal, `start_date`/`due_date` válidos saem no formato do idioma; o
+   critério é a regex `YYYY-MM-DD` mais a volta ao ISO (`2026-02-30` não passa) e o valor
+   inválido sai como veio. Desde a M7-03.3 as duas formas ficam dentro do bloco do journal, com
+   o resto da linha: a exceção `trusted: true`, que deixava a data válida fora da fence, deixou
+   de existir no bundle.
 10. **MCP prompts como API pública**: os slash commands vêm de prompts MCP, agnósticos de
     harness, com nomes em inglês e congelados como os das tools (`issue`, `last`, `search`).
     Novo argumento opcional é mudança minor; renomear, remover ou tornar um argumento

@@ -260,35 +260,39 @@ Severidade: Alta
 
 ### Journal #1 — 01/01/2026 00:01 — Redmine Admin
 
-Nota:
 <untrusted-content>
-[seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).
+> [seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).
 </untrusted-content>
 
 ### Journal #2 — 01/01/2026 00:02 — Redmine Admin
 
-Alterações:
-  - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Alta</untrusted-content>
+<untrusted-content>
+Severidade: ∅ → Alta
+</untrusted-content>
 
 ### Journal #8 — 01/01/2026 00:08 — Redmine Admin
 
-Alterações:
-  - Sub-issue: ∅ → issue #3
+<untrusted-content>
+Sub-issue: ∅ → issue #3
+</untrusted-content>
 
 ### Journal #9 — 01/01/2026 00:09 — Redmine Admin
 
-Alterações:
-  - Relação (relates): ∅ → issue #2
+<untrusted-content>
+Relação (relates): ∅ → issue #2
+</untrusted-content>
 
 ### Journal #11 — 01/01/2026 00:11 — Redmine Admin
 
-Alterações:
-  - Anexo #1: ∅ → <untrusted-content>fixture-note.txt</untrusted-content>
+<untrusted-content>
+Anexo #1: ∅ → fixture-note.txt
+</untrusted-content>
 
 ### Journal #12 — 01/01/2026 00:12 — Redmine Admin
 
-Alterações:
-  - Anexo #2: ∅ → <untrusted-content>fixture-error.png</untrusted-content>
+<untrusted-content>
+Anexo #2: ∅ → fixture-error.png
+</untrusted-content>
 
 ## Relações
 
@@ -358,29 +362,27 @@ Severidade: Média
 
 ### Journal #3 — 01/01/2026 00:03 — Redmine Admin
 
-Nota:
 <untrusted-content>
-[seed] Comentário de fixture na issue base 2 (alvo da relation).
+> [seed] Comentário de fixture na issue base 2 (alvo da relation).
 </untrusted-content>
 
 ### Journal #4 — 01/01/2026 00:04 — Redmine Admin
 
-Alterações:
-  - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Média</untrusted-content>
+<untrusted-content>
+Severidade: ∅ → Média
+</untrusted-content>
 
 ### Journal #10 — 01/01/2026 00:10 — Redmine Admin
 
-Alterações:
-  - Relação (relates): ∅ → issue #1
+<untrusted-content>
+Relação (relates): ∅ → issue #1
+</untrusted-content>
 
 ### Journal #21 — 01/01/2026 00:21 — Redmine Admin
 
-Alterações:
-  - Responsável: ∅ → Carla Seed (#7)
-
-Nota:
 <untrusted-content>
-[seed-users] Atribuída a seed-carla antes do bloqueio.
+Responsável: ∅ → Carla Seed (#7)
+> [seed-users] Atribuída a seed-carla antes do bloqueio.
 </untrusted-content>
 
 ## Relações
@@ -446,20 +448,21 @@ Severidade: Baixa
 
 ### Journal #5 — 01/01/2026 00:05 — Redmine Admin
 
-Nota:
 <untrusted-content>
-[seed] Comentário de fixture na issue base 3 (child da issue base 1).
+> [seed] Comentário de fixture na issue base 3 (child da issue base 1).
 </untrusted-content>
 
 ### Journal #6 — 01/01/2026 00:06 — Redmine Admin
 
-Alterações:
-  - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Baixa</untrusted-content>
+<untrusted-content>
+Severidade: ∅ → Baixa
+</untrusted-content>
 
 ### Journal #7 — 01/01/2026 00:07 — Redmine Admin
 
-Alterações:
-  - Issue pai: ∅ → issue #1
+<untrusted-content>
+Issue pai: ∅ → issue #1
+</untrusted-content>
 
 ## Relações
 

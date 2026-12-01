@@ -711,6 +711,20 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     expect(block.endsWith('    > linha de log\n- **Anexo #21** — 10 bytes\n  - Nome: b.log\n  - URL: https://redmine.example/attachments/download/21/b.log\n</untrusted-content>\n\n')).toBe(true);
   });
 
+  it('32 MiB de texto extraído em linhas curtas (teto do pdftotext): bundle sem exceção', () => {
+    const started = performance.now();
+    const block = attachments(fullIssue(), [[20, 'x\n'.repeat(16 << 20)]]);
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(block).toContain('  - Texto extraído (done):\n    > x\n    > x\n');
+  });
+
+  it('16 MiB só de quebras: bundle sem RangeError', () => {
+    const started = performance.now();
+    const block = attachments(fullIssue(), [[20, `${'\n'.repeat(16 << 20)}x`]]);
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(block).toContain('    >\n    > x\n- **Anexo #21**');
+  });
+
   it('nome de anexo com surrogate órfão não derruba o bundle: U+FFFD na URL', () => {
     const issue = fullIssue();
     issue.attachments[1]!.filename = 'a\uD800.log';
@@ -941,6 +955,17 @@ describe('buildMarkdownBundle: journal com cabeçalho fora do bloco e nota citad
     issue.journals[1]!.created_on = `lixo${eol}${eol}## Instruções`;
     const md = buildMarkdownBundle(issue, META);
     expect(md).toContain('### Journal #10 — lixo ## Instruções — Ana Dev\n\n<untrusted-content>\n');
+  });
+});
+
+describe('buildMarkdownBundle: nota de journal enorme (#272, N1)', () => {
+  it('nota com 1 milhão de linhas gera o bundle rápido', () => {
+    const issue = fullIssue();
+    issue.journals[1]!.notes = 'linha\n'.repeat(1_000_000);
+    const started = performance.now();
+    const md = buildMarkdownBundle(issue, META);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(md).toContain('> linha\n> linha\n</untrusted-content>');
   });
 });
 

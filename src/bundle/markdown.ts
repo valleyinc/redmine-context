@@ -301,8 +301,9 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
 
 /**
  * Linhas "Texto extraído" de um anexo (M3-10), dentro do bloco dos anexos. O texto
- * mantém as quebras, mas cada linha sai citada com `> ` (toda quebra do `EOL`):
- * sem isso, um texto de vários anexos forjaria a linha `- **Anexo #…**` do vizinho.
+ * mantém as quebras, mas cada linha sai citada por `quoteLines` (o `    > ` entra
+ * depois da neutralização): sem isso, um texto de vários anexos forjaria a linha
+ * `- **Anexo #…**` do vizinho, e uma tag aberta comeria o `>` da linha seguinte.
  * Sem texto (skip/falha/unsupported), mostra `status` + `reason`/`hint` — assim o
  * bundle continua saindo e, no caso de tesseract ausente, DIZ como instalar.
  * Artefatos derivados (keyframe, M4-08) são REFERENCIADOS ao final, sem embutir.
@@ -310,14 +311,14 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
  * @param result - Resultado da extração do anexo.
  * @returns Linhas a concatenar às do anexo.
  */
-function renderExtraction(result: ExtractionResult): string[] {
-  const lines = [`  - Texto extraído (${result.status}):`];
+function renderExtraction(result: ExtractionResult): BlockLine[] {
+  const lines: BlockLine[] = [`  - Texto extraído (${result.status}):`];
   const artifacts = renderArtifacts(result.artifacts);
   const reason = result.metadata?.['reason'];
   const hint = result.metadata?.['hint'];
   if (typeof result.text === 'string' && result.text.trim() !== '') {
-    for (const [prefix, text] of quoteLines(result.text, '    ')) {
-      lines.push(`${prefix}${text}`);
+    for (const line of quoteLines(result.text, '    ')) {
+      lines.push(line);
     }
   } else {
     if (typeof reason === 'string') lines.push(`    - Motivo: ${flatten(reason)}`);
@@ -342,10 +343,10 @@ function renderExtraction(result: ExtractionResult): string[] {
  * @param extractions - Extrações por anexo; `undefined` = sem extração.
  * @returns Linhas a concatenar ao bloco dos anexos.
  */
-function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): string[] {
+function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): BlockLine[] {
   // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
-  const lines: string[] = [`- **Anexo #${att.id}** — ${att.filesize} bytes`];
+  const lines: BlockLine[] = [`- **Anexo #${att.id}** — ${att.filesize} bytes`];
   lines.push(`  - Nome: ${flatten(att.filename)}`);
   lines.push(`  - URL: ${url}`);
   if (att.description !== undefined) lines.push(`  - Descrição: ${flatten(att.description)}`);
@@ -362,7 +363,7 @@ function renderAttachment(att: Attachment, baseUrl: string, extractions: Extract
 /** Seção de anexos: um bloco com todos, ordenados por id. */
 function renderAttachments(issue: Issue, baseUrl: string, extractions: ExtractionMap | undefined): string {
   if (issue.attachments.length === 0) return '## Anexos\n\n_(nenhum)_';
-  const lines: string[] = [];
+  const lines: BlockLine[] = [];
   for (const att of byId(issue.attachments)) {
     for (const line of renderAttachment(att, baseUrl, extractions)) {
       lines.push(line);

@@ -788,6 +788,16 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     expect(countFenceTags(children(issue))).toBe(2);
   });
 
+  it.each(FENCE_ESCAPE_MATRIX)('matriz na 1ª linha do texto extraído ($name): toda linha segue citada', ({ payload }) => {
+    const block = attachments(fullIssue(), [[20, `${payload}\nsegunda\n\nquarta`]]);
+    const start = block.indexOf('  - Texto extraído (done):\n') + '  - Texto extraído (done):\n'.length;
+    const quoted = block.slice(start, block.indexOf('\n- **Anexo #21**'));
+    for (const line of quoted.split('\n')) {
+      expect(line.startsWith('    >'), JSON.stringify(line)).toBe(true);
+    }
+    expect(quoted.endsWith('    > segunda\n    >\n    > quarta')).toBe(true);
+  });
+
   it.each(FENCE_ESCAPE_MATRIX)('matriz de fuga nos anexos ($name): só as duas tags reais', ({ payload }) => {
     const issue = fullIssue();
     issue.attachments[0]!.filename = payload;

@@ -10,6 +10,9 @@
  *    lista", que só faz sentido no nível de integração (o bug corrigido era
  *    exatamente `HomeScreen` sendo DESMONTADA e remontada perdendo o
  *    `selectedIndex` local do `useListNavigation`).
+ *
+ * As teclas passam por `press` (`../helpers/keys.ts`), que só devolve com o
+ * React assentado: a tecla seguinte acha o `useInput` reassinado (#357).
  */
 import { Text, useInput } from 'ink';
 import { render } from 'ink-testing-library';
@@ -49,6 +52,7 @@ import { Catch } from '../catch-boundary.js';
 import { LoadedIssueProvider } from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { symbols } from '../../../../src/surfaces/tui/symbols.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press } from '../helpers/keys.js';
 
 /** Linha do frame que contém `needle`, ou `undefined` — usado para checar QUAL linha está com o ponteiro de seleção. */
 function lineContaining(frame: string | undefined, needle: string): string | undefined {
@@ -96,7 +100,7 @@ describe('TUI: useHomeSelection — unitário', () => {
     expect(lastFrame()).toBe('index:0 issue:none');
   });
 
-  it('setSelectedIndex/setSelectedIssueId atualizam o estado exposto', () => {
+  it('setSelectedIndex/setSelectedIssueId atualizam o estado exposto', async () => {
     function Probe() {
       const { selectedIndex, selectedIssueId, setSelectedIndex, setSelectedIssueId } = useHomeSelection();
       useInput(() => {
@@ -110,8 +114,8 @@ describe('TUI: useHomeSelection — unitário', () => {
         <Probe />
       </HomeSelectionProvider>,
     );
-    stdin.write('x');
-    return vi.waitFor(() => {
+    await press(stdin, 'x');
+    await vi.waitFor(() => {
       expect(lastFrame()).toBe('index:3 issue:99');
     });
   });
@@ -181,32 +185,29 @@ describe('TUI: home ⇄ issue-detail — Esc preserva a posição da lista (#31)
     // frame (a lista inteira é renderizada) — o sinal real de que o cursor
     // moveu é o ponteiro de seleção (`symbols.pointerSmall`) migrar para a
     // LINHA da 2ª issue.
-    stdin.write(ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => {
       expect(lineContaining(lastFrame(), 'Implementar exportação')).toContain(symbols.pointerSmall);
     });
-    // Reason (mesma observação de `use-list-navigation.test.tsx`): o
-    // `useInput()` do Ink resubscreve seu listener (para capturar o
-    // `selectedIndex` mais recente) num efeito passivo separado do commit que
-    // atualiza o frame — um tick extra garante que essa resubscrição já
-    // rodou antes do Enter.
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-    stdin.write(ENTER);
+    // `press` da seta já devolveu com o `useInput` reassinado (`selectedIndex`
+    // em 1); um tick de `setImmediate` não garantia isso sob carga.
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).not.toContain('Minhas issues');
     });
 
     // Volta (Esc) — a home remonta do zero.
-    stdin.write(ESC_KEY);
+    await press(stdin, ESC_KEY);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Minhas issues');
     });
 
-    // A issue #11 (2ª, índice 1) deve seguir destacada — passada a
-    // `useIssueDetail` mockada como a issue selecionada confirma que
-    // `setSelectedIssueId` também funcionou.
+    // A issue #11 (2ª, índice 1) segue destacada: o ponteiro está na linha
+    // dela, não na da 1ª. Sem esta checagem a home remontada em 0 passava.
+    expect(lineContaining(lastFrame(), 'Implementar exportação')).toContain(symbols.pointerSmall);
+    expect(lineContaining(lastFrame(), 'Corrigir bug de login')).not.toContain(symbols.pointerSmall);
+    // Passada a `useIssueDetail` mockada como a issue selecionada, confirma
+    // que `setSelectedIssueId` também funcionou.
     expect(vi.mocked(useIssueDetailModule.useIssueDetail)).toHaveBeenCalledWith(11);
   });
 

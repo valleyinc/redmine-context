@@ -3,6 +3,10 @@
  * `height` linhas sobre um array `lines` maior, navegável por `j`/`k`/setas
  * (1 linha) e PgUp/PgDn (`height` linhas), com um indicador de posição
  * discreto. Escrito ANTES da implementação (TDD).
+ *
+ * As teclas passam por `press` (`../helpers/keys.ts`), que só devolve com o
+ * React assentado: uma AUSÊNCIA de mudança lida logo depois já é definitiva
+ * (#357).
  */
 import { Text } from 'ink';
 import { render } from 'ink-testing-library';
@@ -10,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ScrollView } from '../../../../src/surfaces/tui/components/scroll-view.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -58,7 +63,7 @@ describe('TUI: ScrollView — janela inicial', () => {
 describe('TUI: ScrollView — rolagem linha a linha (j/k, setas)', () => {
   it('"j"/seta para baixo avança a janela em 1 linha', async () => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 3);
-    stdin.write(ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       expect(frame).toContain('linha-1');
@@ -69,10 +74,15 @@ describe('TUI: ScrollView — rolagem linha a linha (j/k, setas)', () => {
 
   it('"k"/seta para cima retrocede a janela em 1 linha', async () => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 3);
-    stdin.write(ARROW_DOWN);
-    stdin.write(ARROW_DOWN);
-    await vi.waitFor(() => expect(lastFrame() ?? '').toContain('linha-2'));
-    stdin.write(ARROW_UP);
+    await press(stdin, ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
+    // Janela em 2-4: "linha-2" sozinho já estava no frame inicial (0-2).
+    await vi.waitFor(() => {
+      const frame = lastFrame() ?? '';
+      expect(frame).toContain('linha-4');
+      expect(frame).not.toContain('linha-1');
+    });
+    await press(stdin, ARROW_UP);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       expect(frame).toContain('linha-1');
@@ -84,7 +94,7 @@ describe('TUI: ScrollView — rolagem linha a linha (j/k, setas)', () => {
 describe('TUI: ScrollView — paginação (PgUp/PgDn)', () => {
   it('PgDn avança a janela em `height` linhas de uma vez', async () => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 3);
-    stdin.write(PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       expect(frame).toContain('linha-3');
@@ -95,10 +105,10 @@ describe('TUI: ScrollView — paginação (PgUp/PgDn)', () => {
 
   it('PgUp retrocede a janela em `height` linhas de uma vez', async () => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 3);
-    stdin.write(PAGE_DOWN);
-    stdin.write(PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
     await vi.waitFor(() => expect(lastFrame() ?? '').toContain('linha-6'));
-    stdin.write(PAGE_UP);
+    await press(stdin, PAGE_UP);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       expect(frame).toContain('linha-3');
@@ -111,34 +121,32 @@ describe('TUI: ScrollView — limites (topo/fundo)', () => {
   it('não rola além do topo (k/seta para cima repetida no início não quebra nem passa de 0)', async () => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 3);
     const before = lastFrame();
-    stdin.write(ARROW_UP);
-    stdin.write(ARROW_UP);
-    stdin.write(PAGE_UP);
-    await new Promise((resolve) => setImmediate(resolve));
+    await press(stdin, ARROW_UP);
+    await press(stdin, ARROW_UP);
+    await press(stdin, PAGE_UP);
     expect(lastFrame()).toBe(before);
   });
 
   it('não rola além do fundo (PgDn repetido no fim não quebra nem estoura o array)', async () => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 3);
-    stdin.write(PAGE_DOWN);
-    stdin.write(PAGE_DOWN);
-    stdin.write(PAGE_DOWN);
-    stdin.write(PAGE_DOWN);
-    stdin.write(PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       expect(frame).toContain('linha-9');
     });
     const atBottom = lastFrame();
-    expect(() => stdin.write(PAGE_DOWN)).not.toThrow();
-    await new Promise((resolve) => setImmediate(resolve));
+    await expect(press(stdin, PAGE_DOWN)).resolves.toBeUndefined();
     expect(lastFrame()).toBe(atBottom);
     expect(lastFrame() ?? '').toContain('8-10/10');
   });
 });
 
 describe('TUI: ScrollView — isActive', () => {
-  it('com isActive=false, não captura teclado (janela não muda)', () => {
+  it('com isActive=false, não captura teclado (janela não muda)', async () => {
     const { lastFrame, stdin } = render(
       <ThemeProvider>
         <ScrollView
@@ -149,7 +157,9 @@ describe('TUI: ScrollView — isActive', () => {
       </ThemeProvider>,
     );
     const before = lastFrame();
-    stdin.write(ARROW_DOWN);
+    // Lido logo após um `stdin.write` cru, o frame ainda era o anterior e o
+    // teste passava ignorando `isActive`; `press` assenta antes de comparar.
+    await press(stdin, ARROW_DOWN);
     expect(lastFrame()).toBe(before);
   });
 });

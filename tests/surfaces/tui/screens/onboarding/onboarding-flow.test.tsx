@@ -4,6 +4,12 @@
  * Login, e o caminho de volta — Esc desempilha em qualquer tela do fluxo
  * (mesmo mecanismo global já testado em `../../app.test.tsx`, M2-04).
  * Escrito ANTES da implementação (TDD).
+ *
+ * As teclas passam por `press`/`typeText` (`../../helpers/keys.ts`), que só
+ * devolvem com o React assentado (#357). O breadcrumb lista a pilha INTEIRA
+ * ("Início › Onboarding › URL › … › Login"): o título de uma tela anterior
+ * está no frame antes do Esc. Por isso cada volta exige também que o título
+ * da tela de cima tenha SAÍDO do frame.
  */
 import { render as inkRender } from 'ink-testing-library';
 
@@ -20,28 +26,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TOOL_NAME } from '../../../../../src/index.js';
 import { App } from '../../../../../src/surfaces/tui/app.js';
+import { resetTypingGuard } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { SCREENS } from '../../../../../src/surfaces/tui/screen.js';
-
-// O useInput do Ink (re)subscreve num efeito pós-commit; escrever ENTER
-// imediatamente após o waitFor pode cair na janela sem listener.
-async function tick(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-}
+import { URL_PLACEHOLDER } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
+import { press, typeText } from '../../helpers/keys.js';
 
 /** Caractere ESC (0x1B) sozinho — tecla Esc (distinto de uma sequência CSI de seta). */
 const ESC_KEY = String.fromCharCode(0x1b);
 /** Enter (retorno de carro). */
 const ENTER = '\r';
 
+// `typeText` espera `isTyping()`: um campo de um teste anterior deixaria a
+// guarda ligada e a espera passaria sem o campo deste teste.
 afterEach(() => {
   while (INSTANCES.length > 0) INSTANCES.pop()?.unmount();
+  resetTypingGuard();
 });
 
 describe('TUI: fluxo de onboarding (Início → URL → Modo → Login)', () => {
   it('Enter em Início abre a tela de URL do onboarding', async () => {
     const { lastFrame, stdin } = render(<App />);
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain(SCREENS['onboarding-url'].title);
     });
@@ -50,31 +55,38 @@ describe('TUI: fluxo de onboarding (Início → URL → Modo → Login)', () => 
   it('percorre URL → Modo → Login e volta com Esc, tela a tela, até o Início', async () => {
     const { lastFrame, stdin } = render(<App />);
 
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-url'].title));
 
-    stdin.write('https://redmine.example');
-    await vi.waitFor(() => expect(lastFrame()).toContain('https://redmine.example'));
-    await tick();
-    stdin.write(ENTER);
+    // Uma URL diferente do placeholder: antes era 'https://redmine.example',
+    // IGUAL a ele, e a espera pelo texto passava antes de o valor entrar.
+    await typeText(stdin, 'https://redmine.acme');
+    await vi.waitFor(() => {
+      expect(lastFrame()).toContain('https://redmine.acme');
+      expect(lastFrame()).not.toContain(URL_PLACEHOLDER);
+    });
+    await press(stdin, ENTER);
     await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-mode'].title));
 
-    await tick();
-
-    stdin.write(ENTER);
+    await press(stdin, ENTER);
     await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-login'].title));
 
-    stdin.write(ESC_KEY);
-    await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-mode'].title));
-
-    stdin.write(ESC_KEY);
-    await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-url'].title));
-
-    // Reenvio no polling: um Esc solto pode cair na janela de parsing/(re)subscribe;
-    // na raiz da pilha Esc extra é no-op (pop guardado), então reenviar é seguro.
+    // Cada Esc tira a tela de cima do breadcrumb. Só `toContain` do título de
+    // baixo passava com um Esc ignorado: ele já estava no frame.
+    await press(stdin, ESC_KEY);
     await vi.waitFor(() => {
-      stdin.write(ESC_KEY);
-      expect(lastFrame()).toContain(TOOL_NAME);
+      expect(lastFrame()).not.toContain(SCREENS['onboarding-login'].title);
+      expect(lastFrame()).toContain(SCREENS['onboarding-mode'].title);
     });
+
+    await press(stdin, ESC_KEY);
+    await vi.waitFor(() => {
+      expect(lastFrame()).not.toContain(SCREENS['onboarding-mode'].title);
+      expect(lastFrame()).toContain(SCREENS['onboarding-url'].title);
+    });
+
+    await press(stdin, ESC_KEY);
+    await vi.waitFor(() => expect(lastFrame()).toContain(TOOL_NAME));
+    expect(lastFrame()).not.toContain(SCREENS['onboarding-url'].title);
   });
 });

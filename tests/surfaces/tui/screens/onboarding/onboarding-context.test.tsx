@@ -3,6 +3,9 @@
  * fluxo de onboarding ({ url, mode }) e os callbacks de submissão
  * injetáveis, no-op por padrão (a validação real/chamada ao core é a #28).
  * Escrito ANTES da implementação (TDD).
+ *
+ * As teclas passam por `press` (`../../helpers/keys.ts`), que só devolve com o
+ * React assentado (#357).
  */
 import { useRef } from 'react';
 import { Text, useInput } from 'ink';
@@ -24,6 +27,7 @@ import {
   useOnboarding,
 } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { Catch } from '../../catch-boundary.js';
+import { press } from '../../helpers/keys.js';
 
 /** Componente de teste: chama o hook sem um `OnboardingProvider` acima. */
 function ScreenWithoutProvider() {
@@ -88,7 +92,7 @@ describe('TUI: useOnboarding', () => {
         <Harness />
       </OnboardingProvider>,
     );
-    stdin.write('u');
+    await press(stdin, 'u');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
@@ -100,23 +104,23 @@ describe('TUI: useOnboarding', () => {
         <Harness />
       </OnboardingProvider>,
     );
-    stdin.write('p');
+    await press(stdin, 'p');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('password');
     });
-    stdin.write('k');
+    await press(stdin, 'k');
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('api-key');
     });
   });
 
-  it('callbacks default são no-op — chamar não lança nem quebra o app', () => {
+  it('callbacks default são no-op — chamar não lança nem quebra o app', async () => {
     const { stdin } = render(
       <OnboardingProvider>
         <Harness />
       </OnboardingProvider>,
     );
-    expect(() => stdin.write('s')).not.toThrow();
+    await expect(press(stdin, 's')).resolves.toBeUndefined();
   });
 
   it('callbacks injetados via prop substituem o default no-op', async () => {
@@ -133,11 +137,9 @@ describe('TUI: useOnboarding', () => {
         <Harness />
       </OnboardingProvider>,
     );
-    stdin.write('u');
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
-    stdin.write('s');
+    // `press` do `u` devolve com a url já no contexto; o `s` lê a url nova.
+    await press(stdin, 'u');
+    await press(stdin, 's');
     await vi.waitFor(() => {
       expect(onUrlSubmit).toHaveBeenCalledWith('https://redmine.example');
     });
@@ -176,9 +178,9 @@ describe('TUI: useOnboarding — pendingLogin/user (#28)', () => {
         <LoginStateHarness />
       </OnboardingProvider>,
     );
-    stdin.write('p');
+    await press(stdin, 'p');
     await vi.waitFor(() => expect(lastFrame()).toContain('pending:set'));
-    stdin.write('u');
+    await press(stdin, 'u');
     await vi.waitFor(() => expect(lastFrame()).toContain('user:alice'));
   });
 });
@@ -186,7 +188,7 @@ describe('TUI: useOnboarding — pendingLogin/user (#28)', () => {
 /**
  * Guarda o resultado do último `beginReAuth()` chamado por
  * `ActivationHarness` — módulo-level porque o valor é lido de fora do
- * componente, depois do `stdin.write` (sem depender de re-render/frame).
+ * componente, depois do `press` (sem depender de re-render/frame).
  */
 let lastActivation: boolean | undefined;
 
@@ -231,7 +233,7 @@ describe('TUI: useOnboarding — reAuth/beginReAuth/resolveReAuth (M2-13, #36)',
         <ReAuthHarness retry={vi.fn()} />
       </OnboardingProvider>,
     );
-    stdin.write('b');
+    await press(stdin, 'b');
     await vi.waitFor(() => expect(lastFrame()).toBe('origin:about'));
   });
 
@@ -242,7 +244,7 @@ describe('TUI: useOnboarding — reAuth/beginReAuth/resolveReAuth (M2-13, #36)',
         <ActivationHarness />
       </OnboardingProvider>,
     );
-    stdin.write('b');
+    await press(stdin, 'b');
     await vi.waitFor(() => expect(lastActivation).toBe(true));
   });
 
@@ -253,20 +255,20 @@ describe('TUI: useOnboarding — reAuth/beginReAuth/resolveReAuth (M2-13, #36)',
         <ReAuthHarness retry={retry} />
       </OnboardingProvider>,
     );
-    stdin.write('b');
+    await press(stdin, 'b');
     await vi.waitFor(() => expect(lastFrame()).toBe('origin:about'));
-    stdin.write('r');
+    await press(stdin, 'r');
     await vi.waitFor(() => expect(lastFrame()).toBe('none'));
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('resolveReAuth sem um reAuth em andamento é um no-op seguro', () => {
+  it('resolveReAuth sem um reAuth em andamento é um no-op seguro', async () => {
     const { stdin } = render(
       <OnboardingProvider>
         <ReAuthHarness retry={vi.fn()} />
       </OnboardingProvider>,
     );
-    expect(() => stdin.write('r')).not.toThrow();
+    await expect(press(stdin, 'r')).resolves.toBeUndefined();
   });
 });
 
@@ -302,13 +304,13 @@ describe('TUI: useOnboarding — pendências acumuladas em 401 concorrentes (fix
         <ConcurrentReAuthHarness />
       </OnboardingProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('origin:about|pending:1'));
     // Segundo 401 concorrente — mantém a origem do primeiro, só acrescenta.
-    stdin.write('2');
+    await press(stdin, '2');
     await vi.waitFor(() => expect(lastFrame()).toBe('origin:about|pending:2'));
 
-    stdin.write('r');
+    await press(stdin, 'r');
     await vi.waitFor(() => expect(lastFrame()).toBe('none'));
     expect(resolvedCalls).toEqual(['retry-1', 'retry-2']);
     expect(rejectedCalls).toEqual([]);
@@ -322,18 +324,18 @@ describe('TUI: useOnboarding — pendências acumuladas em 401 concorrentes (fix
         <ConcurrentReAuthHarness />
       </OnboardingProvider>,
     );
-    stdin.write('1');
+    await press(stdin, '1');
     await vi.waitFor(() => expect(lastFrame()).toBe('origin:about|pending:1'));
-    stdin.write('2');
+    await press(stdin, '2');
     await vi.waitFor(() => expect(lastFrame()).toBe('origin:about|pending:2'));
 
-    stdin.write('x');
+    await press(stdin, 'x');
     await vi.waitFor(() => expect(lastFrame()).toBe('none'));
     expect(rejectedCalls).toEqual(['reject-1', 'reject-2']);
     expect(resolvedCalls).toEqual([]);
   });
 
-  it('abortReAuth sem um reAuth em andamento é um no-op seguro', () => {
+  it('abortReAuth sem um reAuth em andamento é um no-op seguro', async () => {
     resolvedCalls = [];
     rejectedCalls = [];
     const { stdin } = render(
@@ -341,6 +343,6 @@ describe('TUI: useOnboarding — pendências acumuladas em 401 concorrentes (fix
         <ConcurrentReAuthHarness />
       </OnboardingProvider>,
     );
-    expect(() => stdin.write('x')).not.toThrow();
+    await expect(press(stdin, 'x')).resolves.toBeUndefined();
   });
 });

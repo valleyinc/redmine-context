@@ -157,8 +157,9 @@ describe('TextInput: teclas em sequência rápida (achado A2 do QA)', () => {
   it('não perde teclas digitadas antes do re-render', async () => {
     const { stdin, lastFrame } = render(<Harness />);
 
-    // Sem await ENTRE as escritas: é isso que reproduz a digitação rápida —
-    // as três chegam antes do commit do React.
+    // Escrita crua de propósito (sem `press`, que assenta o React a cada
+    // tecla): sem await ENTRE as escritas é que se reproduz a digitação
+    // rápida — as três chegam antes do commit do React.
     stdin.write('a');
     stdin.write('b');
     stdin.write('c');
@@ -170,12 +171,13 @@ describe('TextInput: teclas em sequência rápida (achado A2 do QA)', () => {
     const BACKSPACE = '\u0008';
     const { stdin, lastFrame } = render(<Harness initial="abcd" />);
 
+    // Escrita crua de propósito (sem `press`): as duas teclas têm de chegar
+    // antes do commit do React, como no teste acima.
     stdin.write(BACKSPACE);
     stdin.write(BACKSPACE);
 
-    await vi.waitFor(() => {
-      expect(lastFrame()).toContain('ab');
-      expect(lastFrame()).not.toContain('abcd');
-    });
+    // O frame INTEIRO: "abc" (um backspace perdido) também contém "ab" e não
+    // contém "abcd" — era o que passava com a ref sincronizada só no render.
+    await vi.waitFor(() => expect(lastFrame()).toBe('ab'));
   });
 });

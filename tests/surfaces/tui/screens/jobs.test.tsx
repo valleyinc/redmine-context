@@ -26,6 +26,7 @@ import type { Job } from '../../../../src/surfaces/tui/job-registry.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { JobsScreen } from '../../../../src/surfaces/tui/screens/jobs.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo da sequência CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -121,7 +122,7 @@ describe('TUI: JobsScreen — seleção e cancelamento (Ctrl+C)', () => {
     const { lastFrame, stdin } = renderJobs();
     expect(lastFrame()).toContain('(não cancelável)');
 
-    stdin.write(ARROW_DOWN);
+    await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => {
       const frame = lastFrame() ?? '';
       const jobBLine = frame.split('\n').find((line) => line.includes('Job B'));
@@ -133,27 +134,27 @@ describe('TUI: JobsScreen — seleção e cancelamento (Ctrl+C)', () => {
     const onCancel = vi.fn();
     mockJobs([{ id: 'a', label: 'Extrair anexo', status: 'processing', cancelable: true, onCancel }]);
     const { stdin } = renderJobs();
-    stdin.write(CTRL_C);
+    await press(stdin, CTRL_C);
     await vi.waitFor(() => {
       expect(onCancel).toHaveBeenCalledOnce();
     });
   });
 
-  it('Ctrl+C NÃO chama onCancel quando o job selecionado não é cancelável', () => {
+  it('Ctrl+C NÃO chama onCancel quando o job selecionado não é cancelável', async () => {
     const onCancel = vi.fn();
     mockJobs([{ id: 'a', label: 'Exportar #1 (md)', status: 'processing', onCancel }]);
     const { stdin } = renderJobs();
-    stdin.write(CTRL_C);
+    await press(stdin, CTRL_C);
     expect(onCancel).not.toHaveBeenCalled();
   });
 });
 
 describe('TUI: JobsScreen — navegação', () => {
-  it('"b" volta (pop) para a tela anterior', () => {
+  it('"b" volta (pop) para a tela anterior', async () => {
     mockJobs([]);
     const nav = navMock();
     const { stdin } = renderJobs(nav);
-    stdin.write('b');
+    await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
   });
 });

@@ -3,6 +3,10 @@
  * cancelar/reverter no Esc. Usa um `ThemeController` mockado (o comportamento de
  * aplicar/persistir o tema é do `App`, testado à parte) e uma pilha de navegação
  * real para observar o `pop()`.
+ *
+ * A tela entra por um `push` no efeito do harness — commit que nenhuma tecla
+ * assentou — então as teclas usam `pressUntil` (`../helpers/keys.ts`), que
+ * reenvia até a condição valer (#186, #357).
  */
 import { Text } from 'ink';
 import { render } from 'ink-testing-library';
@@ -21,6 +25,7 @@ import {
   ThemeProvider,
   type ThemeController,
 } from '../../../../src/surfaces/tui/theme.js';
+import { pressUntil } from '../helpers/keys.js';
 
 const ESC = '';
 const ARROW_DOWN = `${ESC}[B`;
@@ -54,22 +59,6 @@ function Harness({ controller }: { controller: ThemeController }) {
   );
 }
 
-/** Reenvia uma tecla a cada poll até `done` — robusto ao timing do useInput (ver #186). */
-async function pressUntil(
-  stdin: { write(d: string): void },
-  key: string,
-  done: () => boolean,
-): Promise<void> {
-  await vi.waitFor(
-    () => {
-      if (done()) return;
-      stdin.write(key);
-      throw new Error('aguardando');
-    },
-    { timeout: 3000, interval: 40 },
-  );
-}
-
 afterEach(() => {
   resetEscapeInterceptor();
 });
@@ -85,7 +74,7 @@ describe('AppearanceScreen (#190)', () => {
   it('↑/↓ pré-visualiza a paleta destacada (preview, sem persistir)', async () => {
     const controller = makeController();
     const { stdin } = render(<Harness controller={controller} />);
-    await pressUntil(stdin, ARROW_DOWN, () => vi.mocked(controller.preview).mock.calls.length > 0);
+    await pressUntil(stdin, ARROW_DOWN, () => expect(controller.preview).toHaveBeenCalled());
     // Preview aplica a paleta seguinte, sem chamar select (não persiste).
     expect(controller.preview).toHaveBeenCalledWith(PALETTES[1]!.id);
     expect(controller.select).not.toHaveBeenCalled();
@@ -95,7 +84,7 @@ describe('AppearanceScreen (#190)', () => {
     const controller = makeController();
     const { stdin, lastFrame } = render(<Harness controller={controller} />);
     await vi.waitFor(() => expect(lastFrame()).toContain('screen:appearance'));
-    await pressUntil(stdin, ENTER, () => vi.mocked(controller.select).mock.calls.length > 0);
+    await pressUntil(stdin, ENTER, () => expect(controller.select).toHaveBeenCalled());
     expect(controller.select).toHaveBeenCalledWith(ORIGINAL_ID);
     await vi.waitFor(() => expect(lastFrame()).toContain('screen:welcome'));
   });

@@ -6,6 +6,12 @@
  * sucesso (`OnboardingContext.resolveReAuth()`, o que `validating.tsx`/
  * `api-key.tsx` chamam no sucesso do login). Escrito ANTES da implementação
  * (TDD).
+ *
+ * As teclas passam por `press` (`../helpers/keys.ts`), que só devolve com o
+ * React assentado. O Esc vem depois de um commit disparado pela PROMISE do
+ * `guard()` — que nenhuma tecla assentou — e o `EscSimulator` lê `reAuth` da
+ * closure: até o `useInput` reassinar, o Esc pode cair no handler velho (sem
+ * re-auth) e vira no-op. Por isso ele usa `pressUntil`, que reenvia (#357).
  */
 import { Text, useInput } from 'ink';
 import { render as inkRender } from 'ink-testing-library';
@@ -33,6 +39,7 @@ import {
 } from '../../../../src/surfaces/tui/navigation.js';
 import type { ScreenName } from '../../../../src/surfaces/tui/screen.js';
 import { OnboardingProvider, useOnboarding } from '../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
+import { press, pressUntil } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) sozinho — tecla Esc (mesma constante de `app.test.tsx`). */
 const ESC_KEY = String.fromCharCode(0x1b);
@@ -197,7 +204,7 @@ describe('useAuthGuard: operação sem 401', () => {
     const operation = vi.fn().mockResolvedValue('ok');
     const { lastFrame, stdin } = render(<Harness initialScreen="about" operation={operation} />);
 
-    stdin.write('g');
+    await press(stdin, 'g');
     await vi.waitFor(() => expect(lastFrame()).toContain('status:done:ok'));
 
     expect(lastFrame()).toContain('stack:about');
@@ -209,7 +216,7 @@ describe('useAuthGuard: operação sem 401', () => {
     const operation = vi.fn().mockRejectedValue(new Error('falha genérica'));
     const { lastFrame, stdin } = render(<Harness initialScreen="about" operation={operation} />);
 
-    stdin.write('g');
+    await press(stdin, 'g');
     await vi.waitFor(() => expect(lastFrame()).toContain('status:error'));
 
     expect(lastFrame()).toContain('reAuth:none');
@@ -222,7 +229,7 @@ describe('useAuthGuard: RedmineAuthError (401) dispara o re-auth', () => {
     const operation = vi.fn().mockRejectedValue(new RedmineAuthError('401', 401, 'https://redmine.example'));
     const { lastFrame, stdin } = render(<Harness initialScreen="about" operation={operation} />);
 
-    stdin.write('g');
+    await press(stdin, 'g');
     await vi.waitFor(() => expect(lastFrame()).toContain('stack:about>onboarding-login'));
 
     expect(lastFrame()).toContain('reAuth:about');
@@ -237,11 +244,11 @@ describe('useAuthGuard: RedmineAuthError (401) dispara o re-auth', () => {
       .mockResolvedValueOnce('retried-ok');
     const { lastFrame, stdin } = render(<Harness initialScreen="about" operation={operation} />);
 
-    stdin.write('g');
+    await press(stdin, 'g');
     await vi.waitFor(() => expect(lastFrame()).toContain('reAuth:about'));
 
     // Simula o sucesso do re-login (o que validating.tsx/api-key.tsx fazem).
-    stdin.write('r');
+    await press(stdin, 'r');
     await vi.waitFor(() => expect(lastFrame()).toContain('status:done:retried-ok'));
 
     expect(operation).toHaveBeenCalledTimes(2);
@@ -252,11 +259,11 @@ describe('useAuthGuard: RedmineAuthError (401) dispara o re-auth', () => {
     const operation = vi.fn().mockRejectedValue(new RedmineAuthError('401', 401, 'https://redmine.example'));
     const { lastFrame, stdin } = render(<Harness initialScreen="about" operation={operation} />);
 
-    stdin.write('g');
+    await press(stdin, 'g');
     await vi.waitFor(() => expect(lastFrame()).toContain('reAuth:about'));
 
     // Simula uma tentativa de re-login que falha de novo com 401.
-    stdin.write('r');
+    await press(stdin, 'r');
     await vi.waitFor(() => expect(operation).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(lastFrame()).toContain('reAuth:about'));
 
@@ -269,14 +276,12 @@ describe('useAuthGuard: Esc abandona o re-login (fix do review #119)', () => {
     const operation = vi.fn().mockRejectedValue(new RedmineAuthError('401', 401, 'https://redmine.example'));
     const { lastFrame, stdin } = render(<Harness initialScreen="about" operation={operation} />);
 
-    stdin.write('g');
+    await press(stdin, 'g');
     await vi.waitFor(() => expect(lastFrame()).toContain('stack:about>onboarding-login'));
     expect(lastFrame()).toContain('reAuth:about|pending:1');
 
-    stdin.write(ESC_KEY);
-
     // guard() rejeita — a tela de dados vê o cancelamento, não um crash.
-    await vi.waitFor(() => expect(lastFrame()).toContain('status:error:ReAuthAbortedError'));
+    await pressUntil(stdin, ESC_KEY, () => expect(lastFrame()).toContain('status:error:ReAuthAbortedError'));
     // A navegação restaura a origem (não fica presa em onboarding-login).
     expect(lastFrame()).toContain('stack:about');
     expect(lastFrame()).not.toContain('onboarding-login');
@@ -299,18 +304,18 @@ describe('useAuthGuard: 401 concorrentes (fix do review #119)', () => {
       <ConcurrentHarness initialScreen="about" operationA={operationA} operationB={operationB} />,
     );
 
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => expect(lastFrame()).toContain('stack:about>onboarding-login'));
     expect(lastFrame()).toContain('reAuth:about|pending:1');
 
-    stdin.write('b');
+    await press(stdin, 'b');
     await vi.waitFor(() => expect(lastFrame()).toContain('reAuth:about|pending:2'));
     // O segundo 401 concorrente NÃO empilha onboarding-login de novo — antes
     // do fix, um segundo beginReAuth sobrescrevia o primeiro silenciosamente.
     expect(lastFrame()).toContain('stack:about>onboarding-login');
     expect(lastFrame()).not.toContain('onboarding-login>onboarding-login');
 
-    stdin.write('r');
+    await press(stdin, 'r');
     await vi.waitFor(() => expect(lastFrame()).toContain('a:done:a-ok'));
     await vi.waitFor(() => expect(lastFrame()).toContain('b:done:b-ok'));
     expect(operationA).toHaveBeenCalledTimes(2);
@@ -325,14 +330,15 @@ describe('useAuthGuard: 401 concorrentes (fix do review #119)', () => {
       <ConcurrentHarness initialScreen="about" operationA={operationA} operationB={operationB} />,
     );
 
-    stdin.write('a');
+    await press(stdin, 'a');
     await vi.waitFor(() => expect(lastFrame()).toContain('reAuth:about|pending:1'));
-    stdin.write('b');
+    await press(stdin, 'b');
     await vi.waitFor(() => expect(lastFrame()).toContain('reAuth:about|pending:2'));
 
-    stdin.write(ESC_KEY);
-    await vi.waitFor(() => expect(lastFrame()).toContain('a:error'));
-    await vi.waitFor(() => expect(lastFrame()).toContain('b:error'));
+    await pressUntil(stdin, ESC_KEY, () => {
+      expect(lastFrame()).toContain('a:error');
+      expect(lastFrame()).toContain('b:error');
+    });
     expect(lastFrame()).toContain('reAuth:none');
   });
 });

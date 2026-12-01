@@ -17,6 +17,9 @@
  * Usa fixtures próprias e enxutas (sem journals) para a seção aparecer sem
  * precisar rolar; a rolagem com MUITOS anexos é coberta à parte, reutilizando
  * o mesmo mecanismo de `ScrollView` já testado acima.
+ *
+ * As teclas passam por `press` (`../helpers/keys.ts`), que só devolve com o
+ * React assentado: uma AUSÊNCIA lida logo depois já é definitiva (#357).
  */
 import { Text } from 'ink';
 import { render } from 'ink-testing-library';
@@ -36,6 +39,7 @@ import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home
 import { IssueDetailScreen } from '../../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider, useLoadedIssue } from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -130,11 +134,11 @@ describe('TUI: IssueDetailScreen — erro de rede', () => {
     expect(lastFrame()).toContain('r');
   });
 
-  it('"r" chama retry()', () => {
+  it('"r" chama retry()', async () => {
     const retry = vi.fn();
     mockState({ status: 'error-network', message: 'network unreachable' }, retry);
     const { stdin } = renderDetail();
-    stdin.write('r');
+    await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();
   });
 });
@@ -198,29 +202,29 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
     expect(lastFrame()).toContain('—');
   });
 
-  it('"b" volta para a tela anterior (pop) — mesmo padrão de doctor/config', () => {
+  it('"b" volta para a tela anterior (pop) — mesmo padrão de doctor/config', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    stdin.write('b');
+    await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
   });
 });
 
 describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
-  it('"e" empilha a tela de exportação quando a issue está carregada', () => {
+  it('"e" empilha a tela de exportação quando a issue está carregada', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    stdin.write('e');
+    await press(stdin, 'e');
     expect(nav.push).toHaveBeenCalledWith('export');
   });
 
-  it('"e" não faz nada enquanto a issue ainda carrega', () => {
+  it('"e" não faz nada enquanto a issue ainda carrega', async () => {
     const nav = navMock();
     mockState({ status: 'loading' });
     const { stdin } = renderDetail(nav);
-    stdin.write('e');
+    await press(stdin, 'e');
     expect(nav.push).not.toHaveBeenCalled();
   });
 
@@ -252,19 +256,19 @@ describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
 });
 
 describe('TUI: IssueDetailScreen — painel de jobs (#34)', () => {
-  it('"t" empilha "jobs" com a issue carregada', () => {
+  it('"t" empilha "jobs" com a issue carregada', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    stdin.write('t');
+    await press(stdin, 't');
     expect(nav.push).toHaveBeenCalledWith('jobs');
   });
 
-  it('"t" empilha "jobs" mesmo enquanto a issue ainda carrega (sem a restrição de "e")', () => {
+  it('"t" empilha "jobs" mesmo enquanto a issue ainda carrega (sem a restrição de "e")', async () => {
     const nav = navMock();
     mockState({ status: 'loading' });
     const { stdin } = renderDetail(nav);
-    stdin.write('t');
+    await press(stdin, 't');
     expect(nav.push).toHaveBeenCalledWith('jobs');
   });
 });
@@ -284,7 +288,7 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
     const before = lastFrame();
 
     for (let i = 0; i < 6; i += 1) {
-      stdin.write(ARROW_DOWN);
+      await press(stdin, ARROW_DOWN);
     }
 
     await vi.waitFor(() => {
@@ -302,12 +306,12 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
     // só fica visível depois de rolar uma página inteira para baixo.
     expect(lastFrame()).not.toContain('Usuário 4');
 
-    stdin.write(PAGE_DOWN);
+    await press(stdin, PAGE_DOWN);
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Usuário 4');
     });
 
-    stdin.write(PAGE_UP);
+    await press(stdin, PAGE_UP);
     await vi.waitFor(() => {
       expect(lastFrame()).not.toContain('Usuário 4');
     });
@@ -318,10 +322,9 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
     const before = lastFrame();
-    stdin.write('k');
-    stdin.write('k');
-    stdin.write(PAGE_UP);
-    await new Promise((resolve) => setImmediate(resolve));
+    await press(stdin, 'k');
+    await press(stdin, 'k');
+    await press(stdin, PAGE_UP);
     expect(lastFrame()).toBe(before);
   });
 
@@ -330,14 +333,13 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
     const { lastFrame, stdin } = renderDetail();
 
     for (let i = 0; i < 10; i += 1) {
-      stdin.write(PAGE_DOWN);
+      await press(stdin, PAGE_DOWN);
     }
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('Usuário 8');
     });
     const atBottom = lastFrame();
-    expect(() => stdin.write(PAGE_DOWN)).not.toThrow();
-    await new Promise((resolve) => setImmediate(resolve));
+    await expect(press(stdin, PAGE_DOWN)).resolves.toBeUndefined();
     expect(lastFrame()).toBe(atBottom);
   });
 });
@@ -446,7 +448,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
     expect(frame).toContain('pendente');
   });
 
-  it('múltiplos anexos com status distintos renderizam todos, sem bloquear a navegação', () => {
+  it('múltiplos anexos com status distintos renderizam todos, sem bloquear a navegação', async () => {
     const nav = navMock();
     mockState({
       status: 'loaded',
@@ -476,7 +478,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
     expect(frame).toContain('foto.png');
 
     // "b" continua funcionando normalmente — anexos nunca bloqueiam navegação.
-    stdin.write('b');
+    await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
   });
 
@@ -495,7 +497,7 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
     expect(lastFrame()).not.toContain('anexo-20.txt');
 
     for (let i = 0; i < 4; i += 1) {
-      stdin.write(PAGE_DOWN);
+      await press(stdin, PAGE_DOWN);
     }
 
     await vi.waitFor(() => {

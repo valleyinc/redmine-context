@@ -7,8 +7,9 @@
  * valor achatado para não forjar a linha vizinha; a nota de topo explica a tag.
  *
  * Determinístico: nenhum timestamp; a ordem é a recebida do chamador (que já
- * reflete a ordenação do Redmine). Avisos de degradação (ex.: `/search`
- * indisponível) são texto nosso e saem fora do bloco, atendendo ao "aviso no payload".
+ * reflete a ordenação do Redmine). Degradação (ex.: `/search` indisponível) vira um
+ * aviso de texto fixo fora do bloco; o detalhe do erro carrega dados do servidor e
+ * fica só na estrutura (`warnings`), que a TUI e o log do MCP usam.
  */
 
 import { t } from '../i18n/index.js';
@@ -30,7 +31,7 @@ export interface SearchListItem {
 export interface SearchListMeta {
   /** Termo full-text usado (entrada arbitrária: vai no bloco, achatado). */
   query?: string | undefined;
-  /** Avisos a exibir no corpo (ex.: degradação da busca full-text). */
+  /** Avisos de degradação; não vazio = uma linha de aviso fixo no corpo (o texto deles não sai). */
   warnings?: string[] | undefined;
 }
 
@@ -55,12 +56,9 @@ function renderItem(item: SearchListItem): string {
 export function buildSearchListMarkdown(items: SearchListItem[], meta: SearchListMeta = {}): string {
   const lines: string[] = [`# Resultados da busca (${items.length})`, '', `_${t('bundle.untrustedNote')}_`, ''];
 
-  const warnings = meta.warnings ?? [];
-  for (const warning of warnings) {
-    lines.push(`> Aviso: ${warning}`);
-  }
-  if (warnings.length > 0) {
-    lines.push('');
+  // Texto fixo, nosso: o detalhe (reason phrase, corpo, URL com a consulta) é externo e fica só em `warnings`.
+  if (meta.warnings !== undefined && meta.warnings.length > 0) {
+    lines.push(`_${t('search.warning')}_`, '');
   }
 
   const blockLines: string[] = [];

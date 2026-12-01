@@ -262,11 +262,18 @@ function renderParent(issue: Issue): string {
   return `## Issue Pai\n\n${body}`;
 }
 
-/** Linha de uma issue-filha: número, tracker e assunto, os dois últimos achatados. */
+/** Linha de uma issue-filha: número, tracker e assunto achatados; o que ficar vazio some. */
 function renderChild(child: IssueChild): string {
-  const tracker = child.tracker === undefined ? '' : ` [${flatten(refName(child.tracker))}]`;
-  const subject = child.subject === undefined ? '' : ` ${flatten(child.subject)}`;
-  return `- issue #${child.id}${tracker}${subject}`;
+  let line = `- issue #${child.id}`;
+  const tracker = child.tracker === undefined ? '' : flatten(refName(child.tracker));
+  if (tracker !== '') {
+    line += ` [${tracker}]`;
+  }
+  const subject = flatten(child.subject ?? '');
+  if (subject !== '') {
+    line += ` ${subject}`;
+  }
+  return line;
 }
 
 /** Seção de sub-issues: um bloco, uma linha por filha, na ordem do id. */
@@ -313,20 +320,23 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
 function renderExtraction(result: ExtractionResult): string[] {
   const lines = [`  - Texto extraído (${result.status}):`];
   const artifacts = renderArtifacts(result.artifacts);
+  const reason = result.metadata?.['reason'];
+  const hint = result.metadata?.['hint'];
   if (typeof result.text === 'string' && result.text.trim() !== '') {
     for (const line of result.text.split(EOL)) {
       lines.push(line === '' ? '    >' : `    > ${line}`);
     }
-    return [...lines, ...artifacts];
+  } else {
+    if (typeof reason === 'string') lines.push(`    - Motivo: ${flatten(reason)}`);
+    if (typeof hint === 'string') lines.push(`    - ${flatten(hint)}`);
+    if (typeof reason !== 'string' && typeof hint !== 'string' && artifacts.length === 0) {
+      lines.push('    - _(sem texto)_');
+    }
   }
-  const reason = result.metadata?.['reason'];
-  const hint = result.metadata?.['hint'];
-  if (typeof reason === 'string') lines.push(`    - Motivo: ${flatten(reason)}`);
-  if (typeof hint === 'string') lines.push(`    - ${flatten(hint)}`);
-  if (typeof reason !== 'string' && typeof hint !== 'string' && artifacts.length === 0) {
-    lines.push('    - _(sem texto)_');
+  for (const line of artifacts) {
+    lines.push(line);
   }
-  return [...lines, ...artifacts];
+  return lines;
 }
 
 /**
@@ -340,13 +350,19 @@ function renderExtraction(result: ExtractionResult): string[] {
  * @returns Linhas a concatenar ao bloco dos anexos.
  */
 function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): string[] {
-  const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename)}`;
+  // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
+  const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
   const lines: string[] = [`- **Anexo #${att.id}** — ${att.filesize} bytes`];
   lines.push(`  - Nome: ${flatten(att.filename)}`);
   lines.push(`  - URL: ${url}`);
   if (att.description !== undefined) lines.push(`  - Descrição: ${flatten(att.description)}`);
   const extraction = extractions?.get(att.id);
-  if (extraction !== undefined) lines.push(...renderExtraction(extraction));
+  if (extraction !== undefined) {
+    // Laço, não spread: o texto extraído pode ter centenas de milhares de linhas e estouraria a pilha.
+    for (const line of renderExtraction(extraction)) {
+      lines.push(line);
+    }
+  }
   return lines;
 }
 
@@ -355,7 +371,9 @@ function renderAttachments(issue: Issue, baseUrl: string, extractions: Extractio
   if (issue.attachments.length === 0) return '## Anexos\n\n_(nenhum)_';
   const lines: string[] = [];
   for (const att of byId(issue.attachments)) {
-    lines.push(...renderAttachment(att, baseUrl, extractions));
+    for (const line of renderAttachment(att, baseUrl, extractions)) {
+      lines.push(line);
+    }
   }
   return `## Anexos\n\n${fenceSection(lines)}`;
 }

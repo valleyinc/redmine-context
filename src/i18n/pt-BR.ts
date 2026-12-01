@@ -36,6 +36,7 @@ export const ptBR = {
   'empty.noDescription': '(sem descrição)',
   'search.title': 'Resultados da busca',
   'search.query': 'Consulta',
+  'search.warning': 'Aviso: a busca por texto não respondeu; a lista mostra só o resultado dos filtros.', // texto fixo: o detalhe do erro fica em warnings
 } as const;
 
 /** Chave válida do catálogo — chave fora dele é erro de tipo em `t()`. */

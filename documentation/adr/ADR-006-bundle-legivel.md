@@ -107,7 +107,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    uso privado ou não-caractere: a entidade não fabrica o ESC que limpa a tela, o RLO que
    inverte o texto nem a mensagem escondida em Tags. São as mesmas classes que a dobra da
    detecção descarta. As nomeadas de invisível (`shy`, `zwj`, `zwnj`,
-   `ZeroWidthSpace`, `NoBreak`) saem da tabela pelo mesmo motivo. A tabela é a das nomeadas
+   `ZeroWidthSpace`, `NoBreak`) saem da tabela pelo mesmo motivo. Trocas aceitas: emoji composto
+   via entidade sai parcial (`&#x1F469;&#x200D;&#x1F4BB;` vira `👩&#x200D;💻`, porque ZWJ e
+   U+FE0F ficam crus; o Redmine quase sempre manda o emoji cru), e o não atribuído (`\p{Cn}`)
+   decodifica: um Cf atribuído em versão futura do Unicode passaria num runtime antigo. A tabela é a das nomeadas
    comuns (delimitadores, aspas, espaços, traços, tipografia e os acentos do português e do
    espanhol), separada da tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso
    dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida

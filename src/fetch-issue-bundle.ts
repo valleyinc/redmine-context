@@ -19,6 +19,7 @@ import {
   type BackgroundExtractor,
 } from './cache-first.js';
 import { DiskCacheStore } from './cache/index.js';
+import { dateFormats } from './i18n/dates.js';
 import { collectUsers } from './bundle/journal-detail.js';
 import { createHttpClient, fetchEnumerations, getIssue } from './client/index.js';
 import type { CoreEvent, ExtractionResult, ProgressEvent, Result } from './contract.js';
@@ -69,6 +70,11 @@ export interface FetchIssueBundleOptions {
    * não-bloqueio de forma determinística. Só usado quando `cacheFirst` é `true`.
    */
   background?: BackgroundExtractor;
+  /**
+   * Fuso IANA das datas com hora no Markdown (#274); ausente = o do sistema.
+   * @throws {RangeError} Fuso desconhecido, antes de qualquer request.
+   */
+  timeZone?: string;
 }
 
 /** Resultado final: conteúdo serializado pronto para stdout/arquivo. */
@@ -95,6 +101,7 @@ function progress(stage: string, message: string): ProgressEvent {
  * @throws {RedmineAuthError} Em 401 (propagado do client).
  * @throws {RedmineNotFoundError} Em 404 — issue inexistente.
  * @throws {RedmineHttpError} Em outros status ≥ 400.
+ * @throws {RangeError} Em `timeZone` desconhecido, antes de qualquer request.
  * @throws {Error} Em falha de rede/TLS/JSON inválido.
  * @example
  * for await (const event of fetchIssueBundle(opts)) {
@@ -105,6 +112,7 @@ export async function* fetchIssueBundle(
   options: FetchIssueBundleOptions,
 ): AsyncIterable<CoreEvent<IssueBundleResult>> {
   const { baseUrl, apiKey, issueId, format, toolVersion, insecure = false, extractAttachments = false } = options;
+  dateFormats(options.timeZone); // fuso inválido lança RangeError aqui, antes do fetch
 
   yield progress('connect', `Conectando a ${baseUrl}`);
   const http = createHttpClient({ baseUrl, apiKey, insecure });
@@ -172,6 +180,7 @@ export async function* fetchIssueBundle(
     toolVersion,
     ...(extractions !== undefined ? { extractions } : {}),
     ...(lookups !== undefined ? { lookups } : {}),
+    ...(options.timeZone !== undefined ? { timeZone: options.timeZone } : {}),
   };
   const content =
     format === 'json' ? buildJsonBundle(issue, meta).canonical : buildMarkdownBundle(issue, meta);

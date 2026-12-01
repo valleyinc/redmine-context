@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { buildJsonBundle, buildMarkdownBundle } from '../../src/bundle/index.js';
 import type { Attachment, ExtractionResult, Issue } from '../../src/contract.js';
 
-const BASE = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0' } as const;
+const BASE = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC' } as const;
 
 function attachment(overrides: Partial<Attachment> = {}): Attachment {
   return {

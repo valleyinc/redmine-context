@@ -238,10 +238,11 @@ RC Fixture: issue base 1
 - **Prioridade:** Normal
 - **Autor:** Redmine Admin
 - **Responsável:** (nenhum)
-- **Criada em:** 2026-01-01T00:01:00Z
-- **Atualizada em:** 2026-01-01T00:02:00Z
+- **Criada em:** 01/01/2026 00:01
+- **Atualizada em:** 01/01/2026 00:02
+- **Fuso:** UTC
 - **Progresso:** 0%
-- **Início:** 2026-01-01
+- **Início:** 01/01/2026
 
 ## Descrição
 
@@ -257,34 +258,34 @@ Severidade: Alta
 
 ## Histórico
 
-### Journal #1 — 2026-01-01T00:01:00Z — Redmine Admin
+### Journal #1 — 01/01/2026 00:01 — Redmine Admin
 
 Nota:
 <untrusted-content>
 [seed] Comentário de fixture na issue base 1 (parent, com anexo e relation).
 </untrusted-content>
 
-### Journal #2 — 2026-01-01T00:02:00Z — Redmine Admin
+### Journal #2 — 01/01/2026 00:02 — Redmine Admin
 
 Alterações:
   - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Alta</untrusted-content>
 
-### Journal #8 — 2026-01-01T00:08:00Z — Redmine Admin
+### Journal #8 — 01/01/2026 00:08 — Redmine Admin
 
 Alterações:
   - Sub-issue: ∅ → issue #3
 
-### Journal #9 — 2026-01-01T00:09:00Z — Redmine Admin
+### Journal #9 — 01/01/2026 00:09 — Redmine Admin
 
 Alterações:
   - Relação (relates): ∅ → issue #2
 
-### Journal #11 — 2026-01-01T00:11:00Z — Redmine Admin
+### Journal #11 — 01/01/2026 00:11 — Redmine Admin
 
 Alterações:
   - Anexo #1: ∅ → <untrusted-content>fixture-note.txt</untrusted-content>
 
-### Journal #12 — 2026-01-01T00:12:00Z — Redmine Admin
+### Journal #12 — 01/01/2026 00:12 — Redmine Admin
 
 Alterações:
   - Anexo #2: ∅ → <untrusted-content>fixture-error.png</untrusted-content>
@@ -335,10 +336,11 @@ RC Fixture: issue base 2
 - **Prioridade:** Normal
 - **Autor:** Redmine Admin
 - **Responsável:** Carla Seed
-- **Criada em:** 2026-01-01T00:02:00Z
-- **Atualizada em:** 2026-01-01T00:03:00Z
+- **Criada em:** 01/01/2026 00:02
+- **Atualizada em:** 01/01/2026 00:03
+- **Fuso:** UTC
 - **Progresso:** 0%
-- **Início:** 2026-01-01
+- **Início:** 01/01/2026
 
 ## Descrição
 
@@ -354,24 +356,24 @@ Severidade: Média
 
 ## Histórico
 
-### Journal #3 — 2026-01-01T00:03:00Z — Redmine Admin
+### Journal #3 — 01/01/2026 00:03 — Redmine Admin
 
 Nota:
 <untrusted-content>
 [seed] Comentário de fixture na issue base 2 (alvo da relation).
 </untrusted-content>
 
-### Journal #4 — 2026-01-01T00:04:00Z — Redmine Admin
+### Journal #4 — 01/01/2026 00:04 — Redmine Admin
 
 Alterações:
   - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Média</untrusted-content>
 
-### Journal #10 — 2026-01-01T00:10:00Z — Redmine Admin
+### Journal #10 — 01/01/2026 00:10 — Redmine Admin
 
 Alterações:
   - Relação (relates): ∅ → issue #1
 
-### Journal #21 — 2026-01-01T00:21:00Z — Redmine Admin
+### Journal #21 — 01/01/2026 00:21 — Redmine Admin
 
 Alterações:
   - Responsável: ∅ → Carla Seed (#7)
@@ -422,10 +424,11 @@ RC Fixture: issue base 3
 - **Prioridade:** Normal
 - **Autor:** Redmine Admin
 - **Responsável:** (nenhum)
-- **Criada em:** 2026-01-01T00:03:00Z
-- **Atualizada em:** 2026-01-01T00:04:00Z
+- **Criada em:** 01/01/2026 00:03
+- **Atualizada em:** 01/01/2026 00:04
+- **Fuso:** UTC
 - **Progresso:** 0%
-- **Início:** 2026-01-01
+- **Início:** 01/01/2026
 
 ## Descrição
 
@@ -441,19 +444,19 @@ Severidade: Baixa
 
 ## Histórico
 
-### Journal #5 — 2026-01-01T00:05:00Z — Redmine Admin
+### Journal #5 — 01/01/2026 00:05 — Redmine Admin
 
 Nota:
 <untrusted-content>
 [seed] Comentário de fixture na issue base 3 (child da issue base 1).
 </untrusted-content>
 
-### Journal #6 — 2026-01-01T00:06:00Z — Redmine Admin
+### Journal #6 — 01/01/2026 00:06 — Redmine Admin
 
 Alterações:
   - <untrusted-content>Severidade</untrusted-content>: ∅ → <untrusted-content>Baixa</untrusted-content>
 
-### Journal #7 — 2026-01-01T00:07:00Z — Redmine Admin
+### Journal #7 — 01/01/2026 00:07 — Redmine Admin
 
 Alterações:
   - Issue pai: ∅ → issue #1

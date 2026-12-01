@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/index.js';
 import type { Issue } from '../../src/contract.js';
+import { t } from '../../src/i18n/index.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
 import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
 
-const META: MarkdownBundleMeta = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0' };
+// Fuso fixo: o snapshot sai igual em qualquer máquina, inclusive no Windows (#274).
+const META: MarkdownBundleMeta = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC' };
 
 /**
  * Fixture rica: refs resolvidas, coleções povoadas FORA de ordem (para provar a
@@ -142,9 +144,9 @@ describe('buildMarkdownBundle: fences de conteúdo não confiável', () => {
     const fences = [...md.matchAll(/<untrusted-content>([^]*?)<\/untrusted-content>/g)]
       .map((m) => m[1])
       .join('\n');
-    expect(fences).not.toContain('2026-07-19T09:00:00Z'); // created_on é metadado
+    expect(fences).not.toContain('19/07/2026 09:00'); // created_on é metadado
     expect(fences).not.toContain('**Status:**'); // rótulos de campo padrão ficam fora
-    expect(md).toContain('2026-07-19T09:00:00Z');
+    expect(md).toContain('19/07/2026 09:00');
     expect(md).toMatch(/\*\*Status:\*\* Em andamento/); // status é metadado estrutural inline
   });
 
@@ -464,6 +466,68 @@ describe('buildMarkdownBundle: nota de topo e blocos de assunto e descrição (#
     const description = md.slice(at('## Descrição'), at('## Custom Fields'));
     expect(countFenceTags(subject)).toBe(2);
     expect(countFenceTags(description)).toBe(2);
+  });
+});
+
+describe('buildMarkdownBundle: datas em fuso local e formato pt-BR (#274)', () => {
+  const saoPaulo: MarkdownBundleMeta = { ...META, timeZone: 'America/Sao_Paulo' };
+
+  it('metadados e cabeçalho do journal no formato pt-BR, no fuso injetado (UTC)', () => {
+    const md = buildMarkdownBundle(fullIssue(), META);
+    expect(md).toContain('- **Criada em:** 19/07/2026 09:00');
+    expect(md).toContain('- **Atualizada em:** 20/07/2026 12:00\n- **Fuso:** UTC\n');
+    expect(md).toContain('### Journal #10 — 20/07/2026 12:00 — Ana Dev');
+    expect(md).not.toContain('2026-07-19T09:00:00Z');
+  });
+
+  it('outro fuso converte as datas com hora (America/Sao_Paulo)', () => {
+    const md = buildMarkdownBundle(fullIssue(), saoPaulo);
+    expect(md).toContain('- **Criada em:** 19/07/2026 06:00');
+    expect(md).toContain('- **Fuso:** America/Sao_Paulo');
+    expect(md).toContain('### Journal #11 — 20/07/2026 10:00 — Bruno Ops');
+  });
+
+  it('início e prazo são datas puras: o mesmo dia em qualquer fuso', () => {
+    for (const meta of [META, saoPaulo, { ...META, timeZone: 'Asia/Tokyo' }]) {
+      const md = buildMarkdownBundle(fullIssue(), meta);
+      expect(md).toContain('- **Início:** 18/07/2026');
+      expect(md).toContain('- **Prazo:** 25/07/2026');
+    }
+  });
+
+  it('declara o fuso uma única vez, com o rótulo do catálogo', () => {
+    const md = buildMarkdownBundle(fullIssue(), saoPaulo);
+    expect(md.split(`**${t('field.timeZone')}:**`)).toHaveLength(2);
+    expect(t('field.timeZone')).toBe('Fuso');
+  });
+
+  it('determinístico para o mesmo fuso', () => {
+    expect(buildMarkdownBundle(fullIssue(), saoPaulo)).toBe(buildMarkdownBundle(fullIssue(), saoPaulo));
+  });
+
+  it('data com hora fora do ISO sai como veio', () => {
+    const issue = { ...fullIssue(), created_on: 'quando?' };
+    expect(buildMarkdownBundle(issue, META)).toContain('- **Criada em:** quando?');
+  });
+
+  it('alteração de início/prazo no journal sai como data pura, fora da fence', () => {
+    const issue = fullIssue();
+    issue.journals[1]!.details = [
+      { property: 'attr', name: 'start_date', old_value: '2026-07-01', new_value: '2026-07-18' },
+      { property: 'attr', name: 'due_date', old_value: null, new_value: '2026-11-30' },
+    ];
+    const md = buildMarkdownBundle(issue, saoPaulo);
+    expect(md).toContain('  - Início: 01/07/2026 → 18/07/2026');
+    expect(md).toContain('  - Prazo: ∅ → 30/11/2026');
+  });
+
+  it('valor de data inválido no journal segue dentro da fence', () => {
+    const issue = fullIssue();
+    issue.journals[1]!.details = [{ property: 'attr', name: 'due_date', old_value: 'amanhã', new_value: '2026-02-30' }];
+    const md = buildMarkdownBundle(issue, META);
+    expect(md).toContain(
+      '  - Prazo: <untrusted-content>amanhã</untrusted-content> → <untrusted-content>2026-02-30</untrusted-content>',
+    );
   });
 });
 

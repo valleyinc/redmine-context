@@ -158,7 +158,8 @@ async function drain(iterable: AsyncIterable<CoreEvent<IssueBundleResult>>): Pro
   return result;
 }
 
-const baseOpts = { baseUrl: FIXTURE.baseUrl, apiKey: REPLAY_API_KEY, toolVersion: '0.1.0' } as const;
+// Fuso fixo: o snapshot do Markdown não depende do fuso da máquina (#274).
+const baseOpts = { baseUrl: FIXTURE.baseUrl, apiKey: REPLAY_API_KEY, toolVersion: '0.1.0', timeZone: 'UTC' } as const;
 
 /** Strings de fixture que o bundle Markdown DEVE conter, por issue base 1..3. */
 const NEEDLES: Record<number, string[]> = {

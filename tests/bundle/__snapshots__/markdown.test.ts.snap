@@ -19,11 +19,12 @@ Bug crítico no login
 - **Prioridade:** Alta
 - **Autor:** Ana Dev
 - **Responsável:** Bruno Ops
-- **Criada em:** 2026-07-19T09:00:00Z
-- **Atualizada em:** 2026-07-20T12:00:00Z
+- **Criada em:** 19/07/2026 09:00
+- **Atualizada em:** 20/07/2026 12:00
+- **Fuso:** UTC
 - **Progresso:** 30%
-- **Início:** 2026-07-18
-- **Prazo:** 2026-07-25
+- **Início:** 18/07/2026
+- **Prazo:** 25/07/2026
 
 ## Descrição
 
@@ -40,7 +41,7 @@ Ambiente: prod
 
 ## Histórico
 
-### Journal #10 — 2026-07-20T12:00:00Z — Ana Dev
+### Journal #10 — 20/07/2026 12:00 — Ana Dev
 
 Alterações:
   - Status: #1 → Em andamento (#2)
@@ -50,7 +51,7 @@ Nota:
 Movido para Em andamento
 </untrusted-content>
 
-### Journal #11 — 2026-07-20T13:00:00Z — Bruno Ops
+### Journal #11 — 20/07/2026 13:00 — Bruno Ops
 
 _(sem alterações ou notas)_
 

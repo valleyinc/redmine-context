@@ -60,6 +60,23 @@ async function drain(
 describe('fetchIssueBundle (orquestração get → normalize → bundle)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  // #274: o fuso chega ao Markdown e fica declarado para quem lê.
+  it('repassa o timeZone ao bundle Markdown', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(payload)));
+    const { result } = await drain(fetchIssueBundle({ ...baseOpts, format: 'md', timeZone: 'Asia/Tokyo' }));
+    expect(result?.content).toContain('- **Fuso:** Asia/Tokyo');
+  });
+
+  // Fuso inválido falha cedo: nenhum request sai.
+  it('fuso inválido lança RangeError antes de qualquer fetch', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(payload));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(drain(fetchIssueBundle({ ...baseOpts, format: 'md', timeZone: 'Marte/Olympus' }))).rejects.toThrow(
+      RangeError,
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('emite progresso e finaliza com bundle Markdown por padrão', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(payload));
     vi.stubGlobal('fetch', fetchMock);

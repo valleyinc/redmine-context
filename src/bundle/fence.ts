@@ -253,8 +253,8 @@ for (const [name, mark, letters] of [
 }
 /** Entidade completa, com `;`, lida em `lastIndex`. Cada `&` lê só as letras ou dígitos que o seguem. */
 const HTML_ENTITY = /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([A-Za-z][A-Za-z0-9]*));/y;
-/** Controle (C0, DEL, C1), bidi e invisíveis: a entidade numérica não os fabrica (M1 da revisão de segurança). */
-const RAW_CODE_POINT = /[\p{Cc}\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/u;
+/** O que a entidade numérica não fabrica: controle, formato (bidi, Tags), ignorável, uso privado, não-caractere. */
+const RAW_CODE_POINT = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Co}\p{Noncharacter_Code_Point}]/u;
 /** Partes da saída por janela do {@link decodeEntities}: um `join` por janela, nunca uma parte por entidade no fim. */
 const DECODE_WINDOW = 8_192;
 

@@ -206,3 +206,21 @@ describe('fetchLastIssues: instância sem issues', () => {
     expect(JSON.parse(result?.content ?? '')).toEqual([]);
   });
 });
+
+describe('fetchLastIssues: fuso (#274)', () => {
+  it('repassa o timeZone a cada bundle Markdown', async () => {
+    seedIssues([7]);
+    const result = await drain(fetchLastIssues({ ...BASE, format: 'md', timeZone: 'Asia/Tokyo' }));
+    expect(result?.content).toContain('- **Criada em:** 01/01/2024 09:00');
+    expect(result?.content).toContain('- **Fuso:** Asia/Tokyo');
+  });
+
+  it('fuso inválido lança RangeError antes de listar as issues', async () => {
+    seedIssues([7]);
+    await expect(drain(fetchLastIssues({ ...BASE, format: 'md', timeZone: 'Marte/Olympus' }))).rejects.toThrow(
+      RangeError,
+    );
+    expect(client.listIssues).not.toHaveBeenCalled();
+    expect(client.createHttpClient).not.toHaveBeenCalled();
+  });
+});

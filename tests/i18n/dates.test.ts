@@ -22,9 +22,13 @@ describe('i18n: datas no formato do idioma (#274)', () => {
     expect(formatDateTime(utc, '2026-01-01T00:01:00Z')).toBe('01/01/2026 00:01');
   });
 
-  it('sem fuso injetado usa o fuso do sistema', () => {
-    const system = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-    expect(dateFormats().time.resolvedOptions().timeZone).toBe(system);
+  // Compara com os componentes locais do Date, que seguem o fuso do processo: vale em qualquer TZ.
+  it('sem fuso injetado formata no fuso do sistema', () => {
+    const instant = new Date(Date.UTC(2026, 10, 30, 23, 5));
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    const local = `${pad(instant.getDate())}/${pad(instant.getMonth() + 1)}/${instant.getFullYear()}`;
+    const expected = `${local} ${pad(instant.getHours())}:${pad(instant.getMinutes())}`;
+    expect(formatDateTime(dateFormats(), instant.toISOString())).toBe(expected);
   });
 
   it('aceita outro idioma', () => {

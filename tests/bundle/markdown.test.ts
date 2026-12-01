@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/index.js';
 import type { Issue } from '../../src/contract.js';
+import { t } from '../../src/i18n/index.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
 import { countFenceTags } from '../fixtures/fence-escape-matrix.js';
 
@@ -474,7 +475,7 @@ describe('buildMarkdownBundle: datas em fuso local e formato pt-BR (#274)', () =
   it('metadados e cabeçalho do journal no formato pt-BR, no fuso injetado (UTC)', () => {
     const md = buildMarkdownBundle(fullIssue(), META);
     expect(md).toContain('- **Criada em:** 19/07/2026 09:00');
-    expect(md).toContain('- **Atualizada em:** 20/07/2026 12:00');
+    expect(md).toContain('- **Atualizada em:** 20/07/2026 12:00\n- **Fuso:** UTC\n');
     expect(md).toContain('### Journal #10 — 20/07/2026 12:00 — Ana Dev');
     expect(md).not.toContain('2026-07-19T09:00:00Z');
   });
@@ -482,6 +483,7 @@ describe('buildMarkdownBundle: datas em fuso local e formato pt-BR (#274)', () =
   it('outro fuso converte as datas com hora (America/Sao_Paulo)', () => {
     const md = buildMarkdownBundle(fullIssue(), saoPaulo);
     expect(md).toContain('- **Criada em:** 19/07/2026 06:00');
+    expect(md).toContain('- **Fuso:** America/Sao_Paulo');
     expect(md).toContain('### Journal #11 — 20/07/2026 10:00 — Bruno Ops');
   });
 
@@ -491,6 +493,12 @@ describe('buildMarkdownBundle: datas em fuso local e formato pt-BR (#274)', () =
       expect(md).toContain('- **Início:** 18/07/2026');
       expect(md).toContain('- **Prazo:** 25/07/2026');
     }
+  });
+
+  it('declara o fuso uma única vez, com o rótulo do catálogo', () => {
+    const md = buildMarkdownBundle(fullIssue(), saoPaulo);
+    expect(md.split(`**${t('field.timeZone')}:**`)).toHaveLength(2);
+    expect(t('field.timeZone')).toBe('Fuso');
   });
 
   it('determinístico para o mesmo fuso', () => {

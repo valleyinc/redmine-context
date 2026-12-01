@@ -718,6 +718,16 @@ describe('buildMarkdownBundle: journal com cabeçalho fora do bloco e nota citad
     expect(rows.at(-1)).toBe('> Status: X');
   });
 
+  // `push(...lista)` estoura a pilha perto de 110 mil itens: a nota enorme não pode derrubar o bundle.
+  it('nota com 200 mil linhas gera o bundle sem estourar a pilha', () => {
+    const issue = fullIssue();
+    issue.journals[1]!.notes = 'linha\n'.repeat(200_000);
+    const started = performance.now();
+    const md = buildMarkdownBundle(issue, META);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(md.split('\n> linha')).toHaveLength(200_001);
+  });
+
   it('nota terminada em quebra de linha não deixa citação solta', () => {
     expect(withJournal('a\n\n', [])).toContain('<untrusted-content>\n> a\n</untrusted-content>');
   });

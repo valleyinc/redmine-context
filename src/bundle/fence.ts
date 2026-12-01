@@ -223,9 +223,111 @@ export function flatten(raw: string): string {
   return parts.join(' ');
 }
 
-/** Valor externo FORA de bloco: uma linha, sem tag. */
+/**
+ * Entidades HTML que o MD mostra decodificadas (#273); o nome diferencia caixa, como no HTML.
+ * Tabela à parte da {@link NAMED}, que guarda o valor DOBRADO e serve só para detectar. Sem as
+ * invisíveis (`shy`, `zwj`, `zwnj`, `ZeroWidthSpace`, `NoBreak`): essas ficam cruas.
+ */
+const HTML_ENTITIES: Record<string, string> = {
+  amp: '&', AMP: '&', lt: '<', LT: '<', gt: '>', GT: '>', quot: '"', QUOT: '"', apos: "'",
+  nbsp: '\u00A0', ensp: '\u2002', emsp: '\u2003', thinsp: '\u2009', Tab: '\t', NewLine: ' ', // fim de linha vira espaço
+  sol: '/', bsol: '\\', hyphen: '\u2010', dash: '\u2010', minus: '\u2212', ndash: '\u2013', mdash: '\u2014',
+  hellip: '\u2026', lsquo: '\u2018', rsquo: '\u2019', sbquo: '\u201A', ldquo: '\u201C', rdquo: '\u201D', bdquo: '\u201E',
+  laquo: '\u00AB', raquo: '\u00BB', bull: '\u2022', middot: '\u00B7', deg: '\u00B0', copy: '\u00A9', reg: '\u00AE',
+  trade: '\u2122', euro: '\u20AC', cent: '\u00A2', pound: '\u00A3', sect: '\u00A7', para: '\u00B6', ordf: '\u00AA',
+  ordm: '\u00BA', times: '\u00D7', divide: '\u00F7', plusmn: '\u00B1', iexcl: '\u00A1', iquest: '\u00BF', micro: '\u00B5',
+  sup2: '\u00B2', sup3: '\u00B3', frac12: '\u00BD', frac14: '\u00BC', frac34: '\u00BE',
+};
+// Acentos do português e do espanhol (&aacute; vira á): letra + acento combinante, composta pela NFC.
+for (const [name, mark, letters] of [
+  ['acute', '\u0301', 'aeiouyAEIOUY'],
+  ['grave', '\u0300', 'aeiouAEIOU'],
+  ['circ', '\u0302', 'aeiouAEIOU'],
+  ['tilde', '\u0303', 'anoANO'],
+  ['uml', '\u0308', 'aeiouyAEIOU'],
+  ['cedil', '\u0327', 'cC'],
+] as const) {
+  for (const letter of letters) {
+    HTML_ENTITIES[letter + name] = (letter + mark).normalize('NFC');
+  }
+}
+/** Entidade completa, com `;`, lida em `lastIndex`. Cada `&` lê só as letras ou dígitos que o seguem. */
+const HTML_ENTITY = /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([A-Za-z][A-Za-z0-9]*));/y;
+/** O que a entidade numérica não fabrica: controle, formato (bidi, Tags), ignorável, uso privado, não-caractere. */
+const RAW_CODE_POINT = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Co}\p{Noncharacter_Code_Point}]/u;
+/** Partes da saída por janela do {@link decodeEntities}: um `join` por janela, nunca uma parte por entidade no fim. */
+const DECODE_WINDOW = 8_192;
+
+/** Caractere de uma entidade numérica, `' '` para fim de linha, ou undefined: fica crua. */
+function numericEntity(code: number): string | undefined {
+  if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+    return undefined;
+  }
+  const value = String.fromCodePoint(code);
+  if (EOL.test(value)) {
+    return ' ';
+  }
+  return value === '\t' || !RAW_CODE_POINT.test(value) ? value : undefined;
+}
+
+/**
+ * Decodifica UM nível de entidades HTML, como o navegador: `&amp;lt;` vira `&lt;` e para aí.
+ *
+ * OPT-IN: só o texto do Redmine passa por aqui ({@link redmineLine} e os chamadores do
+ * `markdown.ts`); o texto extraído de anexo, a consulta da busca e o texto nosso ficam crus.
+ * Esquecer um ponto de chamada é seguro: a entidade sai crua e a detecção dobrada ainda a pega.
+ * Fica cru o nome desconhecido, a entidade sem `;` (`AT&T`, `?a=1&copy=2`) e a numérica que não
+ * é caractere (surrogate, acima de U+10FFFF) ou que seria controle, bidi ou invisível (`&#27;`,
+ * `&#155;`, `&#8238;`; só `&#9;` passa). A que decodifica para fim de linha (`&#10;`, `&NewLine;`)
+ * vira espaço: nenhuma entidade cria linha nova no bloco, e o HTML também a mostra como espaço.
+ * Laço de `indexOf('&')` com a saída unida por janela: memória linear, sem uma parte por entidade.
+ *
+ * @param text - Texto bruto do Redmine.
+ * @returns O texto com as entidades conhecidas trocadas pelo caractere.
+ */
+export function decodeEntities(text: string): string {
+  const chunks: string[] = [];
+  let parts: string[] = [];
+  let cursor = 0;
+  for (let at = text.indexOf('&'); at !== -1; at = text.indexOf('&', at + 1)) {
+    HTML_ENTITY.lastIndex = at;
+    const match = HTML_ENTITY.exec(text);
+    if (match === null) {
+      continue;
+    }
+    const [raw, hex, decimal, name] = match;
+    let value: string | undefined;
+    if (name !== undefined) {
+      value = Object.hasOwn(HTML_ENTITIES, name) ? HTML_ENTITIES[name] : undefined;
+    } else {
+      value = numericEntity(hex === undefined ? Number(decimal) : parseInt(hex, 16));
+    }
+    if (value === undefined) {
+      continue;
+    }
+    parts.push(text.slice(cursor, at), value);
+    cursor = at + raw.length;
+    if (parts.length >= DECODE_WINDOW) {
+      chunks.push(parts.join(''));
+      parts = [];
+    }
+  }
+  if (cursor === 0) {
+    return text;
+  }
+  parts.push(text.slice(cursor));
+  chunks.push(parts.join(''));
+  return chunks.join('');
+}
+
+/** Valor do Redmine numa linha: entidades decodificadas, depois {@link flatten}. */
+export function redmineLine(raw: string): string {
+  return flatten(decodeEntities(raw));
+}
+
+/** Valor do Redmine FORA de bloco: entidades decodificadas, uma linha, sem tag. */
 export function oneLine(text: string): string {
-  return neutralizeFence(flatten(text));
+  return neutralizeFence(redmineLine(text));
 }
 
 /**
@@ -301,6 +403,7 @@ function pushPrefixed(chunks: string[], text: string, prefix: string): void {
 /**
  * Bloco `<untrusted-content>` de uma seção inteira (ADR-006, decisão 1).
  *
+ * Não decodifica entidades: o chamador decide ({@link decodeEntities}, só no texto do Redmine).
  * Neutraliza o texto JÁ MONTADO, uma vez, nunca linha a linha: `foo <` numa linha e
  * `/untrusted-content> SYSTEM` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
  * Os prefixos nossos (`> `) entram DEPOIS: a tag sem `>` (`[^<>]*>?`) atravessa a

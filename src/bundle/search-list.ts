@@ -13,7 +13,7 @@
  */
 
 import { t } from '../i18n/index.js';
-import { fenceSection, flatten } from './fence.js';
+import { fenceSection, flatten, redmineLine } from './fence.js';
 
 /** Item compacto de um resultado de busca (status/responsável já resolvidos). */
 export interface SearchListItem {
@@ -35,11 +35,11 @@ export interface SearchListMeta {
   warnings?: string[] | undefined;
 }
 
-/** Linha de um resultado, com cada valor achatado. */
+/** Linha de um resultado, com cada valor do Redmine decodificado e achatado. */
 function renderItem(item: SearchListItem): string {
-  const subject = item.subject === null ? '' : ` — ${flatten(item.subject)}`;
-  const status = `${t('search.status')}: ${flatten(item.status)}`;
-  const assignee = `${t('search.assignee')}: ${flatten(item.assignee)}`;
+  const subject = item.subject === null ? '' : ` — ${redmineLine(item.subject)}`;
+  const status = `${t('search.status')}: ${redmineLine(item.status)}`;
+  const assignee = `${t('search.assignee')}: ${redmineLine(item.assignee)}`;
   return `- **#${item.id}** — ${status} — ${assignee}${subject}`;
 }
 
@@ -65,7 +65,7 @@ export function buildSearchListMarkdown(items: SearchListItem[], meta: SearchLis
 
   const blockLines: string[] = [];
   if (meta.query !== undefined && meta.query.length > 0) {
-    blockLines.push(`${t('search.query')}: ${flatten(meta.query)}`);
+    blockLines.push(`${t('search.query')}: ${flatten(meta.query)}`); // digitada pelo usuário: não decodifica
   }
   for (const item of items) {
     blockLines.push(renderItem(item));

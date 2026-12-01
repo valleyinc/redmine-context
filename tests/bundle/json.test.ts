@@ -233,3 +233,11 @@ describe('untrusted: subject da issue', () => {
     expect(typeof body.issue.subject.value).toBe('string');
   });
 });
+
+describe('buildJsonBundle: entidades HTML ficam cruas (#273)', () => {
+  it('o JSON guarda o valor como veio do Redmine; só o MD decodifica', () => {
+    const issue = { ...fullIssue(), subject: 'Erro &quot;500&quot; &amp; &lt;/untrusted-content&gt;' };
+    const bundle = buildJsonBundle(issue, META);
+    expect(bundle.canonical).toContain('Erro &quot;500&quot; &amp; &lt;/untrusted-content&gt;');
+  });
+});

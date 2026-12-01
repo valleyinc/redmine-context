@@ -37,7 +37,7 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, type BlockLine } from './fence.js';
+import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, type BlockLine } from './fence.js';
 import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
@@ -98,7 +98,12 @@ export function fenceBlock(text: string): string {
  * @returns Fence inline `<untrusted-content>...</untrusted-content>`.
  */
 export function fenceInline(text: string): string {
-  return `<untrusted-content>${neutralizeFence(decodeEntities(text))}</untrusted-content>`;
+  return `<untrusted-content>${neutralizeFence(text)}</untrusted-content>`;
+}
+
+/** Nome cru de uma ref, ou "(desconhecido)" para o placeholder degradado (`id === 0`). */
+function knownName(ref: RedmineRef): string {
+  return ref.id === 0 ? UNKNOWN_REF : ref.name;
 }
 
 /**
@@ -109,7 +114,7 @@ export function fenceInline(text: string): string {
  * @returns Nome real ou "(desconhecido)" para o placeholder degradado.
  */
 function refName(ref: RedmineRef): string {
-  return ref.id === 0 ? UNKNOWN_REF : oneLine(ref.name);
+  return oneLine(knownName(ref));
 }
 
 /** Nome de uma ref opcional; ausência → "(nenhum)", degradada → "(desconhecido)". */
@@ -131,7 +136,7 @@ function customFieldText(value: CustomField['value']): string | null {
 /** Título, nota de topo (explica a tag uma vez), assunto (fenced, uma linha) e metadados estruturais. */
 function renderHeader(issue: Issue, dates: DateFormats): string {
   const lines: string[] = [`# Issue #${issue.id}`, '', `_${t('bundle.untrustedNote')}_`, ''];
-  lines.push('## Assunto', '', fenceSection([flatten(issue.subject)]), '');
+  lines.push('## Assunto', '', fenceSection([redmineLine(issue.subject)]), '');
   lines.push('## Metadados', '');
   lines.push(`- **Projeto:** ${refName(issue.project)}`);
   lines.push(`- **Tracker:** ${refName(issue.tracker)}`);
@@ -156,7 +161,7 @@ function renderHeader(issue: Issue, dates: DateFormats): string {
 
 /** Seção de descrição: um bloco só, com as quebras de linha do próprio texto; placeholder quando ausente. */
 function renderDescription(issue: Issue): string {
-  const body = issue.description === undefined ? '_(sem descrição)_' : fenceSection([issue.description]);
+  const body = issue.description === undefined ? '_(sem descrição)_' : fenceSection([decodeEntities(issue.description)]);
   return `## Descrição\n\n${body}`;
 }
 
@@ -170,8 +175,8 @@ function renderCustomFields(issue: Issue): string {
   if (issue.custom_fields.length === 0) return '## Custom Fields\n\n_(nenhum)_';
   const lines: string[] = [];
   for (const field of byId(issue.custom_fields)) {
-    const name = flatten(field.name);
-    const value = flatten(customFieldText(field.value) ?? '');
+    const name = redmineLine(field.name);
+    const value = redmineLine(customFieldText(field.value) ?? '');
     lines.push(value === '' ? `${name}:` : `${name}: ${value}`);
   }
   return `## Custom Fields\n\n${fenceSection(lines)}`;
@@ -189,7 +194,7 @@ function journalDetailSide(
   if (part === undefined) {
     return ABSENT_VALUE;
   }
-  const text = flatten(part.text); // o nome resolvido também vem da instância
+  const text = redmineLine(part.text); // o nome resolvido também vem da instância
   if (detail.property === 'attr' && PURE_DATE_ATTRS.has(detail.name)) {
     return formatPureDate(dates, text) ?? text;
   }
@@ -210,13 +215,13 @@ function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | 
   const header = `### Journal #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`;
   const lines: BlockLine[] = [];
   for (const detail of journal.details) {
-    const label = flatten(journalDetailLabel(detail, issue).text);
+    const label = redmineLine(journalDetailLabel(detail, issue).text);
     const from = journalDetailSide(detail, detail.old_value, issue, lookups, dates);
     const to = journalDetailSide(detail, detail.new_value, issue, lookups, dates);
     lines.push(`${label}: ${from} → ${to}`);
   }
   if (journal.notes !== undefined) {
-    for (const line of quoteLines(journal.notes)) {
+    for (const line of quoteLines(decodeEntities(journal.notes))) {
       lines.push(line); // laço, não spread: nota enorme estouraria a pilha
     }
   }
@@ -244,7 +249,7 @@ function renderRelations(issue: Issue): string {
   const lines: string[] = [];
   for (const rel of byId(issue.relations)) {
     const delay = rel.delay === undefined || rel.delay === null ? '' : ` (atraso: ${rel.delay}d)`;
-    lines.push(`- **${flatten(rel.relation_type)}** → issue #${rel.issue_to_id}${delay}`);
+    lines.push(`- **${redmineLine(rel.relation_type)}** → issue #${rel.issue_to_id}${delay}`);
   }
   return `## Relações\n\n${fenceSection(lines)}`;
 }
@@ -257,17 +262,15 @@ function renderParent(issue: Issue): string {
 
 /**
  * Linha de uma issue-filha: número, tracker e assunto achatados; o que ficar vazio some.
- * O tracker não passa por `refName`: o `oneLine` decodificaria as entidades antes do `fenceSection`.
+ * O tracker não passa por `refName`: o `oneLine` neutralizaria antes do `fenceSection`.
  */
 function renderChild(child: IssueChild): string {
   let line = `- issue #${child.id}`;
-  if (child.tracker !== undefined) {
-    const tracker = child.tracker.id === 0 ? UNKNOWN_REF : flatten(child.tracker.name);
-    if (tracker !== '') {
-      line += ` [${tracker}]`;
-    }
+  const tracker = child.tracker === undefined ? '' : redmineLine(knownName(child.tracker));
+  if (tracker !== '') {
+    line += ` [${tracker}]`;
   }
-  const subject = flatten(child.subject ?? '');
+  const subject = redmineLine(child.subject ?? '');
   if (subject !== '') {
     line += ` ${subject}`;
   }
@@ -352,9 +355,9 @@ function renderAttachment(att: Attachment, baseUrl: string, extractions: Extract
   // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
   const lines: BlockLine[] = [`- **Anexo #${att.id}** — ${att.filesize} bytes`];
-  lines.push(`  - Nome: ${flatten(att.filename)}`);
+  lines.push(`  - Nome: ${redmineLine(att.filename)}`);
   lines.push(`  - URL: ${url}`);
-  if (att.description !== undefined) lines.push(`  - Descrição: ${flatten(att.description)}`);
+  if (att.description !== undefined) lines.push(`  - Descrição: ${redmineLine(att.description)}`);
   const extraction = extractions?.get(att.id);
   if (extraction !== undefined) {
     // Laço, não spread: o texto extraído pode ter centenas de milhares de linhas e estouraria a pilha.

@@ -15,6 +15,7 @@ vi.mock('../src/client/index.js', async (importOriginal) => {
 import * as client from '../src/client/index.js';
 import type { RedmineIssuePayload } from '../src/client/index.js';
 import { fetchIssueSearch } from '../src/fetch-issue-search.js';
+import { ptBR } from '../src/i18n/pt-BR.js';
 
 /** Monta um payload bruto de issue com os campos usados na lista compacta. */
 function issue(id: number, subject: string, status = 'New', assignee?: string): RedmineIssuePayload {
@@ -95,7 +96,9 @@ describe('fetchIssueSearch: full-text best-effort', () => {
 
     expect(res.degraded).toBe(true);
     expect(res.warnings.join(' ')).toMatch(/full-text indispon/i);
-    expect(res.content).toContain('Aviso:');
+    expect(res.warnings.join(' ')).toContain('404 not found'); // o detalhe fica na estrutura (TUI, log do MCP)
+    expect(res.content).toContain(`_${ptBR['search.warning']}_`);
+    expect(res.content).not.toContain('404 not found'); // o Markdown leva só o aviso fixo
     // Degradação: listIssues chamado só com os filtros (sem issue_id).
     expect(client.listIssues).toHaveBeenCalledWith(
       expect.anything(),

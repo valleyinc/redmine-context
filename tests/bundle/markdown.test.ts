@@ -699,7 +699,31 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
   });
 
   it('fixture rica: uma fence por seção (9 → 7)', () => {
-    expect(buildMarkdownBundle(fullIssue(), META).split('<untrusted-content>')).toHaveLength(8);
+    // 7 blocos (assunto, descrição, custom fields, nota do journal, relações, sub-issues, anexos) × 2 tags.
+    expect(countFenceTags(buildMarkdownBundle(fullIssue(), META))).toBe(14);
+  });
+
+  it('sub-issue com assunto vazio não deixa espaço no fim; tracker vazio não vira []', () => {
+    const issue = fullIssue();
+    issue.children = [
+      { id: 200, subject: '' },
+      { id: 201, tracker: { id: 2, name: ' \n ' }, subject: '  ' },
+    ];
+    expect(children(issue)).toContain('<untrusted-content>\n- issue #200\n- issue #201\n</untrusted-content>');
+  });
+
+  it('texto extraído com 200 mil linhas gera o bundle sem estourar a pilha', () => {
+    const text = 'linha de log\n'.repeat(200_000).trimEnd();
+    const started = performance.now();
+    const block = attachments(fullIssue(), [[20, text]]);
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(block.endsWith('    > linha de log\n- **Anexo #21** — 10 bytes\n  - Nome: b.log\n  - URL: https://redmine.example/attachments/download/21/b.log\n</untrusted-content>\n\n')).toBe(true);
+  });
+
+  it('nome de anexo com surrogate órfão não derruba o bundle: U+FFFD na URL', () => {
+    const issue = fullIssue();
+    issue.attachments[1]!.filename = 'a\uD800.log';
+    expect(attachments(issue)).toContain('  - URL: https://redmine.example/attachments/download/20/a%EF%BF%BD.log\n');
   });
 
   it.each(EOLS)('tipo de relação com fim de linha %j não forja a relação vizinha', (eol) => {

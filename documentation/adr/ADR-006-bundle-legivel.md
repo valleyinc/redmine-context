@@ -32,6 +32,11 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    blocos com vários deles (custom fields, alterações de journal, relações) passam por
    `flatten`, que reconhece todo fim de linha (`\r` solto, VT, FF, NEL, LS, PS). O helper
    `fenceSection` não achata; isso fica com quem chama.
+   *Custom fields (M7-03.2):* uma linha `nome: valor` por campo, sem escape. O primeiro `: `
+   só delimita o nome quando o nome não tem `: ` — ambiguidade aceita, pois quem controla o
+   nome já controla a linha e o JSON segue estruturado. Também é risco aceito forjar uma
+   linha só *visualmente* com CSI de cursor (`ESC[2K`, `ESC[1E`) para quem dá `cat` no
+   arquivo: para JS, Python e o LLM continua uma linha só.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI

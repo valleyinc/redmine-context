@@ -135,7 +135,7 @@ describe('flatten: um valor externo numa linha só', () => {
   });
 
   // Todo fim de linha que um parser (CommonMark, Unicode, JS) reconhece — não só o \n.
-  it.each(['\r', '\v', '\f', '\u0085', '\u2028', '\u2029'])('fim de linha %j também achata', (eol) => {
+  it.each(['\r', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'])('fim de linha %j também achata', (eol) => {
     expect(flatten(`a${eol}## Metadados${eol}  b`)).toBe('a ## Metadados b');
   });
 

@@ -252,7 +252,9 @@ Issue base 1 gerada pelo seed (rc-fixtures). Texto simples para smoke tests.
 
 ## Custom Fields
 
-- **<untrusted-content>Severidade</untrusted-content>:** <untrusted-content>Alta</untrusted-content>
+<untrusted-content>
+Severidade: Alta
+</untrusted-content>
 
 ## Histórico
 
@@ -348,7 +350,9 @@ Issue base 2 gerada pelo seed (rc-fixtures). Descrição com **markdown** leve.
 
 ## Custom Fields
 
-- **<untrusted-content>Severidade</untrusted-content>:** <untrusted-content>Média</untrusted-content>
+<untrusted-content>
+Severidade: Média
+</untrusted-content>
 
 ## Histórico
 
@@ -434,7 +438,9 @@ Issue base 3 gerada pelo seed (rc-fixtures). Usada para validar contagens via GE
 
 ## Custom Fields
 
-- **<untrusted-content>Severidade</untrusted-content>:** <untrusted-content>Baixa</untrusted-content>
+<untrusted-content>
+Severidade: Baixa
+</untrusted-content>
 
 ## Histórico
 

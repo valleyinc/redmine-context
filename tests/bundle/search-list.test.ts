@@ -7,11 +7,9 @@ import { describe, expect, it } from 'vitest';
 
 import { buildSearchListMarkdown, type SearchListItem } from '../../src/bundle/index.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
-import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
+import { countFenceTags, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
 
 const NOTE = `_${ptBR['bundle.untrustedNote']}_`;
-// FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
-const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', ' ', ' '];
 
 function item(id: number, subject: string | null, assignee = 'Ana'): SearchListItem {
   return { id, subject, status: 'Nova', assignee };

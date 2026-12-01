@@ -4,7 +4,7 @@ import { buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/i
 import type { ExtractionResult, Issue } from '../../src/contract.js';
 import { t } from '../../src/i18n/index.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
-import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
+import { countFenceTags, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
 
 // Fuso fixo: o snapshot sai igual em qualquer máquina, inclusive no Windows (#274).
 const META: MarkdownBundleMeta = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC' };
@@ -586,8 +586,6 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
     expect(customFieldsSection(degradedIssue())).toBe('## Custom Fields\n\n_(nenhum)_\n\n');
   });
 
-  // FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
-  const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'];
 
   it.each(EOLS)('valor com fim de linha %j não forja a linha vizinha', (eol) => {
     const issue = withCustomFields([
@@ -622,8 +620,6 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
 });
 
 describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#272)', () => {
-  // FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
-  const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', ' ', ' '];
 
   /** Seção do bundle, do título `from` até o título `to`. */
   function section(issue: Issue, from: string, to: string, meta: MarkdownBundleMeta = META): string {

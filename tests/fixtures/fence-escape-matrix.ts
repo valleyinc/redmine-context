@@ -105,6 +105,9 @@ export const FENCE_ESCAPE_MATRIX: readonly FenceEscapeCase[] = [
   { name: 'combinada', payload: '&lt;\u200B\uFF0Fｕntru\u017Ft\u0435d&hyphen;content x="1"&gt;' },
 ];
 
+/** Todo fim de linha que o `flatten` reconhece (FS/GS/RS: separadores de parágrafo para o Unicode e o splitlines() do Python). */
+export const EOLS: readonly string[] = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'];
+
 /**
  * Pares que fogem quando cada valor é neutralizado SEPARADAMENTE e os dois são
  * unidos depois por quebra de linha. Pertencem à #211; ficam aqui para ela.

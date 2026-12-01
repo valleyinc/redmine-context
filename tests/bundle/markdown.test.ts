@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/index.js';
 import type { Issue } from '../../src/contract.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
-import { countFenceTags } from '../fixtures/fence-escape-matrix.js';
+import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
 
 const META: MarkdownBundleMeta = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0' };
 
@@ -464,5 +464,77 @@ describe('buildMarkdownBundle: nota de topo e blocos de assunto e descrição (#
     const description = md.slice(at('## Descrição'), at('## Custom Fields'));
     expect(countFenceTags(subject)).toBe(2);
     expect(countFenceTags(description)).toBe(2);
+  });
+});
+
+describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
+  /** Seção de custom fields, do título até o próximo. */
+  function customFieldsSection(issue: Issue): string {
+    const md = buildMarkdownBundle(issue, META);
+    return md.slice(md.indexOf('## Custom Fields'), md.indexOf('## Histórico'));
+  }
+
+  /** Issue rica com os custom fields trocados. */
+  function withCustomFields(customFields: Issue['custom_fields']): Issue {
+    const issue = fullIssue();
+    issue.custom_fields = customFields;
+    return issue;
+  }
+
+  it('um bloco, uma linha `nome: valor` por campo, na ordem do id', () => {
+    expect(customFieldsSection(fullIssue())).toBe(
+      '## Custom Fields\n\n<untrusted-content>\nSeveridade: Alta\nAmbiente: prod\n</untrusted-content>\n\n',
+    );
+  });
+
+  it('multi-valor sai separado por vírgula na mesma linha', () => {
+    const issue = withCustomFields([{ id: 1, name: 'Módulos', value: ['Login', 'SSO'], raw_value: ['Login', 'SSO'] }]);
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nMódulos: Login, SSO\n</untrusted-content>');
+  });
+
+  it('campo vazio fica só com o nome, sem placeholder dentro do bloco', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Nulo', value: null, raw_value: null },
+      { id: 2, name: 'Lista vazia', value: [], raw_value: [] },
+      { id: 3, name: 'Texto vazio', value: '', raw_value: '' },
+    ]);
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nNulo:\nLista vazia:\nTexto vazio:\n</untrusted-content>');
+  });
+
+  it('issue sem custom fields mantém o placeholder fora de bloco', () => {
+    expect(customFieldsSection(degradedIssue())).toBe('## Custom Fields\n\n_(nenhum)_\n\n');
+  });
+
+  const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u0085', '\u2028', '\u2029'];
+
+  it.each(EOLS)('valor com fim de linha %j não forja a linha vizinha', (eol) => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Campo', value: `x${eol}OutroCampo: forjado`, raw_value: null },
+      { id: 2, name: 'Real', value: ['a', `b${eol}Falso: 1`], raw_value: null },
+    ]);
+    expect(customFieldsSection(issue)).toContain(
+      '<untrusted-content>\nCampo: x OutroCampo: forjado\nReal: a, b Falso: 1\n</untrusted-content>',
+    );
+  });
+
+  it.each(EOLS)('nome com fim de linha %j não forja a linha vizinha', (eol) => {
+    const issue = withCustomFields([{ id: 1, name: `Campo${eol}OutroCampo`, value: 'forjado', raw_value: 'forjado' }]);
+    expect(customFieldsSection(issue)).toContain('<untrusted-content>\nCampo OutroCampo: forjado\n</untrusted-content>');
+  });
+
+  it.each(FENCE_SPLIT_PAIRS)('par dividido entre valor e nome seguinte (%j, %j): só as duas tags reais', (head, tail) => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Campo', value: head, raw_value: head },
+      { id: 2, name: tail, value: 'v', raw_value: 'v' },
+    ]);
+    expect(countFenceTags(customFieldsSection(issue))).toBe(2);
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('matriz de fuga no valor e no nome ($name): só as duas tags reais', ({ payload }) => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Campo', value: payload, raw_value: payload },
+      { id: 2, name: payload, value: 'v', raw_value: 'v' },
+    ]);
+    expect(countFenceTags(customFieldsSection(issue))).toBe(2);
   });
 });

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { fenceSection, flatten, neutralizeFence } from '../../src/bundle/fence.js';
+import { fenceSection, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
 
@@ -143,5 +143,57 @@ describe('flatten: um valor externo numa linha só', () => {
     const start = performance.now();
     flatten(`a${' '.repeat(1_000_000)}b`);
     expect(performance.now() - start).toBeLessThan(100);
+  });
+});
+
+// FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
+const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', '\u2028', '\u2029'];
+
+describe('fenceSection: prefixo nosso entra depois da neutralização (#271, B1)', () => {
+  it('a tag sem fechamento não come o > da linha seguinte', () => {
+    const out = fenceSection([['> ', 'veja <untrusted-content'], ['> ', 'Status: Novo → Fechado']]);
+    expect(out).toBe('<untrusted-content>\n> veja \u2039untrusted-content\n> Status: Novo → Fechado\n</untrusted-content>');
+  });
+
+  it('mistura linha pura, prefixada e texto multi-linha', () => {
+    expect(fenceSection(['a\nb', ['> ', 'c'], 'd', ['>', '']])).toBe('<untrusted-content>\na\nb\n> c\nd\n>\n</untrusted-content>');
+  });
+
+  it.each(FENCE_SPLIT_PAIRS)('par dividido entre linhas prefixadas (%j, %j): só as duas tags reais', (head, tail) => {
+    expect(countFenceTags(fenceSection([['> ', head], ['> ', tail]]))).toBe(2);
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('neutralizeFence não cria nem remove \\n ($name)', ({ payload }) => {
+    const text = `antes\n${payload}\ndepois ${payload}`;
+    expect(neutralizeFence(text).split('\n')).toHaveLength(text.split('\n').length);
+  });
+});
+
+describe('quoteLines: texto externo citado linha a linha', () => {
+  it('cita cada linha; linha vazia vira o sinal sozinho', () => {
+    expect(quoteLines('a\n\nb')).toEqual([['> ', 'a'], ['>', ''], ['> ', 'b']]);
+  });
+
+  it('linhas vazias do fim não deixam citação solta', () => {
+    expect(quoteLines('a\n\n  \n')).toEqual([['> ', 'a']]);
+    expect(quoteLines('\n')).toEqual([]);
+  });
+
+  it('recuo vai antes do sinal', () => {
+    expect(quoteLines('a\n\nb', '    ')).toEqual([['    > ', 'a'], ['    >', ''], ['    > ', 'b']]);
+  });
+
+  it.each(EOLS)('quebra em todo fim de linha (%j)', (eol) => {
+    expect(quoteLines(`a${eol}- Status: X`)).toEqual([['> ', 'a'], ['> ', '- Status: X']]);
+  });
+});
+
+describe('oneLine: valor externo fora de bloco', () => {
+  it.each(EOLS)('fica numa linha só (%j)', (eol) => {
+    expect(oneLine(`Eve${eol}${eol}### Journal #99${eol}`)).toBe('Eve ### Journal #99');
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('não abre nem fecha a fence ($name)', ({ payload }) => {
+    expect(countFenceTags(oneLine(`Eve ${payload}`))).toBe(0);
   });
 });

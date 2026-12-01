@@ -50,11 +50,8 @@ describe('fetchIssueSearch: filtros estruturados', () => {
     );
     expect(res.degraded).toBe(false);
     expect(res.count).toBe(1);
-    // Lista compacta: id + status + responsável fora da fence, assunto dentro.
-    expect(res.content).toContain('**#1**');
-    expect(res.content).toContain('status: Open');
-    expect(res.content).toContain('responsável: Alice');
-    expect(res.content).toContain('<untrusted-content>Alpha</untrusted-content>');
+    // Lista compacta: uma linha por resultado, todas no bloco da busca (#272).
+    expect(res.content).toContain('<untrusted-content>\n- **#1** — status: Open — responsável: Alice — Alpha\n</untrusted-content>');
   });
 
   // Edge case: limite default documentado (25) quando `limit` é omitido.

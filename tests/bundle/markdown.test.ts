@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildMarkdownBundle, type MarkdownBundleMeta } from '../../src/bundle/index.js';
-import type { Issue } from '../../src/contract.js';
+import type { ExtractionResult, Issue } from '../../src/contract.js';
 import { t } from '../../src/i18n/index.js';
 import { ptBR } from '../../src/i18n/pt-BR.js';
 import { countFenceTags, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS } from '../fixtures/fence-escape-matrix.js';
@@ -618,5 +618,165 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
       { id: 2, name: payload, value: 'v', raw_value: 'v' },
     ]);
     expect(countFenceTags(customFieldsSection(issue))).toBe(2);
+  });
+});
+
+describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#272)', () => {
+  // FS/GS/RS: separadores de parágrafo para o Unicode e para o splitlines() do Python.
+  const EOLS = ['\n', '\r', '\r\n', '\v', '\f', '\u001C', '\u001D', '\u001E', '\u0085', ' ', ' '];
+
+  /** Seção do bundle, do título `from` até o título `to`. */
+  function section(issue: Issue, from: string, to: string, meta: MarkdownBundleMeta = META): string {
+    const md = buildMarkdownBundle(issue, meta);
+    return md.slice(md.indexOf(from), md.indexOf(to));
+  }
+
+  const relations = (issue: Issue): string => section(issue, '## Relações', '## Issue Pai');
+  const children = (issue: Issue): string => section(issue, '## Sub-issues', '## Anexos');
+  /** Seção de anexos com as extrações do anexo 20. */
+  function attachments(issue: Issue, extractions: [number, string][] = []): string {
+    const map = new Map<number, ExtractionResult>();
+    for (const [id, text] of extractions) {
+      map.set(id, { status: 'done', text });
+    }
+    return section(issue, '## Anexos', '---', { ...META, extractions: map });
+  }
+
+  it('relações: um bloco, uma linha por relação, na ordem do id', () => {
+    expect(relations(fullIssue())).toBe(
+      '## Relações\n\n<untrusted-content>\n- **precedes** → issue #101\n- **relates** → issue #102\n</untrusted-content>\n\n',
+    );
+  });
+
+  it('relações: o atraso fica na linha da própria relação', () => {
+    const issue = fullIssue();
+    issue.relations = [{ id: 1, issue_id: 100, issue_to_id: 101, relation_type: 'precedes', delay: 2 }];
+    expect(relations(issue)).toContain('<untrusted-content>\n- **precedes** → issue #101 (atraso: 2d)\n</untrusted-content>');
+  });
+
+  it('issue pai fica fora de bloco: só o número, montado por nós', () => {
+    expect(section(fullIssue(), '## Issue Pai', '## Sub-issues')).toBe('## Issue Pai\n\n- issue #99\n\n');
+  });
+
+  it('sub-issues: um bloco, uma linha por filha, com tracker e assunto', () => {
+    expect(children(fullIssue())).toBe(
+      '## Sub-issues\n\n<untrusted-content>\n- issue #200 Subtarefa A\n- issue #201 [Task] Subtarefa B\n</untrusted-content>\n\n',
+    );
+  });
+
+  it('anexos: um bloco com nome, URL e descrição de cada anexo', () => {
+    expect(attachments(fullIssue())).toBe(
+      [
+        '## Anexos',
+        '',
+        '<untrusted-content>',
+        '- **Anexo #20** — 20 bytes',
+        '  - Nome: a.log',
+        '  - URL: https://redmine.example/attachments/download/20/a.log',
+        '  - Descrição: Log completo',
+        '- **Anexo #21** — 10 bytes',
+        '  - Nome: b.log',
+        '  - URL: https://redmine.example/attachments/download/21/b.log',
+        '</untrusted-content>',
+        '',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('texto extraído fica no bloco dos anexos, citado linha a linha com `> `', () => {
+    expect(attachments(fullIssue(), [[20, 'linha 1\n\n  recuada']])).toContain(
+      '  - Texto extraído (done):\n    > linha 1\n    >\n    >   recuada\n- **Anexo #21**',
+    );
+  });
+
+  it('coleções vazias mantêm o placeholder fora de bloco', () => {
+    const md = buildMarkdownBundle(degradedIssue(), META);
+    expect(md).toContain('## Relações\n\n_(nenhuma)_');
+    expect(md).toContain('## Issue Pai\n\n_(nenhuma)_');
+    expect(md).toContain('## Sub-issues\n\n_(nenhuma)_');
+    expect(md).toContain('## Anexos\n\n_(nenhum)_');
+  });
+
+  it('fixture rica: uma fence por seção (9 → 7)', () => {
+    expect(buildMarkdownBundle(fullIssue(), META).split('<untrusted-content>')).toHaveLength(8);
+  });
+
+  it.each(EOLS)('tipo de relação com fim de linha %j não forja a relação vizinha', (eol) => {
+    const issue = fullIssue();
+    issue.relations[0]!.relation_type = `relates${eol}- **blocks** → issue #1`;
+    expect(relations(issue)).toContain(
+      '<untrusted-content>\n- **precedes** → issue #101\n- **relates - **blocks** → issue #1** → issue #102\n</untrusted-content>',
+    );
+  });
+
+  it.each(EOLS)('assunto e tracker de sub-issue com fim de linha %j não forjam a filha vizinha', (eol) => {
+    const issue = fullIssue();
+    issue.children = [
+      { id: 200, subject: `A${eol}- issue #1 forjada` },
+      { id: 201, tracker: { id: 2, name: `Task${eol}- issue #2` }, subject: 'B' },
+    ];
+    expect(children(issue)).toContain(
+      '<untrusted-content>\n- issue #200 A - issue #1 forjada\n- issue #201 [Task - issue #2] B\n</untrusted-content>',
+    );
+  });
+
+  it.each(EOLS)('nome e descrição de anexo com fim de linha %j não forjam a linha vizinha', (eol) => {
+    const issue = fullIssue();
+    issue.attachments[1]!.filename = `a.log${eol}  - URL: https://evil`;
+    issue.attachments[1]!.description = `d${eol}- **Anexo #9** — 1 bytes`;
+    const block = attachments(issue);
+    expect(block).toContain('  - Nome: a.log - URL: https://evil\n');
+    expect(block).toContain('  - Descrição: d - **Anexo #9** — 1 bytes\n- **Anexo #21**');
+    expect(block.match(/^ {2}- URL: /gm)).toHaveLength(2); // a real de cada anexo
+  });
+
+  it.each(EOLS)('texto extraído com fim de linha %j vira outra linha citada, nunca a linha de outro anexo', (eol) => {
+    const block = attachments(fullIssue(), [[20, `ocr${eol}- **Anexo #21** — 10 bytes`]]);
+    expect(block).toContain('    > ocr\n    > - **Anexo #21** — 10 bytes\n- **Anexo #21** — 10 bytes\n');
+    expect(block.match(/^- \*\*Anexo #21\*\*/gm)).toHaveLength(1);
+  });
+
+  it.each(FENCE_SPLIT_PAIRS)('relações: par dividido entre vizinhas (%j, %j): só as duas tags reais', (head, tail) => {
+    const issue = fullIssue();
+    issue.relations[0]!.relation_type = tail; // id 31, segunda linha
+    issue.relations[1]!.relation_type = head; // id 30, primeira linha
+    expect(countFenceTags(relations(issue))).toBe(2);
+  });
+
+  it.each(FENCE_SPLIT_PAIRS)('sub-issues: par dividido entre vizinhas (%j, %j): só as duas tags reais', (head, tail) => {
+    const issue = fullIssue();
+    issue.children = [
+      { id: 200, subject: head },
+      { id: 201, tracker: { id: 2, name: tail }, subject: tail },
+    ];
+    expect(countFenceTags(children(issue))).toBe(2);
+  });
+
+  it.each(FENCE_SPLIT_PAIRS)('anexos: par dividido entre vizinhos (%j, %j): só as duas tags reais', (head, tail) => {
+    const issue = fullIssue();
+    issue.attachments[1]!.description = head; // anexo 20: descrição, depois texto extraído
+    issue.attachments[0]!.filename = tail; // anexo 21: nome logo depois do texto extraído do 20
+    expect(countFenceTags(attachments(issue))).toBe(2);
+    expect(countFenceTags(attachments(issue, [[20, `${head}\n${tail}`]]))).toBe(2); // linhas citadas vizinhas
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('matriz de fuga nas relações ($name): só as duas tags reais', ({ payload }) => {
+    const issue = fullIssue();
+    issue.relations[0]!.relation_type = payload;
+    expect(countFenceTags(relations(issue))).toBe(2);
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('matriz de fuga nas sub-issues ($name): só as duas tags reais', ({ payload }) => {
+    const issue = fullIssue();
+    issue.children = [{ id: 200, tracker: { id: 2, name: payload }, subject: payload }];
+    expect(countFenceTags(children(issue))).toBe(2);
+  });
+
+  it.each(FENCE_ESCAPE_MATRIX)('matriz de fuga nos anexos ($name): só as duas tags reais', ({ payload }) => {
+    const issue = fullIssue();
+    issue.attachments[0]!.filename = payload;
+    issue.attachments[1]!.description = payload;
+    expect(countFenceTags(attachments(issue, [[20, payload], [21, payload]]))).toBe(2);
   });
 });

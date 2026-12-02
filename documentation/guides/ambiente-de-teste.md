@@ -239,6 +239,14 @@ viram uma linha do tempo fixa: o objeto de id N nasce em `2026-01-01` + N minuto
 (`created_on` e `start_date`, que segue só data `AAAA-MM-DD`), e no mesmo objeto
 `updated_on` fica 1 minuto depois e `closed_on` 2 minutos depois (#344) — as
 fixtures distinguem os três carimbos.
+**Dois limites** (gap #320), dos quais nenhum snapshot depende (#214): a
+distinção só vale dentro do objeto — entre objetos, o `updated_on` do id N
+coincide com o `created_on` do id N+1, e ids iguais de tipos diferentes (issue 1,
+journal 1, anexo 1) caem no mesmo minuto, por isso o `updated_on` de uma issue
+pode vir antes dos journals dela; e datas dentro de `journals.details`
+(`old_value`/`new_value` de `start_date`/`due_date`) não são fixadas, porque o
+seed não troca datas. Se passar a trocar, a regra do `record-body.mjs` precisa
+cobri-las: o `record-body.test.ts` falha se o arquivo versionado ganhar uma.
 Os ids de uma base recém-seedada são sempre os mesmos e crescem com a criação, então
 a ordem dos journals se mantém e **duas regravações em bases limpas dão o mesmo
 arquivo** (diff vazio). `tests/scripts/record-body.test.ts` varre o arquivo

@@ -124,6 +124,7 @@ export {
   buildMarkdownBundle,
   buildJsonBundle,
   fenceBlock,
+  oneLine, // valor externo fora de bloco: uma linha, sem tag e sem HTML ativo (#381)
   type MarkdownBundleMeta,
   type JsonBundle,
   type JsonBundleEnvelope,

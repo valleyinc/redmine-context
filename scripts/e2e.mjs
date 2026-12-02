@@ -31,6 +31,7 @@
 //   E2E_NO_TEARDOWN=1       pula o `down -v` final (debug)
 
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   BASE,
@@ -43,6 +44,7 @@ import {
   run,
   sleep,
 } from './lib/e2e-shared.mjs';
+import { assertReferenceFences } from './lib/reference-fences.mjs';
 
 const COMPOSE = join(ROOT, 'docker', 'docker-compose.yml');
 const ASSUME_UP = /^(1|true)$/i.test(process.env.E2E_ASSUME_UP ?? '');
@@ -124,6 +126,11 @@ async function main() {
     log('buildando (npm run build)...');
     const build = await run('npm', ['run', 'build'], { mirror: true });
     if (build.code !== 0) fail(`build falhou (code ${build.code})`);
+
+    // 4b) Meta do M7 (#213): o bundle de referência sintético, montado pelo dist, sai com ≤ 8 fences.
+    const { buildMarkdownBundle } = await import(pathToFileURL(join(ROOT, 'dist', 'index.js')).href);
+    const fences = assertReferenceFences(buildMarkdownBundle);
+    log(`bundle de referência: ${fences} fences <untrusted-content> (meta ≤ 8, eram 26) OK`);
 
     // 5) Credencial real (api_key do admin) + ids das fixtures.
     const apiKey = await fetchAdminApiKey();

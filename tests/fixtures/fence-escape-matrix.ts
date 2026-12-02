@@ -128,7 +128,8 @@ export const FENCE_SPLIT_PAIRS: readonly [string, string][] = [
  * escrito de outro jeito (string inteira, tabelas e regras próprias) e é MAIS
  * permissivo que a implementação: qualquer entidade numérica ou nomeada que
  * conhece, NFKD na string inteira, sem Cc/Cf/M/ignoráveis, hífens, barras e
- * letras sósias, prefixo sem \b, e o MÁXIMO de quatro leituras (sequências de
+ * letras sósias, o MESMO fim de nome da implementação (`(?!\w)`, o `\b` da FENCE_TAG:
+ * `</untrusted-contentok>` não é tag para nenhum dos dois), e o MÁXIMO de quatro leituras (sequências de
  * terminal e controles invisíveis). Se a implementação deixar passar algo que ele vê, a matriz fica
  * vermelha.
  */
@@ -183,7 +184,7 @@ function countInReading(text: string): number {
     .normalize('NFKD')
     .replace(/[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu, '')
     .replace(/\p{Pd}/gu, '-'));
-  return [...seen.matchAll(/<[\s/]*untrusted-content/gi)].length;
+  return [...seen.matchAll(/<[\s/]*untrusted-content(?!\w)/gi)].length; // (?!\w): o mesmo \b da FENCE_TAG
 }
 
 /** Quantas tags da fence um leitor "vê", inclusive sem o `>` final (o prefixo engole a tag real). */
@@ -205,4 +206,5 @@ export const LEGIT_TEXTS: readonly string[] = [
   'List<String> & Map<K,V> <script>x</script> \u226E \u0435\u043E\u0441',
   'コ\u30FCヒ\u30FC <b>サ\u30FCバ\u30FC</b> デ\u30FCタ\u4E00覧 \u2500\u2500\u2500 \u203E \u2571 \u27CB',
   '\u001B[31mERRO\u001B[0m <stack> em \u001B[1mx\u001B[0m',
+  '</untrusted-contentok> </untrusted-content_x> <untrusted-content2>', // nome seguido de letra, _ ou dígito: outra palavra, não a tag (\b)
 ];

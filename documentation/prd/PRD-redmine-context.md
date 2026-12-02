@@ -58,6 +58,7 @@ Bundle de contexto (Markdown + JSON) com a issue completa — descrição, hist�
 - Tempo issue→contexto no LLM < 30 s com cache quente (texto) / feedback imediato com `processing` (mídia).
 - Instalação limpa nos 3 SOs sem erro de compilação.
 - (M6) Zero id interno no bundle de referência; fences ≤ 8; 3 issues seedadas lidas sem decodificar número algum.
+  - Fences, medido no M7-06 (#213): a fixture sintética `tests/fixtures/reference-bundle.json` tem a forma do bundle de referência (6 custom fields; 4 journals: nota + alteração, só nota, só alteração de custom field, nenhum dos dois; 3 anexos, 2 com texto extraído). Ela dá **26** fences antes do M7-03 (commit `63f9aa2`) e **7** depois, uma por seção. Meta ≤ 8 cumprida. A checagem roda no `npm test` e no `scripts/e2e.mjs`.
 
 ## Riscos de produto
 

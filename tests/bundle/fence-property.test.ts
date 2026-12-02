@@ -30,7 +30,7 @@ const NOTE = `_${t('bundle.untrustedNote')}_`;
 const TOOL_VERSION = '0.1.0';
 const ANY_EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
 /** Início de tag, fechamento ou comentário HTML: fora de bloco, o renderizador o tornaria ativo (#380). */
-const ACTIVE_HTML = /<[A-Za-z!/]/;
+const ACTIVE_HTML = /</; // o oneLine reescapa todo < (#380): qualquer < que sobre fora do bloco é fuga, inclusive <? e < solto
 
 /** Linha fora de bloco: exata, ou casada por um padrão ancorado e trocada pela máscara. */
 interface Allowlist {

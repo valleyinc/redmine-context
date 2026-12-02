@@ -220,6 +220,7 @@ describe('oneLine: valor externo fora de bloco', () => {
     ['<h2>x</h2>', '&lt;h2>x&lt;/h2>'],
     ['&amp;lt;h2&amp;gt;', '&lt;h2&gt;'], // um nível: o &lt; que sobra é texto no renderizador
     ['a < b', 'a &lt; b'],
+    ['#\\&#60;untrusted-content\\\u001b[<>', '#\\‹untrusted-content\\\u001b[&lt;>'], // reescape depois da neutralização: antes dela, terminaria em &lt;›
   ])('não sai como HTML ativo (#380): %j vira %j', (raw, expected) => {
     expect(oneLine(raw)).toBe(expected);
   });

@@ -57,6 +57,12 @@ describe('i18n: catálogo pt-BR e t()', () => {
     expect(t('empty.omittedCustomFields', { count: 0 })).toBe('0 campo vazio omitido');
   });
 
+  // Locale sem catálogo: o texto vem do pt-BR, então o plural segue as regras do pt (no en, 0 seria other).
+  it('plural de chave que caiu em pt-BR usa as regras do pt, não as do locale pedido', () => {
+    expect(t('empty.omittedCustomFields', { count: 0 }, 'en')).toBe('0 campo vazio omitido');
+    expect(t('empty.omittedCustomFields', { count: 2 }, 'en')).toBe('2 campos vazios omitidos');
+  });
+
   it('propriedade herdada não interpola: só a própria do objeto', () => {
     const inherited = Object.create({ name: 'X' }) as Record<string, string>;
     expect(t('detail.attachmentName', inherited)).toBe('Anexo {name}');

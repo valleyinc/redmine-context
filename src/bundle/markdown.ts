@@ -141,7 +141,7 @@ function customFieldText(value: CustomField['value']): string {
 
 /** Título, nota de topo (explica a tag uma vez), assunto (fenced, uma linha) e metadados estruturais. */
 function renderHeader(issue: Issue, dates: DateFormats): string {
-  const lines: string[] = [`# ${t('bundle.issueTitle')} #${issue.id}`, '', `_${t('bundle.untrustedNote')}_`, ''];
+  const lines: string[] = [`# ${t('bundle.issueTitle', { id: issue.id })}`, '', `_${t('bundle.untrustedNote')}_`, ''];
   lines.push(`## ${t('section.subject')}`, '', fenceSection([redmineLine(issue.subject)]), '');
   lines.push(`## ${t('section.metadata')}`, '');
   lines.push(`- **${t('field.project')}:** ${refName(issue.project)}`);
@@ -237,7 +237,7 @@ function journalDetailSide(
  */
 function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | undefined, dates: DateFormats): string {
   const createdOn = oneLine(formatDateTime(dates, journal.created_on));
-  const header = `### ${t('section.journal')} #${journal.id} — ${createdOn} — ${optionalRefName(journal.user)}`;
+  const header = `### ${t('section.journal', { id: journal.id })} — ${createdOn} — ${optionalRefName(journal.user)}`;
   const lines: BlockLine[] = [];
   for (const detail of journal.details) {
     const label = redmineLine(journalDetailLabel(detail, issue).text);
@@ -391,7 +391,7 @@ function renderExtraction(result: ExtractionResult): BlockLine[] {
 function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): BlockLine[] {
   // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
-  const lines: BlockLine[] = [`- **${t('attachment.title')} #${att.id}** — ${t('attachment.size', { size: att.filesize })}`];
+  const lines: BlockLine[] = [`- **${t('attachment.title', { id: att.id })}** — ${t('attachment.size', { size: att.filesize })}`];
   lines.push(`  - ${t('attachment.name')}: ${redmineLine(att.filename)}`);
   lines.push(`  - ${t('attachment.url')}: ${url}`);
   if (att.description !== undefined) lines.push(`  - ${t('attachment.description')}: ${redmineLine(att.description)}`);

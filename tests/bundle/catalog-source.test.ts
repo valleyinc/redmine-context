@@ -19,7 +19,9 @@ vi.mock('../../src/i18n/pt-BR.js', async (importOriginal) => {
     'relation.delay': '[delay {days}]',
     'bundle.packedBy': '[packed {version}]',
     'empty.omittedCustomFields': { other: '[{count} omitted]' }, // só other: exercita a forma de reserva
-    'bundle.issueTitle': 'Issue {constructor}{toString}', // nome de propriedade do prototype, sem variável
+    'bundle.issueTitle': '[title {id}] {constructor}{toString}', // {constructor}: propriedade do prototype, sem variável
+    'section.journal': '[note {id}]',
+    'attachment.title': '[attachment {id}]',
   };
   return { ...original, ptBR: testCatalog };
 });
@@ -71,12 +73,21 @@ describe('referências do histórico saem do catálogo', () => {
 
   it('tamanho do anexo, rodapé e omitidos (só com a forma other) seguem o catálogo', () => {
     const md = buildMarkdownBundle(issue(), { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC' });
-    expect(md).toContain('**Anexo #5** — [10 B]');
+    expect(md).toContain('**[attachment 5]** — [10 B]');
     expect(md).toContain('## Custom Fields\n\n_[1 omitted]_');
     expect(md).toContain('---\n\n_[packed 0.1.0]_\n');
   });
 
+  it('títulos da issue, do journal e do anexo seguem o template, com a marcação no código', () => {
+    const journal = { id: 7, user: { id: 5, name: 'Ana' }, notes: 'oi', created_on: '2026-01-01T00:00:00Z', details: [] };
+    const withJournal = { ...issue(), journals: [journal] };
+    const md = buildMarkdownBundle(withJournal, { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC' });
+    expect(md.split('\n')[0]).toBe('# [title 1] {constructor}{toString}');
+    expect(md).toContain('### [note 7] — ');
+    expect(md).toContain('- **[attachment 5]** — [10 B]');
+  });
+
   it('placeholder com nome de propriedade do prototype fica literal', () => {
-    expect(t('bundle.issueTitle', { id: 1 })).toBe('Issue {constructor}{toString}');
+    expect(t('bundle.issueTitle', { id: 1 })).toBe('[title 1] {constructor}{toString}');
   });
 });

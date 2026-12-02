@@ -51,7 +51,7 @@ function detail(property: string, name: string, newValue: string | null = null):
   return { property, name, old_value: null, new_value: newValue };
 }
 
-describe('referências do histórico saem do catálogo', () => {
+describe('referências e títulos saem do catálogo', () => {
   it('rótulos de custom field, anexo e relação seguem o template do catálogo', () => {
     expect(journalDetailLabel(detail('cf', '99'), issue()).text).toBe('[field 99]');
     expect(journalDetailLabel(detail('attachment', '12'), issue()).text).toBe('[file 12]');

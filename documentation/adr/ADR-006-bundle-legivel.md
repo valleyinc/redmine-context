@@ -68,6 +68,18 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    de texto extraído em cerca de 1 s). A busca ganha a nota de topo; consulta e resultados vão num bloco
    só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
    a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
+   *Teste de propriedade (M7-04, #211):* `tests/bundle/fence-property.test.ts` põe payload hostil
+   em todos os campos do Redmine ao mesmo tempo (forjas de linha, a matriz do M7-02.1, os
+   `FENCE_SPLIT_PAIRS` e combinações com seeds fixas), no bundle, na busca e no
+   `get_attachment_text`, e exige que o ESQUELETO (linhas fora dos blocos, cortadas em todo fim
+   de linha do `flatten`, casadas por uma allowlist ancorada montada do catálogo, com nomes,
+   datas, ids de journal e contagens mascarados) seja igual ao do mesmo render com texto comum,
+   e que as únicas tags sejam as dos blocos reais. Comparar o esqueleto, e não só o vocabulário,
+   pega a forja feita só de linhas aceitas (outro `- **Status:**`). O oráculo da fixture usa o
+   mesmo fim de nome da `FENCE_TAG` (`\b`, escrito `(?!\w)`): `</untrusted-contentok>` não é tag
+   para nenhum dos dois e passa intacto. Risco aceito (A6): sósias de `<` que a NFKD não dobra e
+   que não estão no mapa (`˂ ᐸ ⟨ 〈 ‹`) passam intactos; o teste os caracteriza. Nenhum leitor os
+   trata como `<`, e o próprio `‹` é o glifo que a neutralização usa.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI

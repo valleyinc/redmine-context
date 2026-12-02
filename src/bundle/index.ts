@@ -8,6 +8,7 @@ export {
   type JsonBundleSource,
 } from './json.js';
 export { buildMarkdownBundle, fenceBlock, fenceInline, type MarkdownBundleMeta } from './markdown.js';
+export { oneLine } from './fence.js';
 export {
   buildSearchListMarkdown,
   type SearchListItem,

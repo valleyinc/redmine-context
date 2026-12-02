@@ -35,7 +35,7 @@ import {
   type SearchIssuesArgs,
 } from './tools.js';
 import * as core from '../../index.js';
-import { fenceBlock } from '../../index.js';
+import { fenceBlock, oneLine } from '../../index.js';
 import type {
   AttachmentTextResult,
   BundleFormat,
@@ -390,8 +390,10 @@ function typedAttachmentErrorMessage(error: unknown, issueId: number, attachment
  * Com texto (`done`/`text`): devolve-o dentro da fence `<untrusted-content>` — é
  * conteúdo DERIVADO do anexo, logo não confiável (padrão do repo). Sem texto
  * (`pending`/`processing`/`skipped`/`unsupported`/`failed`): devolve `status` +
- * `reason`/`hint` legíveis — NUNCA um erro genérico; o `hint` é texto nosso
- * (ex.: como instalar o tesseract), fora da fence por ser confiável.
+ * `reason`/`hint` legíveis — NUNCA um erro genérico. Ficam fora da fence, mas
+ * passam pelo `oneLine` (#381): o motivo pode trazer texto externo (`error.message`
+ * da fila), que assim não forja linha, não fecha a fence nem abre HTML. O rótulo
+ * `Dica:` impede que o fim do motivo e o começo da dica formem uma tag entre linhas.
  *
  * @param result - Resultado da extração do anexo.
  * @returns CallToolResult de sucesso (não `isError`).
@@ -404,8 +406,8 @@ function renderAttachmentText(result: AttachmentTextResult): CallToolResult {
   const lines = [`Anexo #${result.attachmentId}: extração ${extraction.status} (sem texto disponível).`];
   const reason = extraction.metadata?.['reason'];
   const hint = extraction.metadata?.['hint'];
-  if (typeof reason === 'string') lines.push(`Motivo: ${reason}`);
-  if (typeof hint === 'string') lines.push(hint);
+  if (typeof reason === 'string') lines.push(`Motivo: ${oneLine(reason)}`);
+  if (typeof hint === 'string') lines.push(`Dica: ${oneLine(hint)}`); // o rótulo separa a dica do fim do motivo
   return textResult(lines.join('\n'));
 }
 

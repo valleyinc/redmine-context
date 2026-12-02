@@ -332,6 +332,8 @@ const LESS_THAN = /</g;
  * Valor do Redmine FORA de bloco: entidades decodificadas, uma linha, sem tag e sem HTML ativo.
  * Todo `<` volta a ser `&lt;` (o cru, o decodificado de qualquer grafia e o da dupla codificação,
  * que já sai como o texto `&lt;`): o renderizador o mostra como texto (ADR-006, decisão 2).
+ * Escopo: linha fora de bloco no Markdown do bundle e das tools. NÃO é sanitizador HTML genérico:
+ * mantém `&`, `>` e ESC/ANSI.
  */
 export function oneLine(text: string): string {
   return neutralizeFence(redmineLine(text)).replace(LESS_THAN, '&lt;');

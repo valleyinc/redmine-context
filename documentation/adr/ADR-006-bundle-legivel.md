@@ -68,6 +68,11 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    de texto extraído em cerca de 1 s). A busca ganha a nota de topo; consulta e resultados vão num bloco
    só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
    a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
+   *Teste de propriedade (M7-04, #211):* `tests/bundle/fence-property.test.ts` põe payload hostil
+   em todos os campos do Redmine ao mesmo tempo (forjas de linha, a matriz do M7-02.1, os
+   `FENCE_SPLIT_PAIRS` e combinações com seed fixa) e exige, no bundle e na busca, que toda linha
+   fora dos blocos, cortada em todo fim de linha do `flatten`, case uma allowlist ancorada dos
+   nossos padrões, e que as únicas tags sejam as dos blocos reais.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
    `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI

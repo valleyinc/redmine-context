@@ -208,17 +208,17 @@ export function journalDetailLabel(detail: JournalDetail, issue: Issue): DetailP
     const name = customFieldName(issue, detail.name);
     // Nome definido pelo admin da instância: conteúdo derivado.
     if (name !== undefined) return { text: name, trusted: false };
-    return { text: `${t('detail.customField')} #${detail.name}`, trusted: idToken(detail.name) !== undefined };
+    return { text: t('detail.customField', { id: detail.name }), trusted: idToken(detail.name) !== undefined };
   }
   if (detail.property === 'attachment') {
     const id = idToken(detail.name);
     return id === undefined
-      ? { text: `${t('detail.attachment')} ${detail.name}`, trusted: false }
-      : { text: `${t('detail.attachment')} #${id}`, trusted: true };
+      ? { text: t('detail.attachmentName', { name: detail.name }), trusted: false }
+      : { text: t('detail.attachment', { id }), trusted: true };
   }
   if (detail.property === 'relation') {
     return RELATION_TYPES.has(detail.name)
-      ? { text: `${t('detail.relation')} (${detail.name})`, trusted: true }
+      ? { text: t('detail.relation', { type: detail.name }), trusted: true }
       : { text: detail.name, trusted: false };
   }
   // `hasOwn`: um nome como `constructor` não pode cair no prototype do objeto.
@@ -257,7 +257,7 @@ export function journalDetailValue(
   if (detail.property === 'relation') {
     return id === undefined
       ? { text: flat, trusted: false }
-      : { text: `${t('bundle.issueRef')} #${id}`, trusted: true };
+      : { text: t('bundle.issueRef', { id }), trusted: true };
   }
   if (detail.property !== 'attr') return { text: flat, trusted: false };
 
@@ -267,7 +267,7 @@ export function journalDetailValue(
   if (ISSUE_REF_ATTRS.has(detail.name)) {
     return id === undefined
       ? { text: flat, trusted: false }
-      : { text: `${t('bundle.issueRef')} #${id}`, trusted: true };
+      : { text: t('bundle.issueRef', { id }), trusted: true };
   }
 
   // Dicionário da instância primeiro: resolve QUALQUER id, inclusive o valor

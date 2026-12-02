@@ -117,13 +117,24 @@ function optionalRefName(ref: RedmineRef | undefined): string {
   return ref === undefined ? t('empty.none') : refName(ref);
 }
 
-/** Achata o valor de um custom field (multi-valor → lista separada por vírgula). */
-function customFieldText(value: CustomField['value']): string | null {
-  if (value === null || !Array.isArray(value)) return value;
+/**
+ * Valor de um custom field numa linha: entidades decodificadas e achatado item a item
+ * (multi-valor → lista separada por vírgula). Vazio (`''`) = nada além de espaço em branco
+ * depois disso: `null`, `''`, só espaços, quebras ou `&nbsp;`, lista sem item visível.
+ */
+function customFieldText(value: CustomField['value']): string {
+  if (value === null) {
+    return '';
+  }
+  if (!Array.isArray(value)) {
+    return redmineLine(value);
+  }
   const items: string[] = [];
   for (const item of value) {
-    const text = flatten(item);
-    if (text !== '') items.push(text); // item vazio não deixa vírgula pendurada
+    const text = redmineLine(item);
+    if (text !== '') {
+      items.push(text); // item vazio não deixa vírgula pendurada
+    }
   }
   return items.join(', ');
 }
@@ -168,8 +179,8 @@ function renderDescription(issue: Issue): string {
 /**
  * Seção de custom fields: um bloco só, uma linha `nome: valor` por campo.
  * O nome também vem da instância, por isso fica dentro do bloco; nome e valor
- * passam por `flatten` para não forjar a linha vizinha. Campo vazio fica só
- * com `nome:` — um placeholder nosso dentro do bloco se confundiria com o valor.
+ * passam por `flatten` para não forjar a linha vizinha. Campo vazio some do
+ * bloco e entra na contagem de omitidos, fora dele (#275); o JSON mantém todos.
  */
 function renderCustomFields(issue: Issue): string {
   const title = `## ${t('section.customFields')}`;
@@ -177,12 +188,23 @@ function renderCustomFields(issue: Issue): string {
     return `${title}\n\n_${t('empty.none')}_`;
   }
   const lines: string[] = [];
+  let emptyCount = 0;
   for (const field of byId(issue.custom_fields)) {
-    const name = redmineLine(field.name);
-    const value = redmineLine(customFieldText(field.value) ?? '');
-    lines.push(value === '' ? `${name}:` : `${name}: ${value}`);
+    const value = customFieldText(field.value);
+    if (value === '') {
+      emptyCount++;
+    } else {
+      lines.push(`${redmineLine(field.name)}: ${value}`);
+    }
   }
-  return `${title}\n\n${fenceSection(lines)}`;
+  const parts = [title];
+  if (lines.length > 0) {
+    parts.push(fenceSection(lines));
+  }
+  if (emptyCount > 0) {
+    parts.push(`_${t('empty.omittedCustomFields', { count: emptyCount })}_`);
+  }
+  return parts.join('\n\n');
 }
 
 /** Um lado de uma alteração numa linha só; início/prazo em data pura válida saem no formato do idioma. */
@@ -257,8 +279,8 @@ function renderRelations(issue: Issue): string {
   }
   const lines: string[] = [];
   for (const rel of byId(issue.relations)) {
-    const delay = rel.delay === undefined || rel.delay === null ? '' : ` (${t('relation.delay')}: ${rel.delay}d)`;
-    lines.push(`- **${redmineLine(rel.relation_type)}** → ${t('bundle.issueRef')} #${rel.issue_to_id}${delay}`);
+    const delay = rel.delay === undefined || rel.delay === null ? '' : ` (${t('relation.delay', { days: rel.delay })})`;
+    lines.push(`- **${redmineLine(rel.relation_type)}** → ${t('bundle.issueRef', { id: rel.issue_to_id })}${delay}`);
   }
   return `${title}\n\n${fenceSection(lines)}`;
 }
@@ -269,7 +291,7 @@ function renderParent(issue: Issue): string {
   if (issue.parent === undefined) {
     return `${title}\n\n_${t('empty.parent')}_`;
   }
-  return `${title}\n\n- ${t('bundle.issueRef')} #${issue.parent.id}`;
+  return `${title}\n\n- ${t('bundle.issueRef', { id: issue.parent.id })}`;
 }
 
 /**
@@ -277,7 +299,7 @@ function renderParent(issue: Issue): string {
  * O tracker não passa por `refName`: o `oneLine` neutralizaria antes do `fenceSection`.
  */
 function renderChild(child: IssueChild): string {
-  let line = `- ${t('bundle.issueRef')} #${child.id}`;
+  let line = `- ${t('bundle.issueRef', { id: child.id })}`;
   const tracker = child.tracker === undefined ? '' : redmineLine(knownName(child.tracker));
   if (tracker !== '') {
     line += ` [${tracker}]`;
@@ -369,7 +391,7 @@ function renderExtraction(result: ExtractionResult): BlockLine[] {
 function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): BlockLine[] {
   // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
-  const lines: BlockLine[] = [`- **${t('attachment.title')} #${att.id}** — ${att.filesize} bytes`];
+  const lines: BlockLine[] = [`- **${t('attachment.title')} #${att.id}** — ${t('attachment.size', { size: att.filesize })}`];
   lines.push(`  - ${t('attachment.name')}: ${redmineLine(att.filename)}`);
   lines.push(`  - ${t('attachment.url')}: ${url}`);
   if (att.description !== undefined) lines.push(`  - ${t('attachment.description')}: ${redmineLine(att.description)}`);
@@ -425,7 +447,7 @@ export function buildMarkdownBundle(issue: Issue, meta: MarkdownBundleMeta): str
     renderParent(issue),
     renderChildren(issue),
     renderAttachments(issue, meta.baseUrl, meta.extractions),
-    `---\n\n_${t('bundle.packedBy')} redmine-context v${meta.toolVersion}._`,
+    `---\n\n_${t('bundle.packedBy', { version: meta.toolVersion })}_`,
   ];
   return `${sections.join('\n\n')}\n`;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ATTR_LABEL_KEYS, journalDetailLabel, journalDetailValue } from '../../src/bundle/journal-detail.js';
 import type { Issue, JournalDetail } from '../../src/contract.js';
-import { ptBR } from '../../src/i18n/pt-BR.js';
+import { t } from '../../src/i18n/index.js';
 
 /** Issue mínima com as refs que a resolução de ids consulta. */
 function issue(): Issue {
@@ -140,7 +140,7 @@ describe('ATTR_LABEL_KEYS: rótulos de atributo vêm do catálogo', () => {
   it('toda chave do mapa existe no catálogo com rótulo não vazio', () => {
     for (const key of Object.values(ATTR_LABEL_KEYS)) {
       expect(key, 'atributo de issue usa field.*, não section.*').toMatch(/^field\./);
-      expect(ptBR[key].trim()).not.toBe('');
+      expect(t(key).trim()).not.toBe('');
     }
   });
 

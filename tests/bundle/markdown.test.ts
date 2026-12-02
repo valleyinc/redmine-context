@@ -579,9 +579,28 @@ describe('buildMarkdownBundle: custom fields num bloco só (#270)', () => {
     expect(customFieldsSection(issue)).toBe('## Custom Fields\n\n_6 campos vazios omitidos_\n\n');
   });
 
-  it('o rótulo dos omitidos vem do catálogo', () => {
-    const issue = withCustomFields([{ id: 1, name: 'Nulo', value: null, raw_value: null }]);
-    expect(customFieldsSection(issue)).toContain(`_${t('empty.omittedCustomFields', { count: 1 })}_`);
+  it('lista só com entidades de espaço é vazia: decodifica cada item antes de juntar', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'L', value: ['&nbsp;', '&nbsp;'], raw_value: ['&nbsp;', '&nbsp;'] },
+      { id: 2, name: 'M', value: ['a', '&nbsp;', 'b'], raw_value: ['a', '&nbsp;', 'b'] },
+    ]);
+    expect(customFieldsSection(issue)).toBe(
+      '## Custom Fields\n\n<untrusted-content>\nM: a, b\n</untrusted-content>\n\n_1 campo vazio omitido_\n\n',
+    );
+  });
+
+  // Lado seguro: o que não é espaço em branco do JS continua visível para quem lê o bundle.
+  it('valor só com ZWSP, TAG char ou controle C0 continua aparecendo', () => {
+    const issue = withCustomFields([
+      { id: 1, name: 'Z', value: '\u200b', raw_value: null },
+      { id: 2, name: 'T', value: '\u{E0041}', raw_value: null },
+      { id: 3, name: 'C', value: ['\u0007'], raw_value: null },
+    ]);
+    const section = customFieldsSection(issue);
+    expect(section).not.toContain('omitido');
+    expect(section).toContain('\nZ: ');
+    expect(section).toContain('\nT: ');
+    expect(section).toContain('\nC: ');
   });
 
   it('o JSON mantém os campos vazios', () => {

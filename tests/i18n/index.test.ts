@@ -52,6 +52,16 @@ describe('i18n: catálogo pt-BR e t()', () => {
     expect(t('empty.omittedCustomFields', { count: 12 })).toBe('12 campos vazios omitidos');
   });
 
+  // CLDR do pt: o 0 cai em one. O render nunca chama com 0; o teste fixa a regra para quem chamar.
+  it('em pt-BR, 0 usa a forma one', () => {
+    expect(t('empty.omittedCustomFields', { count: 0 })).toBe('0 campo vazio omitido');
+  });
+
+  it('propriedade herdada não interpola: só a própria do objeto', () => {
+    const inherited = Object.create({ name: 'X' }) as Record<string, string>;
+    expect(t('detail.attachmentName', inherited)).toBe('Anexo {name}');
+  });
+
   it('plural sem contagem cai na forma other', () => {
     expect(t('empty.omittedCustomFields')).toBe('{count} campos vazios omitidos');
   });

@@ -217,7 +217,19 @@ describe('datas voláteis', () => {
 
     expect(second).toEqual(first);
   });
+
+  it('limite (#320): data em journals.details não é fixada, e o interactions.json versionado não tem nenhuma', () => {
+    const detail = { property: 'attr', name: 'due_date', old_value: '2026-11-27', new_value: '2026-11-28' };
+    const path = fileURLToPath(new URL('../fixtures/redmine-e2e/interactions.json', import.meta.url));
+
+    expect(redact({ details: [detail] }, BASE)).toEqual({ details: [detail] });
+    expect(JSON.stringify(detail)).toMatch(DETAIL_DATE);
+    expect(readFileSync(path, 'utf8')).not.toMatch(DETAIL_DATE);
+  });
 });
+
+/** Valor de alteração de journal que é data (`"new_value": "2026-11-28"`); só `old_value`/`new_value` têm essas chaves. */
+const DETAIL_DATE = /"(old|new)_value"\s*:\s*"\d{4}-\d{2}-\d{2}/;
 
 /** Chave JSON de dado pessoal (`"login":`), em qualquer caixa, fora de string escapada (`\"login\":`). */
 const PII_KEY = /(?<!\\)"(mail|login|api_key|last_login_on|passwd_changed_on|firstname|lastname)"\s*:/i;

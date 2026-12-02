@@ -325,9 +325,16 @@ export function redmineLine(raw: string): string {
   return flatten(decodeEntities(raw));
 }
 
-/** Valor do Redmine FORA de bloco: entidades decodificadas, uma linha, sem tag. */
+/** `<` que sobra depois da neutralização: fora de bloco, abriria tag ou comentário HTML (#380). */
+const LESS_THAN = /</g;
+
+/**
+ * Valor do Redmine FORA de bloco: entidades decodificadas, uma linha, sem tag e sem HTML ativo.
+ * Todo `<` volta a ser `&lt;` (o cru, o decodificado de qualquer grafia e o da dupla codificação,
+ * que já sai como o texto `&lt;`): o renderizador o mostra como texto (ADR-006, decisão 2).
+ */
 export function oneLine(text: string): string {
-  return neutralizeFence(redmineLine(text));
+  return neutralizeFence(redmineLine(text)).replace(LESS_THAN, '&lt;');
 }
 
 /**

@@ -130,6 +130,21 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    código (`<pre>`, `@...@`), onde o Redmine mostraria a entidade literal (#373); e o controle,
    o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são uma classe à parte,
    que esta decisão não trata (#372).
+   *HTML ativo fora de bloco (#380):* desde o #273 o `oneLine` decodifica `&lt;`, e um nome fora
+   de bloco (Metadados, cabeçalho do journal) com `&lt;h2&gt;` saía como `<h2>`: num renderizador
+   com HTML (preview do VS Code, GitHub) forjava títulos, quebrava a lista ou, com `&lt;!--` no
+   projeto e `--&gt;` no autor do journal, escondia tudo entre os dois. O `oneLine` agora
+   decodifica, achata, neutraliza e, por último, troca todo `<` restante por `&lt;`. A escolha foi
+   reescapar, não deixar de decodificar `lt`/`gt`: o `<` CRU que já chega da API (`<h2>` digitado
+   no nome do projeto) também abriria tag, e só a troca na saída cobre as duas origens e todas as
+   grafias da entidade (`&lt;`, `&LT;`, `&#60;`, `&#x3c;`, `&#X3C;`) sem uma lista a manter. A
+   dupla codificação `&amp;lt;` decodifica um nível e já sai como o texto `&lt;`, que o
+   renderizador mostra como `<` sem abrir tag. O `>` fica decodificado: sozinho, no meio da linha,
+   não abre tag. A troca vem depois da neutralização, que já trocou os delimitadores da fence
+   por `‹ ›`, então não muda a detecção. Dentro do bloco nada muda: o `redmineLine` e a
+   descrição continuam decodificando `<`, porque ali o texto é dado declarado e a fence é o
+   limite. O teste de propriedade (`fence-property.test.ts`) recusa `<[A-Za-z!/]` nas linhas
+   fora de bloco cujo valor vem do Redmine. O bundle JSON segue cru.
 3. **Dois níveis de confiança**: nomes de enumerações que só o admin define (status, tracker,
    prioridade) podem ficar fora da fence. Nomes que usuários ou gerentes editam (usuário,
    projeto, versão, categoria, custom field) passam por sanitização (uma linha, sem caracteres

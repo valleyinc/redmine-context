@@ -34,6 +34,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   ATTACH_FILENAME,
@@ -45,6 +46,7 @@ import {
   fail,
   run,
 } from './lib/e2e-shared.mjs';
+import { assertReferenceFences } from './lib/reference-fences.mjs';
 
 /** Loga uma linha em stderr (o eslint proíbe console; script de infra). */
 const log = (/** @type {string} */ msg) => process.stderr.write(`[e2e-ci] ${msg}\n`);
@@ -90,6 +92,10 @@ async function assertAttachmentOverLimitSkipped(issueId, apiKey) {
 
 async function main() {
   log(`alvo: ${BASE} (stack assumido up+seedado via ci:e2e:up)`);
+
+  // Meta do M7 (#213): o bundle de referência sintético, montado pelo dist, sai com ≤ 8 fences.
+  const { buildMarkdownBundle } = await import(pathToFileURL(join(ROOT, 'dist', 'index.js')).href);
+  log(`bundle de referência: ${assertReferenceFences(buildMarkdownBundle)} fences <untrusted-content> (meta ≤ 8, eram 26) OK`);
 
   // Credencial real (api_key do admin) + ids das fixtures.
   const apiKey = await fetchAdminApiKey();

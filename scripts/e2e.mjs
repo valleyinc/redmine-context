@@ -38,13 +38,13 @@ import {
   CLI,
   ROOT,
   api,
-  assertReferenceFences,
   createE2E,
   expectationsFor,
   fail,
   run,
   sleep,
 } from './lib/e2e-shared.mjs';
+import { assertReferenceFences } from './lib/reference-fences.mjs';
 
 const COMPOSE = join(ROOT, 'docker', 'docker-compose.yml');
 const ASSUME_UP = /^(1|true)$/i.test(process.env.E2E_ASSUME_UP ?? '');

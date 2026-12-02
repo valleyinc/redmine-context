@@ -161,17 +161,22 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    o resto da linha: a exceção `trusted: true`, que deixava a data válida fora da fence, deixou
    de existir no bundle.
    *Interpolação e plural (M7-05.3, `t(chave, vars, locale)`):* `{nome}` no rótulo recebe
-   `vars.nome`, numa passada só (o valor inserido não é reinterpolado; variável ausente fica
-   literal). Rótulo com plural é um objeto com uma forma por categoria do `Intl.PluralRules`
-   (`one`, `other`...), escolhida por `vars.count` nas regras do idioma do texto; `other` é a
-   reserva. Tamanho do anexo (`{size} bytes`), atraso da relação (`atraso: {days}d`) e rodapé
-   (`Empacotado por redmine-context v{version}.`) saem do catálogo como templates, com a saída
-   igual à de antes: `bytes` e `d` ficam sem plural. As referências também são templates
-   completos, com a palavra e o `#id` (ou o tipo) juntos: `issue #{id}`, `campo #{id}`,
-   `Anexo #{id}`, `Anexo {name}` e `Relação ({type})`; a ordem das palavras é do idioma. Um teste
-   troca o catálogo pt-BR por um de teste (`vi.mock`) e prova que a saída muda. No Markdown, custom field vazio (nada
-   visível depois de achatado: `null`, `''`, só espaços ou quebras, lista sem item visível) sai
-   do bloco e entra numa linha `_N campos vazios omitidos_`, fora dele; o JSON mantém todos.
+   `vars.nome`, numa passada só: o valor inserido não é reinterpolado, e variável ausente ou
+   herdada do prototype (`{constructor}`) fica literal. Rótulo com plural é um objeto com uma
+   forma por categoria do `Intl.PluralRules` (`one`, `other`...), escolhida por `vars.count` nas
+   regras do idioma do texto; `other` é a reserva. No pt o 0 cai em `one`, por isso o render
+   nunca pede plural com 0. Tamanho do anexo (`{size} bytes`), atraso da relação
+   (`atraso: {days}d`) e rodapé (`Empacotado por redmine-context v{version}.`) saem do catálogo
+   como templates, com a saída igual à de antes: `bytes` e `d` ficam sem plural. As referências
+   também são templates completos, com a palavra e o `#id` (ou o tipo) juntos: `issue #{id}`,
+   `campo #{id}`, `Anexo #{id}`, `Anexo {name}` e `Relação ({type})`; a ordem das palavras é do
+   idioma. Um teste troca o catálogo pt-BR por um de teste (`vi.mock`) e prova que a saída muda.
+   *Custom fields vazios (M7-05.3):* no Markdown, o campo vazio sai do bloco e entra numa linha
+   `_N campos vazios omitidos_`, fora dele. Vazio é o que fica só com espaço em branco do JS
+   depois de decodificar as entidades e achatar cada item: `null`, `''`, espaços, quebras,
+   `&nbsp;` e lista sem item visível. ZWSP, Unicode Tags e controles C0 não são espaço em
+   branco e continuam aparecendo: o lado seguro é mostrar. Troca aceita: o leitor (e o LLM)
+   perde QUAIS campos estavam vazios, fica só a contagem; o JSON preserva todos.
 10. **MCP prompts como API pública**: os slash commands vêm de prompts MCP, agnósticos de
     harness, com nomes em inglês e congelados como os das tools (`issue`, `last`, `search`).
     Novo argumento opcional é mudança minor; renomear, remover ou tornar um argumento

@@ -135,16 +135,16 @@ export async function loginWithPassword(options: LoginOptions): Promise<LoginRes
 
   if (!response.ok) {
     throw new RedmineLoginError(
-      redact(`GET ${url} respondeu ${response.status} ${response.statusText}.`),
+      redact(`GET ${url} respondeu ${response.status}.`), // sem o reason phrase, texto do servidor (#368)
     );
   }
 
   let body: unknown;
   try {
     body = await response.json();
-  } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    throw new RedmineLoginError(redact(`Resposta de ${url} não é JSON válido: ${reason}`));
+  } catch {
+    // Sem o motivo do JSON.parse: ele cita um trecho do corpo, texto do servidor (#368).
+    throw new RedmineLoginError(redact(`Resposta de ${url} não é JSON válido (HTTP ${response.status}).`));
   }
 
   const rawUser = asRecord(asRecord(body)?.user);
@@ -243,16 +243,16 @@ export async function validateApiKey(options: ValidateApiKeyOptions): Promise<Lo
 
   if (!response.ok) {
     throw new RedmineLoginError(
-      redact(`GET ${url} respondeu ${response.status} ${response.statusText}.`),
+      redact(`GET ${url} respondeu ${response.status}.`), // sem o reason phrase, texto do servidor (#368)
     );
   }
 
   let body: unknown;
   try {
     body = await response.json();
-  } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    throw new RedmineLoginError(redact(`Resposta de ${url} não é JSON válido: ${reason}`));
+  } catch {
+    // Sem o motivo do JSON.parse: ele cita um trecho do corpo, texto do servidor (#368).
+    throw new RedmineLoginError(redact(`Resposta de ${url} não é JSON válido (HTTP ${response.status}).`));
   }
 
   const rawUser = asRecord(asRecord(body)?.user);

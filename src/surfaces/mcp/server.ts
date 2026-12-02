@@ -93,9 +93,18 @@ function parseInsecure(env: NodeJS.ProcessEnv): boolean {
   return raw !== undefined && /^(1|true)$/i.test(raw.trim());
 }
 
-/** Extrai uma mensagem legível de um erro desconhecido. */
+/**
+ * Mensagem do `isError` de qualquer tool para erro sem texto orientado (#368).
+ * HTTP vira texto nosso (status, tipo, o que fazer); o resto sai em uma linha pelo `oneLine`,
+ * porque a mensagem pode citar texto externo e o `isError` vai ao LLM fora de bloco.
+ */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof core.RedmineHttpError) {
+    return error.status >= 500
+      ? `O Redmine respondeu HTTP ${error.status} (erro no servidor). Tente de novo em instantes; se persistir, avise o administrador da instância.`
+      : `O Redmine recusou a requisição (HTTP ${error.status}). Confira os argumentos da tool e a instância em REDMINE_URL.`;
+  }
+  return oneLine(error instanceof Error ? error.message : String(error));
 }
 
 /** Monta um `CallToolResult` de erro (isError) com uma única mensagem de texto. */
@@ -111,7 +120,7 @@ function textResult(content: string): CallToolResult {
 /**
  * Traduz um erro da operação em uma mensagem MCP clara e tipada.
  *
- * 403/404/401 recebem texto orientado; os demais propagam a mensagem original.
+ * 403/404/401 recebem texto orientado; os demais passam pelo {@link messageOf}.
  * Nenhum resultado é cacheado aqui — o erro é sempre recomputado por chamada.
  *
  * @param error - Erro capturado durante o fetch/bundle.
@@ -369,7 +378,7 @@ export function createGetLastHandler(
  * Traduz erros da extração de anexo em mensagens claras e tipadas.
  *
  * 404/403/401 do Redmine e o {@link core.AttachmentNotFoundError} recebem texto
- * orientado; os demais propagam a mensagem original. Nenhum resultado é cacheado
+ * orientado; os demais passam pelo {@link messageOf}. Nenhum resultado é cacheado
  * aqui — o erro é sempre recomputado por chamada (sem cache indevido).
  *
  * @param error - Erro capturado durante o fetch/extração.

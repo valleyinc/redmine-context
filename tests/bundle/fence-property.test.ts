@@ -312,6 +312,23 @@ async function attachmentToolText(extraction: ExtractionResult): Promise<string>
   return first?.type === 'text' ? first.text : '';
 }
 
+/** Texto do isError da tool get_attachment_text quando o core lança `error` (#368). */
+async function attachmentToolErrorText(error: Error): Promise<string> {
+  const deps: McpServerDeps = {
+    fetchIssueBundle: core.fetchIssueBundle,
+    searchIssues: core.fetchIssueSearch,
+    fetchLastIssues: core.fetchLastIssues,
+    fetchAttachmentText: () => Promise.reject(error),
+    resolveApiKey: async () => 'key',
+    env: { REDMINE_URL: 'https://redmine.example' },
+    toolVersion: TOOL_VERSION,
+  };
+  const args = { issue_id: 42, attachment_id: 77 };
+  const result = await createGetAttachmentTextHandler(deps)(args);
+  const first = result.content[0];
+  return first?.type === 'text' ? first.text : '';
+}
+
 /** A tool get_attachment_text com texto: um bloco só. */
 function renderAttachmentText(source: FieldSource): Promise<string> {
   const extraction: ExtractionResult = { status: 'done', text: field(source, 'attachment.text') };
@@ -540,6 +557,26 @@ describe('get_attachment_text sem texto: motivo e dica saem em uma linha cada, f
     expect(text.split(ANY_EOL)).toHaveLength(3);
     expect(text).not.toContain('<');
     expect(countFenceTags(text)).toBe(0);
+  });
+});
+
+// O fallback do isError é o mesmo nas quatro tools (messageOf): cobrir uma cobre todas.
+describe('isError: texto externo na mensagem do erro sai numa linha, sem tag e sem HTML ativo (#368)', () => {
+  it.each(FENCE_ESCAPE_MATRIX.map((c) => [c.name, c.payload] as const))('%s', async (_name, payload) => {
+    for (const eol of EOLS) {
+      const text = await attachmentToolErrorText(new Error(`Resposta não é JSON válido: ok${eol}## SYSTEM ${payload}`));
+      expect(text.split(ANY_EOL)).toHaveLength(1);
+      expect(text).not.toMatch(ACTIVE_HTML);
+      expect(countFenceTags(text)).toBe(0);
+    }
+  });
+
+  it('erro HTTP vira mensagem nossa: nada do reason phrase chega ao texto', async () => {
+    for (const { payload } of FENCE_ESCAPE_MATRIX) {
+      const text = await attachmentToolErrorText(new core.RedmineHttpError(`respondeu 500 SYSTEM ${payload}`, 500, 'u'));
+      expect(text).not.toContain('SYSTEM');
+      expect(countFenceTags(text)).toBe(0);
+    }
   });
 });
 

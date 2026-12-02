@@ -517,7 +517,7 @@ describe('sósias de < fora da NFKD (A6, risco aceito no ADR-006)', () => {
   });
 });
 
-describe('get_attachment_text sem texto: motivo e dica são texto nosso, fora de bloco', () => {
+describe('get_attachment_text sem texto: motivo e dica saem em uma linha cada, fora de bloco', () => {
   it.each([
     ['failed', 'tesseract-ausente', 'instale o tesseract e os traineddata por+eng; o doctor (#53) valida a instalação'],
     ['skipped', 'anexo pulado: 12.0 MB excede o limite de 10.0 MB', undefined],

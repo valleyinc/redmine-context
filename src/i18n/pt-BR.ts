@@ -60,7 +60,7 @@ export const ptBR = {
   'empty.noChanges': '(sem alterações ou notas)', // journal vazio
   'empty.noText': '(sem texto)', // extração sem texto nem motivo
   'empty.noResults': '(nenhum resultado)',
-  'empty.omittedCustomFields': { one: '{count} campo vazio omitido', other: '{count} campos vazios omitidos' },
+  'empty.omittedCustomFields': { one: '{count} campo vazio omitido', other: '{count} campos vazios omitidos' }, // pt: 0 cai em one; nunca chamar com 0
   'search.title': 'Resultados da busca',
   'search.query': 'Consulta',
   'search.status': 'status', // minúsculo no meio da linha do resultado

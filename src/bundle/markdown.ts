@@ -117,13 +117,24 @@ function optionalRefName(ref: RedmineRef | undefined): string {
   return ref === undefined ? t('empty.none') : refName(ref);
 }
 
-/** Achata o valor de um custom field (multi-valor → lista separada por vírgula). */
-function customFieldText(value: CustomField['value']): string | null {
-  if (value === null || !Array.isArray(value)) return value;
+/**
+ * Valor de um custom field numa linha: entidades decodificadas e achatado item a item
+ * (multi-valor → lista separada por vírgula). Vazio (`''`) = nada além de espaço em branco
+ * depois disso: `null`, `''`, só espaços, quebras ou `&nbsp;`, lista sem item visível.
+ */
+function customFieldText(value: CustomField['value']): string {
+  if (value === null) {
+    return '';
+  }
+  if (!Array.isArray(value)) {
+    return redmineLine(value);
+  }
   const items: string[] = [];
   for (const item of value) {
-    const text = flatten(item);
-    if (text !== '') items.push(text); // item vazio não deixa vírgula pendurada
+    const text = redmineLine(item);
+    if (text !== '') {
+      items.push(text); // item vazio não deixa vírgula pendurada
+    }
   }
   return items.join(', ');
 }
@@ -179,9 +190,8 @@ function renderCustomFields(issue: Issue): string {
   const lines: string[] = [];
   let emptyCount = 0;
   for (const field of byId(issue.custom_fields)) {
-    const value = redmineLine(customFieldText(field.value) ?? '');
-    // Vazio = nada visível depois de achatado: null, '', só espaços ou quebras, lista sem item visível.
-    if (value.trim() === '') {
+    const value = customFieldText(field.value);
+    if (value === '') {
       emptyCount++;
     } else {
       lines.push(`${redmineLine(field.name)}: ${value}`);

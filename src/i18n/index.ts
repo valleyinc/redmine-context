@@ -15,7 +15,7 @@ const PLACEHOLDER = /\{(\w+)\}/g;
 
 /**
  * Rótulo da chave no locale pedido; locale sem catálogo, ou chave ausente nele, cai em pt-BR.
- * `{nome}` no texto recebe `vars.nome` (variável ausente fica literal); num rótulo com plural,
+ * `{nome}` no texto recebe `vars.nome` (variável ausente ou herdada fica literal); num rótulo com plural,
  * `vars.count` escolhe a forma pelas regras do idioma do texto.
  *
  * @example t('section.description') // 'Descrição'
@@ -36,5 +36,5 @@ export function t(key: MessageKey, vars?: Record<string, string | number>, local
   if (vars === undefined) {
     return text;
   }
-  return text.replace(PLACEHOLDER, (placeholder, name: string) => String(vars[name] ?? placeholder));
+  return text.replace(PLACEHOLDER, (placeholder, name: string) => (Object.hasOwn(vars, name) ? String(vars[name]) : placeholder));
 }

@@ -16,6 +16,7 @@
 // defaults nos dois runners (combinam com docker/docker-compose.yml).
 
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BASE, api } from './redmine-api.mjs';
@@ -99,6 +100,28 @@ export function run(cmd, args, opts = {}) {
  */
 export function fail(msg) {
   throw new Error(msg);
+}
+
+/** Meta do M7 (#213): fences no bundle de referência; antes do M7-03 eram 26. */
+export const REFERENCE_FENCE_GOAL = 8;
+
+/**
+ * Monta o bundle de referência sintético (tests/fixtures/reference-bundle.json) e conta as
+ * aberturas `<untrusted-content>`; acima da meta, falha.
+ * @param {(issue: Json, meta: Json) => string} buildMarkdownBundle o de `src` nos testes, o de `dist` no E2E
+ * @returns {number} fences abertas no Markdown
+ */
+export function assertReferenceFences(buildMarkdownBundle) {
+  const reference = JSON.parse(readFileSync(join(ROOT, 'tests', 'fixtures', 'reference-bundle.json'), 'utf8'));
+  const meta = { baseUrl: 'https://redmine.example', toolVersion: 'e2e', timeZone: 'UTC', extractions: new Map(reference.extractions) };
+  const fences = buildMarkdownBundle(reference.issue, meta).split('<untrusted-content>').length - 1;
+  if (fences > REFERENCE_FENCE_GOAL) {
+    fail(
+      `bundle de referência com ${fences} fences <untrusted-content>; ` +
+        `a meta do M7 é ≤ ${REFERENCE_FENCE_GOAL} (eram 26 antes do M7-03)`,
+    );
+  }
+  return fences;
 }
 
 /**

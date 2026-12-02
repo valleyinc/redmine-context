@@ -170,7 +170,9 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    como templates, com a saída igual à de antes: `bytes` e `d` ficam sem plural. As referências
    também são templates completos, com a palavra e o `#id` (ou o tipo) juntos: `issue #{id}`,
    `campo #{id}`, `Anexo #{id}`, `Anexo {name}` e `Relação ({type})`; a ordem das palavras é do
-   idioma. Um teste troca o catálogo pt-BR por um de teste (`vi.mock`) e prova que a saída muda.
+   idioma. Os títulos também (#375): `Issue #{id}`, `Journal #{id}` e `Anexo #{id}`; a marcação
+   Markdown (`#`, `###`, `**`) fica no código. Um teste troca o catálogo pt-BR por um de teste
+   (`vi.mock`) e prova que a saída muda.
    *Custom fields vazios (M7-05.3):* no Markdown, o campo vazio sai do bloco e entra numa linha
    `_N campos vazios omitidos_`, fora dele. Vazio é o que fica só com espaço em branco do JS
    depois de decodificar as entidades e achatar cada item: `null`, `''`, espaços, quebras,

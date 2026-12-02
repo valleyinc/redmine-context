@@ -269,8 +269,25 @@ function renderJournals(issue: Issue, lookups: DetailLookups | undefined, dates:
 }
 
 /**
- * Seção de relações: um bloco, uma linha por relação. O tipo é texto da instância
- * (o normalize não o valida e plugins criam tipos), por isso entra achatado no bloco.
+ * Tipo direcional lido do lado `issue_to`: o Redmine guarda a relação uma vez só e a
+ * devolve igual nas duas issues. Map, e não objeto, para `constructor` não casar herdado.
+ */
+const INVERSE_RELATION_TYPES = new Map([
+  ['blocks', 'blocked'],
+  ['blocked', 'blocks'],
+  ['precedes', 'follows'],
+  ['follows', 'precedes'],
+  ['duplicates', 'duplicated'],
+  ['duplicated', 'duplicates'],
+  ['copied_to', 'copied_from'],
+  ['copied_from', 'copied_to'],
+]);
+
+/**
+ * Seção de relações: um bloco, uma linha por relação, sempre apontando para o outro
+ * lado. Do lado `issue_to` o tipo direcional sai invertido; `relates` e tipos de
+ * plugin saem como vieram. O tipo é texto da instância (o normalize não o valida),
+ * por isso entra achatado no bloco.
  */
 function renderRelations(issue: Issue): string {
   const title = `## ${t('section.relations')}`;
@@ -279,8 +296,14 @@ function renderRelations(issue: Issue): string {
   }
   const lines: string[] = [];
   for (const rel of byId(issue.relations)) {
+    let type = rel.relation_type;
+    let otherId = rel.issue_to_id;
+    if (rel.issue_to_id === issue.id) {
+      type = INVERSE_RELATION_TYPES.get(type) ?? type;
+      otherId = rel.issue_id;
+    }
     const delay = rel.delay === undefined || rel.delay === null ? '' : ` (${t('relation.delay', { days: rel.delay })})`;
-    lines.push(`- **${redmineLine(rel.relation_type)}** → ${t('bundle.issueRef', { id: rel.issue_to_id })}${delay}`);
+    lines.push(`- **${redmineLine(type)}** → ${t('bundle.issueRef', { id: otherId })}${delay}`);
   }
   return `${title}\n\n${fenceSection(lines)}`;
 }

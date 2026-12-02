@@ -732,6 +732,7 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
       ['copied_to', 'copied_from'],
       ['copied_from', 'copied_to'],
       ['plugin_type', 'plugin_type'],
+      ['constructor', 'constructor'], // nome herdado de Object não casa
     ];
     for (const [type, inverse] of inverses) {
       issue.relations = [{ id: 1, issue_id: 100, issue_to_id: 101, relation_type: type, delay: null }];

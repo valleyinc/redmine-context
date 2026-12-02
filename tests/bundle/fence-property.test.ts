@@ -56,7 +56,7 @@ const bundleLines = new Set<string>([
   '',
   '---', // separador do rodapé: sem chave no catálogo
   NOTE,
-  `# ${t('bundle.issueTitle')} #100`,
+  `# ${t('bundle.issueTitle', { id: 100 })}`,
   `- **${t('field.timeZone')}:** UTC`,
   `- **${t('field.doneRatio')}:** 30%`,
   `- ${t('bundle.issueRef', { id: 99 })}`,
@@ -72,6 +72,7 @@ const metadataLabels: string[] = [];
 for (const key of METADATA_KEYS) {
   metadataLabels.push(literal(t(key)));
 }
+const journalTitle = literal(t('section.journal', { id: '\u0000' })).replace('\u0000', '\\d+'); // o id é template desde o #375
 const omittedOne = literal(t('empty.omittedCustomFields', { count: 1 }));
 const omittedOther = literal(t('empty.omittedCustomFields', { count: 2 })).replace('2', '\\d+');
 
@@ -79,7 +80,7 @@ const BUNDLE_ALLOWLIST: Allowlist = {
   lines: bundleLines,
   patterns: [
     { pattern: new RegExp(`^(- \\*\\*(?:${metadataLabels.join('|')}):\\*\\*) .*$`), mask: '$1' }, // nome ou data do Redmine
-    { pattern: new RegExp(`^### ${literal(t('section.journal'))} #\\d+ — .* — .*$`), mask: '### journal' }, // datas hostis reordenam os journals
+    { pattern: new RegExp(`^### ${journalTitle} — .* — .*$`), mask: '### journal' }, // datas hostis reordenam os journals
     { pattern: new RegExp(`^_(?:${omittedOne}|${omittedOther})_$`), mask: '_omitidos_' },
   ],
 };

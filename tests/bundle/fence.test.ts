@@ -209,6 +209,21 @@ describe('oneLine: valor externo fora de bloco', () => {
   it.each(FENCE_ESCAPE_MATRIX)('não abre nem fecha a fence ($name)', ({ payload }) => {
     expect(countFenceTags(oneLine(`Eve ${payload}`))).toBe(0);
   });
+
+  it.each([
+    ['&lt;h2&gt;x&lt;/h2&gt;', '&lt;h2>x&lt;/h2>'],
+    ['&#60;br&#62;', '&lt;br>'],
+    ['&#x3c;b&#x3E;', '&lt;b>'],
+    ['&#X3C;i', '&lt;i'],
+    ['&LT;/li&GT;', '&lt;/li>'],
+    ['&lt;!--', '&lt;!--'],
+    ['<h2>x</h2>', '&lt;h2>x&lt;/h2>'],
+    ['&amp;lt;h2&amp;gt;', '&lt;h2&gt;'], // um nível: o &lt; que sobra é texto no renderizador
+    ['a < b', 'a &lt; b'],
+    ['#\\&#60;untrusted-content\\\u001b[<>', '#\\‹untrusted-content\\\u001b[&lt;>'], // reescape depois da neutralização: antes dela, terminaria em &lt;›
+  ])('não sai como HTML ativo (#380): %j vira %j', (raw, expected) => {
+    expect(oneLine(raw)).toBe(expected);
+  });
 });
 
 describe('decodeEntities: o MD mostra o texto do Redmine, não a entidade (#273)', () => {

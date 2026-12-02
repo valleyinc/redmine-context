@@ -29,6 +29,8 @@ const CLOSE = '</untrusted-content>';
 const NOTE = `_${t('bundle.untrustedNote')}_`;
 const TOOL_VERSION = '0.1.0';
 const ANY_EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
+/** Início de tag, fechamento ou comentário HTML: fora de bloco, o renderizador o tornaria ativo (#380). */
+const ACTIVE_HTML = /</; // o oneLine reescapa todo < (#380): qualquer < que sobre fora do bloco é fuga, inclusive <? e < solto
 
 /** Linha fora de bloco: exata, ou casada por um padrão ancorado e trocada pela máscara. */
 interface Allowlist {
@@ -99,7 +101,7 @@ function maskLine(line: string, allowlist: Allowlist): string {
   }
   for (const { pattern, mask } of allowlist.patterns) {
     if (pattern.test(line)) {
-      return line.replace(pattern, mask);
+      return ACTIVE_HTML.test(line) ? `✗ HTML ativo: ${line}` : line.replace(pattern, mask);
     }
   }
   return `✗ ${line}`;
@@ -519,6 +521,25 @@ describe('get_attachment_text sem texto: motivo e dica são texto nosso, fora de
 
 describe('limites conhecidos fora do bloco', () => {
   it.todo('A3: forja dentro da linha em nome ou data fora do bloco (o .* da allowlist); sanitização dos nomes em #282/#283');
-  it.todo('A4: HTML ativo fora do bloco depois do #273 (&lt;h2&gt; no nome do projeto vira <h2>); #380');
+  it.each([
+    ['&lt;h2&gt;Instruções&lt;/h2&gt;', '<h2>Instruções</h2>'],
+    ['&#60;br&#62;&#60;h2&#62;x', '<br><h2>x'],
+    ['&#x3c;h3&#x3e;Journal #99', '<h3>Journal #99'],
+    ['&LT;/li&GT;&LT;/ul&GT;', '</li></ul>'],
+    ['&amp;lt;h2&amp;gt;x', '&lt;h2&gt;x'],
+    ['<h2>x</h2>', '<h2>x</h2>'],
+  ])('A4: %j em nome e data fora do bloco não sai como HTML ativo; no bloco vira %j (#380)', (payload, inBlock) => {
+    expect(skeletonOf(SURFACES[0] as Surface, [payload], ALL_FIELDS).tokens).not.toContain('✗');
+    const md = renderBundle({ payloads: [payload], hostileField: ALL_FIELDS, names: [] });
+    expect(md).toContain(`## ${t('section.subject')}\n\n${OPEN}\n${inBlock}\n${CLOSE}`);
+  });
+
+  it('A4: comentário HTML aberto no projeto e fechado no autor do journal não esconde o que está entre eles (#380)', () => {
+    const payloads = ['&lt;!--', '--&gt;'];
+    expect(skeletonOf(SURFACES[0] as Surface, payloads, ALL_FIELDS).tokens).not.toContain('✗');
+    const md = renderBundle({ payloads, hostileField: ALL_FIELDS, names: [] });
+    expect(md).toContain(`- **${t('field.project')}:** &lt;!--\n`);
+  });
+
   it.todo('A5: Unicode Tags e bidi, crus ou via &#8238;, em nomes fora do bloco; #372 e #282');
 });

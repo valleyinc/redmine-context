@@ -700,6 +700,46 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     expect(relations(issue)).toContain('<untrusted-content>\n- **precedes** → issue #101 (atraso: 2d)\n</untrusted-content>');
   });
 
+  it('relações: relates aponta para o outro lado nas duas issues (#385)', () => {
+    const issue = fullIssue();
+    issue.relations = [{ id: 1, issue_id: 100, issue_to_id: 101, relation_type: 'relates', delay: null }];
+    expect(relations(issue)).toContain('- **relates** → issue #101\n');
+    const other = fullIssue();
+    other.id = 101;
+    other.relations = issue.relations;
+    expect(relations(other)).toContain('- **relates** → issue #100\n');
+  });
+
+  it('relações: do lado issue_to, blocks sai como blocked e aponta para o issue_id (#385)', () => {
+    const issue = fullIssue();
+    issue.relations = [{ id: 1, issue_id: 100, issue_to_id: 101, relation_type: 'blocks', delay: null }];
+    expect(relations(issue)).toContain('- **blocks** → issue #101\n');
+    const other = fullIssue();
+    other.id = 101;
+    other.relations = issue.relations;
+    expect(relations(other)).toContain('- **blocked** → issue #100\n');
+  });
+
+  it('relações: do lado issue_to, cada tipo direcional sai invertido; tipo de plugin sai cru (#385)', () => {
+    const issue = fullIssue();
+    issue.id = 101;
+    const inverses: [string, string][] = [
+      ['blocked', 'blocks'],
+      ['precedes', 'follows'],
+      ['follows', 'precedes'],
+      ['duplicates', 'duplicated'],
+      ['duplicated', 'duplicates'],
+      ['copied_to', 'copied_from'],
+      ['copied_from', 'copied_to'],
+      ['plugin_type', 'plugin_type'],
+      ['constructor', 'constructor'], // nome herdado de Object não casa
+    ];
+    for (const [type, inverse] of inverses) {
+      issue.relations = [{ id: 1, issue_id: 100, issue_to_id: 101, relation_type: type, delay: null }];
+      expect(relations(issue)).toContain(`- **${inverse}** → issue #100\n`);
+    }
+  });
+
   it('issue pai fica fora de bloco: só o número, montado por nós', () => {
     expect(section(fullIssue(), '## Issue Pai', '## Sub-issues')).toBe('## Issue Pai\n\n- issue #99\n\n');
   });

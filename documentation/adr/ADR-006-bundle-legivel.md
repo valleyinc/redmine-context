@@ -37,9 +37,9 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    `fenceSection` não achata; isso fica com quem chama.
    *Custom fields (M7-03.2):* uma linha `nome: valor` por campo, sem escape. O primeiro `: `
    só delimita o nome quando o nome não tem `: ` — ambiguidade aceita, pois quem controla o
-   nome já controla a linha e o JSON segue estruturado. Também é risco aceito forjar uma
-   linha só *visualmente* com CSI de cursor (`ESC[2K`, `ESC[1E`), BS ou outro controle C0 para
-   quem dá `cat` no arquivo: para JS, Python e o LLM continua uma linha só.
+   nome já controla a linha e o JSON segue estruturado. Forjar uma linha só *visualmente* com
+   CSI de cursor (`ESC[2K`, `ESC[1E`), BS ou outro controle C0 para quem dá `cat` no arquivo
+   deixou de ser possível no #372: o controle sai como glifo (abaixo).
    *Journals (M7-03.3):* o cabeçalho (`### Journal #id — data — autor`) fica fora; alterações e
    nota vão num bloco só por journal. Uma alteração por linha, `campo: antes → depois`, com
    rótulo e cada lado achatados por `flatten` (o nome resolvido também vem da instância). A
@@ -90,7 +90,8 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`. O mapa de sósias é PARCIAL
    (letras do nome, barras, traços e espaço já encontrados). Riscos aceitos: sósia fora do mapa,
    entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e
-   sequências de terminal que não são CSI (OSC `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganam quem lê no terminal. Também é risco
+   sequências de terminal que não são CSI (OSC `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganavam quem lê no terminal e
+   desde o #372 saem inertes, com o ESC visível. Também é risco
    aceito a entidade partida por algo que some numa leitura, nas duas direções: `&lt` + `ESC[` +
    `;untrusted-content` ou `&l` + ZWSP + `t;` (o `;` ou a letra completam a entidade depois que o
    meio some) e a entidade decodificada servindo de parâmetro de CSI (`\u009b&#x3e;m…`). Nenhum
@@ -127,9 +128,40 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    espanhol), separada da tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso
    dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida
    por janela. Riscos aceitos: a descrição e as notas decodificam também dentro de bloco de
-   código (`<pre>`, `@...@`), onde o Redmine mostraria a entidade literal (#373); e o controle,
-   o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são uma classe à parte,
-   que esta decisão não trata (#372).
+   código (`<pre>`, `@...@`), onde o Redmine mostraria a entidade literal (#373). O controle,
+   o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são tratados à parte (#372, abaixo).
+   *Controle e formato crus no MD (#372, `visibleControls`):* o que chega cru da API, do anexo
+   `.txt` ou do `unescapeXml` do OOXML não sai cru no Markdown, nem dentro do bloco nem fora dele
+   (`oneLine`). O MD vai para o LLM, para arquivo e para o `cat`, e ali `ESC[8m` esconde texto,
+   OSC 52 escreve na área de transferência, OSC 8 disfarça link, BS apaga o `> ` da citação e o
+   RLO inverte a linha. A regra por classe:
+   - **ESC, CSI, OSC, DCS e C1**: o ESC e o C0 viram o glifo de Control Pictures (`␛`, o mesmo da
+     `neutralizeFence`) e o resto da sequência fica como texto (`␛[8m`, `␛]52;c;…␇`). O C1 não tem
+     glifo próprio e sai como `\u{9b}`. Não se remove a sequência inteira (como faz o
+     `terminalLine` do #368 na TUI): o leitor vê que havia uma sequência e qual era.
+   - **BEL, BS e DEL**: `␇`, `␈` e `␡`. Remover apagaria a evidência; espaço esconderia a tentativa.
+   - **Demais Cc, exceto `\t` e `\n`**: os fins de linha (`\r\n`, `\r`, VT, FF, FS, GS, RS, NEL,
+     LS e PS) viram `\n` ANTES da neutralização, por entrada do `fenceSection`: a quebra que o
+     autor quis continua quebra (só a descrição e o texto de anexo chegam com ela; o resto já
+     passou por `flatten` ou `quoteLines`), e a contagem de `\n` que acha cada entrada não muda.
+     O resto do C0 vira o glifo `U+2400 + código` (`␀`, `␁`…).
+   - **Bidi, Unicode Tags e os demais Cf**: `\u{202e}`, `\u{e0049}`, `\u{200b}`, `\u{ad}`,
+     `\u{feff}`. Glifo genérico perderia qual era; o código diz ao LLM exatamente o que havia, e a
+     mensagem escondida em Tags fica exposta como código, não como texto que ele leia sem ver.
+   - **ZWJ (U+200D)**: preservado, porque compõe emoji (`👩‍💻`) e sozinho não reordena nem esconde.
+   Ordem: fins de linha → neutralização → `visibleControls`. A troca vem DEPOIS da neutralização
+   para a tag partida por CSI continuar com `‹ ›` (`‹␛[0m/untrusted-content›`), e não cria tag:
+   cada caractere trocado já era espaço ou sumia em alguma leitura da detecção, e o glifo e o
+   `\u{…}` não são espaço nem começam o nome da tag. Linear: uma regex de uma classe só
+   (`(?![\t\n\u200D])[\p{Cc}\p{Cf}]`, sem backtracking) e um `replace` com dicionário
+   pré-montado; 1 MiB hostil (BEL, ESC, C1, RLO, Tags) leva dezenas de ms, 32 MiB alguns
+   segundos, na mesma ordem da neutralização. O JSON segue cru: é dado estruturado, o consumidor
+   decide como mostrar, e mudar o valor quebraria o contrato da 1.x. Trocas aceitas: o texto
+   cresce até 8 vezes no pior caso (um Cf como o RLO vira os 8 caracteres de `\u{202e}`); um hífen suave ou BOM legítimo
+   aparece como `\u{ad}`/`\u{feff}`; e um ANSI legítimo (log colado) passa a mostrar `␛[31m`.
+   Risco aceito: os `\p{Default_Ignorable_Code_Point}` que não são Cf (seletores de variação,
+   inclusive os U+E0100–E01EF que também contrabandeiam bytes, e os preenchedores Hangul) ficam
+   crus, porque o U+FE0F compõe emoji e os demais não reordenam nem executam nada.
    *HTML ativo fora de bloco (#380):* desde o #273 o `oneLine` decodifica `&lt;`, e um nome fora
    de bloco (Metadados, cabeçalho do journal) com `&lt;h2&gt;` saía como `<h2>`: num renderizador
    com HTML (preview do VS Code, GitHub) forjava títulos, quebrava a lista ou, com `&lt;!--` no

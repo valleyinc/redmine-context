@@ -35,6 +35,7 @@ import {
   listIssues,
   resolveApiKey,
   RedmineForbiddenError,
+  terminalLine,
   terminalMessage,
   type CredentialCascadeOptions,
   type HttpClient,
@@ -44,7 +45,7 @@ import { useEnvFallbackAllowed } from '../instance.js';
 import { ReAuthAbortedError, useAuthGuard } from './use-auth-guard.js';
 import { statusIdFor, type SearchStatusFilter } from './use-issue-search.js';
 
-/** Issue resumida exibida numa linha da lista da home — só os campos usados por `IssueRow`. */
+/** Issue resumida exibida numa linha da lista da home — só os campos usados por `IssueRow`. Texto já limpo para o terminal (#389). */
 export interface MyIssue {
   /** Id numérico da issue (`#id` na linha). */
   id: number;
@@ -116,7 +117,7 @@ function toMyIssue(raw: RedmineIssuePayload): MyIssue | undefined {
   if (typeof subject !== 'string' || typeof statusName !== 'string') {
     return undefined;
   }
-  return { id: raw.id, subject, statusName };
+  return { id: raw.id, subject: terminalLine(subject), statusName: terminalLine(statusName) }; // OSC do Redmine não chega ao terminal (#389)
 }
 
 /** Lê `REDMINE_URL` do ambiente, tratando string vazia como ausente (mesma convenção do doctor). */

@@ -17,6 +17,7 @@ import {
   createHttpClient,
   fetchEnumerations,
   resolveApiKey,
+  terminalLine,
   type CredentialCascadeOptions,
 } from '../../../index.js';
 import { useEnvFallbackAllowed } from '../instance.js';
@@ -94,7 +95,7 @@ export function useStatusOptions(options: UseStatusOptionsOptions = {}): readonl
         setStatuses(
           [...enums.status.entries()]
             .sort(([a], [b]) => a - b)
-            .map(([id, label]) => ({ value: id, label })),
+            .map(([id, label]) => ({ value: id, label: terminalLine(label) })), // nome da instância limpo (#389)
         );
       } catch {
         // Enriquecimento, não dado essencial: sem os status da instância o

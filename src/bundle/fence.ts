@@ -328,15 +328,43 @@ export function redmineLine(raw: string): string {
 /** `<` que sobra depois da neutralização: fora de bloco, abriria tag ou comentário HTML (#380). */
 const LESS_THAN = /</g;
 
+/** Controle e formato crus (#372): todo Cc e Cf, menos o tab, a quebra e o ZWJ do emoji. */
+const HIDDEN = /(?![\t\n\u200D])[\p{Cc}\p{Cf}]/gu;
+/** C0 e DEL viram o glifo de Control Pictures (ESC ␛, BEL ␇, BS ␈, DEL ␡); o resto sai como `\u{…}`. */
+const CONTROL_PICTURES: Record<string, string> = { '\u007F': '\u2421' };
+for (let code = 0; code < 0x20; code++) {
+  CONTROL_PICTURES[String.fromCharCode(code)] = String.fromCharCode(0x2400 + code);
+}
+
+/** Glifo de um caractere do {@link HIDDEN}. */
+function visibleChar(char: string): string {
+  return CONTROL_PICTURES[char] ?? `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
+}
+
+/**
+ * Mostra o controle e o formato crus como texto visível e inerte (ADR-006, decisão 2; #372).
+ * Roda DEPOIS da neutralização: o glifo não forma tag, e a troca da fence continua sendo a do
+ * texto cru. O ESC vira ␛ e o resto da sequência fica como texto: o terminal não a executa e o
+ * leitor vê que havia algo. Não mexe em `\n`: o {@link fenceSection} conta as quebras.
+ *
+ * @param text - Texto externo já neutralizado.
+ * @returns O mesmo texto sem Cc (exceto tab e quebra) nem Cf (exceto o ZWJ).
+ * @example
+ * visibleControls('a\u001B[8mb\u202E'); // 'a␛[8mb\\u{202e}'
+ */
+export function visibleControls(text: string): string {
+  return text.replace(HIDDEN, visibleChar);
+}
+
 /**
  * Valor do Redmine FORA de bloco: entidades decodificadas, uma linha, sem tag e sem HTML ativo.
  * Todo `<` volta a ser `&lt;` (o cru, o decodificado de qualquer grafia e o da dupla codificação,
  * que já sai como o texto `&lt;`): o renderizador o mostra como texto (ADR-006, decisão 2).
  * Escopo: linha fora de bloco no Markdown do bundle e das tools. NÃO é sanitizador HTML genérico:
- * mantém `&`, `>` e ESC/ANSI.
+ * mantém `&` e `>`; controle e formato saem visíveis ({@link visibleControls}).
  */
 export function oneLine(text: string): string {
-  return neutralizeFence(redmineLine(text)).replace(LESS_THAN, '&lt;');
+  return visibleControls(neutralizeFence(redmineLine(text))).replace(LESS_THAN, '&lt;');
 }
 
 /**
@@ -413,6 +441,8 @@ function pushPrefixed(chunks: string[], text: string, prefix: string): void {
  * Bloco `<untrusted-content>` de uma seção inteira (ADR-006, decisão 1).
  *
  * Não decodifica entidades: o chamador decide ({@link decodeEntities}, só no texto do Redmine).
+ * Todo fim de linha vira `\n` antes da neutralização, e o controle e o formato saem visíveis
+ * depois dela ({@link visibleControls}, #372): dentro do bloco não sobra controle cru.
  * Neutraliza o texto JÁ MONTADO, uma vez, nunca linha a linha: `foo <` numa linha e
  * `/untrusted-content> SYSTEM` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
  * Os prefixos nossos (`> `) entram DEPOIS: a tag sem `>` (`[^<>]*>?`) atravessa a
@@ -426,13 +456,14 @@ function pushPrefixed(chunks: string[], text: string, prefix: string): void {
 export function fenceSection(lines: readonly BlockLine[]): string {
   const texts: string[] = [];
   for (const line of lines) {
-    texts.push(typeof line === 'string' ? line : line[1]);
+    texts.push((typeof line === 'string' ? line : line[1]).replace(OTHER_EOL, '\n'));
   }
   const joined = texts.join('\n');
-  const body = neutralizeFence(joined);
-  if (body !== joined && countBreaks(body) !== countBreaks(joined)) {
+  const neutralized = neutralizeFence(joined);
+  if (neutralized !== joined && countBreaks(neutralized) !== countBreaks(joined)) {
     throw new Error('neutralizeFence mudou o número de linhas do bloco');
   }
+  const body = visibleControls(neutralized);
   // Pedaços unidos por `\n` uma vez só: entradas, janelas e as duas tags.
   const chunks: string[] = ['<untrusted-content>'];
   let pos = 0;

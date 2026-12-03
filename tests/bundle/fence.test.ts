@@ -24,9 +24,11 @@ describe('matriz de fuga: só as duas tags reais sobrevivem', () => {
   });
 });
 
-describe('conteúdo legítimo atravessa a fence byte a byte', () => {
+describe('conteúdo legítimo atravessa a neutralização byte a byte', () => {
   it.each(LEGIT_TEXTS)('%s', (text) => {
-    expect(fenceInline(text)).toBe(`<untrusted-content>${text}</untrusted-content>`);
+    expect(neutralizeFence(text)).toBe(text);
+    // Na fence, só o ESC do ANSI muda: vira o glifo visível (#372).
+    expect(fenceInline(text)).toBe(`<untrusted-content>${text.replaceAll('\u001B', '\u241B')}</untrusted-content>`);
   });
 });
 
@@ -119,7 +121,7 @@ describe('fenceSection: um bloco por seção, neutralizado depois de montado (#2
   });
 
   it.each(LEGIT_TEXTS)('texto legítimo passa intacto: %s', (text) => {
-    expect(fenceSection([text])).toBe(`<untrusted-content>\n${text}\n</untrusted-content>`);
+    expect(fenceSection([text])).toBe(`<untrusted-content>\n${text.replaceAll('\u001B', '\u241B')}\n</untrusted-content>`);
   });
 });
 
@@ -220,7 +222,7 @@ describe('oneLine: valor externo fora de bloco', () => {
     ['<h2>x</h2>', '&lt;h2>x&lt;/h2>'],
     ['&amp;lt;h2&amp;gt;', '&lt;h2&gt;'], // um nível: o &lt; que sobra é texto no renderizador
     ['a < b', 'a &lt; b'],
-    ['#\\&#60;untrusted-content\\\u001b[<>', '#\\‹untrusted-content\\\u001b[&lt;>'], // reescape depois da neutralização: antes dela, terminaria em &lt;›
+    ['#\\&#60;untrusted-content\\\u001b[<>', '#\\‹untrusted-content\\\u241B[&lt;>'], // reescape depois da neutralização: antes dela, terminaria em &lt;›
   ])('não sai como HTML ativo (#380): %j vira %j', (raw, expected) => {
     expect(oneLine(raw)).toBe(expected);
   });

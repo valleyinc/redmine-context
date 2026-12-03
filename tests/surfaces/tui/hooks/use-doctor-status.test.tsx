@@ -14,6 +14,7 @@ import {
   type ConnectivityChecker,
   type UseDoctorStatusOptions,
 } from '../../../../src/surfaces/tui/hooks/use-doctor-status.js';
+import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 /**
  * Harness: renderiza cada campo do status em sua PRÓPRIA linha (em vez de uma
@@ -145,6 +146,22 @@ describe('TUI: useDoctorStatus — conectividade (ok/falha)', () => {
       expect(lastFrame()).toContain('connectivity:error');
     });
     expect(lastFrame()).toContain('detail:HTTP 503');
+  });
+
+  it('detalhe de conectividade com sequência de terminal chega limpo (#368)', async () => {
+    const { lastFrame } = render(
+      <Harness
+        options={{
+          env: { REDMINE_URL: 'https://redmine.example' },
+          describeCredentialSource: vi.fn().mockResolvedValue('none'),
+          checkConnectivity: vi.fn().mockRejectedValue(new Error(`falhou ${HOSTILE_FILENAME}`)),
+        }}
+      />,
+    );
+    await vi.waitFor(() => expect(lastFrame()).toContain('connectivity:error'));
+    expect(lastFrame()).toContain('ab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 
   it("conectividade 'error' quando o checker rejeita (erro de rede)", async () => {

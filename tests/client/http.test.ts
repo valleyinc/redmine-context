@@ -9,6 +9,7 @@ import {
   RedmineHttpError,
   type HttpClientOptions,
 } from '../../src/client/index.js';
+import { HOSTILE_REASON as HOSTILE } from '../fixtures/hostile-server-text.js';
 
 const API_KEY = 'super-secret-key-123';
 const BASE_URL = 'https://redmine.example';
@@ -162,6 +163,35 @@ describe('createHttpClient: mapeamento de erros HTTP', () => {
       },
     } as unknown as Response);
     await expect(makeClient().get('/issues/1.json')).rejects.toThrow(/não é JSON válido/i);
+  });
+});
+
+describe('createHttpClient: texto do servidor fora da mensagem de erro (#368)', () => {
+  it('reason phrase hostil não entra na mensagem; o status (nosso) entra', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(null, { status: 422, statusText: HOSTILE }));
+    const err = (await makeClient()
+      .get('/issues/1.json')
+      .catch((e: unknown) => e)) as RedmineHttpError;
+    expect(err.message).toContain('respondeu 422');
+    expect(err.message).not.toContain('Bad');
+    expect(err.message).not.toContain('\u001b');
+  });
+
+  it('trecho do corpo citado pelo JSON.parse não entra na mensagem', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => {
+        throw new SyntaxError(`Unexpected token '<', "${HOSTILE}" is not valid JSON`);
+      },
+    } as unknown as Response);
+    const err = (await makeClient()
+      .get('/issues/1.json')
+      .catch((e: unknown) => e)) as Error;
+    expect(err.message).toMatch(/não é JSON válido/i);
+    expect(err.message).not.toContain('SYSTEM');
+    expect(err.message).not.toContain('\u001b');
   });
 });
 

@@ -28,6 +28,7 @@ import * as core from '../../../src/index.js';
 import type { CoreEvent, IssueBundleResult } from '../../../src/index.js';
 import { run } from '../../../src/surfaces/cli/main.js';
 import { runTui } from '../../../src/surfaces/tui/index.js';
+import { HOSTILE_FILENAME } from '../../fixtures/hostile-server-text.js';
 
 /** Captura stdout/stderr e injeta prompts controláveis. */
 function harness(overrides: Record<string, unknown> = {}) {
@@ -166,6 +167,43 @@ describe('CLI: degradação NO_COLOR / não-TTY / CI (M2-03)', () => {
     const code = await run(['--help'], h.deps);
     expect(code).toBe(0);
     expect(h.stdout()).not.toMatch(/\x1b\[/);
+  });
+});
+
+// #368: nome de anexo, mensagem de erro e aviso do logger podem trazer texto externo;
+// um OSC 52 ou OSC 8 no stderr escreveria na área de transferência ou forjaria um link.
+describe('CLI: stderr sem sequência de terminal (#368)', () => {
+  it('progresso e erro com nome de anexo hostil saem limpos', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(
+      (async function* () {
+        yield { kind: 'progress', stage: 'extract', message: `Extraindo ${HOSTILE_FILENAME}` };
+        throw new Error(`extract: falha no anexo (${HOSTILE_FILENAME})`);
+      })() as AsyncIterable<CoreEvent<IssueBundleResult>>,
+    );
+    const h = harness();
+
+    await run(['issue', '42', '--url', 'https://redmine.example'], h.deps);
+
+    expect(h.stderr()).toContain('Extraindo ab.pdf');
+    expect(h.stderr()).toContain('falha no anexo (ab.pdf)');
+    expect(h.stderr()).not.toContain('\u001b');
+    expect(h.stderr()).not.toContain('\u0007');
+  });
+
+  it('aviso do logger com nome de anexo hostil sai limpo', async () => {
+    vi.mocked(core.resolveApiKey).mockImplementation(async (_url, options) => {
+      options?.logger?.warn(`aviso sobre ${HOSTILE_FILENAME}`);
+      return 'key';
+    });
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(bundleStream('MD'));
+    const h = harness();
+
+    await run(['issue', '42', '--url', 'https://redmine.example'], h.deps);
+
+    expect(h.stderr()).toContain('aviso sobre ab.pdf');
+    expect(h.stderr()).not.toContain('\u001b');
+    expect(h.stderr()).not.toContain('\u0007');
   });
 });
 
@@ -438,6 +476,22 @@ describe('CLI: comando login', () => {
     );
     expect(set).toHaveBeenCalledWith('https://redmine.example', 'K');
     expect(h.stderr()).toContain('Credencial salva');
+  });
+
+  it('aviso do logger da cascata com nome hostil sai limpo no stderr (#368)', async () => {
+    vi.mocked(core.createCredentialCascade).mockImplementation((options) => {
+      options?.logger?.warn(`keychain indisponível: ${HOSTILE_FILENAME}`);
+      return { set: vi.fn().mockResolvedValue(undefined), get: vi.fn(), delete: vi.fn() } as unknown as ReturnType<
+        typeof core.createCredentialCascade
+      >;
+    });
+    const h = harness({ prompt: vi.fn(), promptPassword: vi.fn() });
+
+    await run(['login', '--url', 'https://x', '--api-key', 'ABC'], h.deps);
+
+    expect(h.stderr()).toContain('keychain indisponível: ab.pdf');
+    expect(h.stderr()).not.toContain('\u001b');
+    expect(h.stderr()).not.toContain('\u0007');
   });
 
   it('--api-key salva diretamente sem pedir senha', async () => {

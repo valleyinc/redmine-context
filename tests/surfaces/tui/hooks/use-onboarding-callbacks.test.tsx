@@ -25,6 +25,7 @@ import * as core from '../../../../src/index.js';
 import { RedmineAuthError, type SettingsStore } from '../../../../src/index.js';
 import { useOnboardingCallbacks } from '../../../../src/surfaces/tui/hooks/use-onboarding-callbacks.js';
 import type { OnboardingLoginOutcome } from '../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
+import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 // Settings em memória (#187): isola do arquivo real — o onboarding persiste a
 // instância no sucesso; sem esta injeção o hook usaria `defaultSettingsStore()`.
@@ -143,6 +144,19 @@ describe('useOnboardingCallbacks: login por senha — erro de rede/TLS', () => {
     await vi.waitFor(() => expect(lastFrame()).toContain('"kind":"network-error"'));
     expect(lastFrame()).toContain('ENOTFOUND');
     expect(lastFrame()).not.toContain(PASSWORD);
+  });
+});
+
+describe('useOnboardingCallbacks: mensagem de erro limpa para o terminal (#368)', () => {
+  it('erro de rede com sequência de terminal vira outcome sem controle', async () => {
+    vi.mocked(core.loginWithPassword).mockRejectedValue(new Error(`Falha de rede: ${HOSTILE_FILENAME}`));
+
+    const { lastFrame } = render(<Harness trigger="login" />);
+
+    await vi.waitFor(() => expect(lastFrame()).toContain('"kind":"network-error"'));
+    expect(lastFrame()).toContain('ab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 });
 

@@ -278,7 +278,8 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
           await sleep(backoffDelay(attempt, baseDelayMs));
           continue;
         }
-        const message = `GET ${safeUrl} respondeu ${response.status} ${redact(response.statusText)}`;
+        // Só o status (número): o reason phrase é texto livre do servidor e iria cru ao LLM e ao terminal (#368).
+        const message = `GET ${safeUrl} respondeu ${response.status}`;
         const error: RedmineHttpError = httpErrorFor(message, response.status, safeUrl);
         throw error;
       }
@@ -292,9 +293,9 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
       const { response, safeUrl } = await requestWithRetry(path, params, 'application/json');
       try {
         return (await response.json()) as unknown;
-      } catch (cause) {
-        const reason = cause instanceof Error ? cause.message : String(cause);
-        throw new Error(`Resposta de ${safeUrl} não é JSON válido: ${redact(reason)}`);
+      } catch {
+        // Sem o motivo do JSON.parse: ele cita um trecho do corpo, texto do servidor (#368).
+        throw new Error(`Resposta de ${safeUrl} não é JSON válido (HTTP ${response.status}).`);
       }
     },
 

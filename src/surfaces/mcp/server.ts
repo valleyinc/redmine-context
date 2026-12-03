@@ -93,9 +93,27 @@ function parseInsecure(env: NodeJS.ProcessEnv): boolean {
   return raw !== undefined && /^(1|true)$/i.test(raw.trim());
 }
 
-/** Extrai uma mensagem legível de um erro desconhecido. */
+/** Status 4xx cuja ação não é conferir os argumentos: esperar e tentar de novo. */
+const RETRY_LATER_MESSAGES: Partial<Record<number, string>> = {
+  408: 'O Redmine encerrou a requisição por tempo esgotado (HTTP 408). Aguarde um pouco e tente de novo.',
+  429: 'O Redmine limitou as requisições (HTTP 429). Aguarde um pouco e tente de novo.',
+};
+
+/**
+ * Mensagem do `isError` de qualquer tool para erro sem texto orientado (#368).
+ * HTTP vira texto nosso (status, tipo, o que fazer); o resto sai em uma linha pelo `oneLine`,
+ * porque a mensagem pode citar texto externo e o `isError` vai ao LLM fora de bloco.
+ */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof core.RedmineHttpError) {
+    return (
+      RETRY_LATER_MESSAGES[error.status] ??
+      (error.status >= 500
+        ? `O Redmine respondeu HTTP ${error.status} (erro no servidor). Tente de novo em instantes; se persistir, avise o administrador da instância.`
+        : `O Redmine recusou a requisição (HTTP ${error.status}). Confira os argumentos da tool e a instância em REDMINE_URL.`)
+    );
+  }
+  return oneLine(error instanceof Error ? error.message : String(error));
 }
 
 /** Monta um `CallToolResult` de erro (isError) com uma única mensagem de texto. */
@@ -111,7 +129,7 @@ function textResult(content: string): CallToolResult {
 /**
  * Traduz um erro da operação em uma mensagem MCP clara e tipada.
  *
- * 403/404/401 recebem texto orientado; os demais propagam a mensagem original.
+ * 403/404/401 recebem texto orientado; os demais passam pelo {@link messageOf}.
  * Nenhum resultado é cacheado aqui — o erro é sempre recomputado por chamada.
  *
  * @param error - Erro capturado durante o fetch/bundle.
@@ -369,7 +387,7 @@ export function createGetLastHandler(
  * Traduz erros da extração de anexo em mensagens claras e tipadas.
  *
  * 404/403/401 do Redmine e o {@link core.AttachmentNotFoundError} recebem texto
- * orientado; os demais propagam a mensagem original. Nenhum resultado é cacheado
+ * orientado; os demais passam pelo {@link messageOf}. Nenhum resultado é cacheado
  * aqui — o erro é sempre recomputado por chamada (sem cache indevido).
  *
  * @param error - Erro capturado durante o fetch/extração.
@@ -516,7 +534,11 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
   return server;
 }
 
-/** Constrói as dependências default apontando para o core e o processo reais. */
+/**
+ * Constrói as dependências default apontando para o core e o processo reais.
+ * O log vai SEMPRE ao stderr (o stdout pertence ao protocolo stdio) e passa pelo
+ * `terminalLine`: nome de anexo e mensagem de erro podem trazer sequência de terminal (#368).
+ */
 export function defaultMcpDeps(): McpServerDeps {
   return {
     fetchIssueBundle: core.fetchIssueBundle,
@@ -528,8 +550,7 @@ export function defaultMcpDeps(): McpServerDeps {
     settings: core.defaultSettingsStore(),
     toolVersion: core.TOOL_VERSION,
     insecure: parseInsecure(process.env),
-    // Diagnóstico SEMPRE em stderr: o stdout pertence ao protocolo stdio.
-    log: (message: string) => void process.stderr.write(`${message}\n`),
+    log: (message: string) => void process.stderr.write(`${core.terminalLine(message)}\n`),
   };
 }
 

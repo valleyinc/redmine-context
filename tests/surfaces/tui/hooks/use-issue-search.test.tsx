@@ -45,6 +45,7 @@ import {
   type UseIssueSearchOptions,
 } from '../../../../src/surfaces/tui/hooks/use-issue-search.js';
 import { InstanceProvider } from '../../../../src/surfaces/tui/instance.js';
+import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 const BASE_URL = 'https://redmine.example';
 const API_KEY = 'super-secret-api-key-should-never-leak';
@@ -289,6 +290,18 @@ describe('useIssueSearch: erro de rede', () => {
     setQuery('bug');
     await vi.waitFor(() => expect(lastFrame()).toContain('status:error-network'));
     expect(lastFrame()).toContain('message:network unreachable');
+  });
+
+  it('mensagem de erro com sequência de terminal chega limpa ao estado (#368)', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
+    vi.mocked(core.fetchIssueSearch).mockRejectedValue(new Error(`falhou ${HOSTILE_FILENAME}`));
+
+    const { lastFrame } = render(<Harness />);
+    setQuery('bug');
+    await vi.waitFor(() => expect(lastFrame()).toContain('status:error-network'));
+    expect(lastFrame()).toContain('ab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 
   it('sem credencial resolvida pela cascata: "error-network" sem chamar fetchIssueSearch', async () => {

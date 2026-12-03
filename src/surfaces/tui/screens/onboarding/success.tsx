@@ -18,6 +18,7 @@
 import { Box, Text, useInput } from 'ink';
 import { useCallback, useRef } from 'react';
 
+import { terminalLine } from '../../../../index.js';
 import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
@@ -54,12 +55,12 @@ export function OnboardingSuccessScreen() {
       </Text>
       <Box marginTop={1}>
         <Text color={theme.primary}>
-          {symbols.tick} Bem-vindo{user !== undefined ? `, ${user.name}` : ''}!
+          {symbols.tick} Bem-vindo{user !== undefined ? `, ${terminalLine(user.name)}` : ''}!
         </Text>
       </Box>
       {user !== undefined ? (
         <Box>
-          <Text color={theme.muted}>Usuário: {user.login}</Text>
+          <Text color={theme.muted}>Usuário: {terminalLine(user.login)}</Text>
         </Box>
       ) : null}
       <Box marginTop={1}>

@@ -54,7 +54,7 @@ import { useNavigation } from '../navigation.js';
 import { statusColor, statusFilterColor } from '../status-color.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
-import type { SearchListItem } from '../../../index.js';
+import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
 import { useHomeSelection } from './home-selection.js';
 
@@ -459,7 +459,7 @@ export function HomeScreen() {
             <Box marginTop={1} flexDirection="column">
               {searchState.degraded ? (
                 <Text color={theme.warning}>
-                  {symbols.warning} {searchState.warnings.join(' ')}
+                  {symbols.warning} {terminalLine(searchState.warnings.join(' '))}
                 </Text>
               ) : null}
               {/* Renderiza os itens ESTRUTURADOS, não o Markdown do bundle: o

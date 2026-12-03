@@ -50,6 +50,7 @@ import {
   type UseIssueDetailOptions,
 } from '../../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import { InstanceProvider } from '../../../../src/surfaces/tui/instance.js';
+import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 const BASE_URL = 'https://redmine.example';
 const API_KEY = 'super-secret-api-key-should-never-leak';
@@ -181,6 +182,18 @@ describe('useIssueDetail: erro de rede', () => {
       expect(lastFrame()).toContain('status:error-network');
     });
     expect(lastFrame()).toContain('message:network unreachable');
+  });
+
+  it('mensagem de erro com sequência de terminal chega limpa ao estado (#368)', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
+    vi.mocked(core.createHttpClient).mockReturnValue(FAKE_HTTP_CLIENT);
+    vi.mocked(core.getIssue).mockRejectedValue(new Error(`falhou ${HOSTILE_FILENAME}`));
+
+    const { lastFrame } = render(<Harness issueId={42} options={{ env: { REDMINE_URL: BASE_URL } }} />);
+    await vi.waitFor(() => expect(lastFrame()).toContain('status:error-network'));
+    expect(lastFrame()).toContain('ab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 
   it('sem REDMINE_URL configurada: "error-network" sem chamar resolveApiKey/getIssue', async () => {

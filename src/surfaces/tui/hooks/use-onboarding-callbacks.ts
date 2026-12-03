@@ -24,6 +24,7 @@ import {
   loginWithPassword,
   validateApiKey,
   RedmineAuthError,
+  terminalMessage,
   type SettingsStore,
 } from '../../../index.js';
 import type {
@@ -40,11 +41,6 @@ import type {
 function isInsecureEnvSet(env: NodeJS.ProcessEnv): boolean {
   const raw = env.REDMINE_INSECURE;
   return raw !== undefined && /^(1|true)$/i.test(raw.trim());
-}
-
-/** Extrai uma mensagem segura de uma falha desconhecida — o core já redige segredos antes de lançar. */
-function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
 }
 
 /**
@@ -99,9 +95,9 @@ export function useOnboardingCallbacks(
       return { kind: 'success', user: result.user };
     } catch (cause) {
       if (cause instanceof RedmineAuthError) {
-        return { kind: 'auth-error', message: cause.message };
+        return { kind: 'auth-error', message: terminalMessage(cause) };
       }
-      return { kind: 'network-error', message: messageOf(cause) };
+      return { kind: 'network-error', message: terminalMessage(cause) };
     }
   };
 
@@ -117,9 +113,9 @@ export function useOnboardingCallbacks(
       return { kind: 'success', user: result.user };
     } catch (cause) {
       if (cause instanceof RedmineAuthError) {
-        return { kind: 'auth-error', message: cause.message };
+        return { kind: 'auth-error', message: terminalMessage(cause) };
       }
-      return { kind: 'network-error', message: messageOf(cause) };
+      return { kind: 'network-error', message: terminalMessage(cause) };
     }
   };
 

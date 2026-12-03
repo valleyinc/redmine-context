@@ -27,11 +27,6 @@ export const EXIT = {
   NOT_FOUND: 4,
 } as const;
 
-/** Extrai uma mensagem legível de um erro desconhecido. */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * Mapeia um erro para o exit code do CLI.
  *
@@ -109,10 +104,10 @@ async function resolveInstanceAndKey(
       // só credencial pinada à instância (keychain/arquivo). URL de --url/env é
       // confiável (mesma invocação), então mantém o fallback de ambiente.
       allowEnvFallback: resolved.origin !== 'config',
-      logger: { warn: (message) => deps.stderr(`${message}\n`) },
+      logger: { warn: (message) => deps.stderr(`${core.terminalLine(message)}\n`) },
     });
   } catch (error) {
-    deps.stderr(`${messageOf(error)}\n`);
+    deps.stderr(`${core.terminalMessage(error)}\n`);
     return exitCodeForError(error);
   }
   if (apiKey === undefined) {
@@ -160,7 +155,7 @@ export async function runIssue(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
       extractAttachments,
     })) {
       if (event.kind === 'progress') {
-        deps.stderr(`... ${event.message}\n`);
+        deps.stderr(`... ${core.terminalLine(event.message)}\n`);
       } else {
         content = event.value.content;
       }
@@ -181,7 +176,7 @@ export async function runIssue(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
     }
     return 0;
   } catch (error) {
-    deps.stderr(`${messageOf(error)}\n`);
+    deps.stderr(`${core.terminalMessage(error)}\n`);
     return exitCodeForError(error);
   }
 }
@@ -250,7 +245,7 @@ export async function runLast(parsed: ParsedArgs, deps: RunDeps): Promise<number
       extractAttachments,
     })) {
       if (event.kind === 'progress') {
-        deps.stderr(`... ${event.message}\n`);
+        deps.stderr(`... ${core.terminalLine(event.message)}\n`);
       } else {
         content = event.value.content;
       }
@@ -262,7 +257,7 @@ export async function runLast(parsed: ParsedArgs, deps: RunDeps): Promise<number
     deps.stdout(content);
     return 0;
   } catch (error) {
-    deps.stderr(`${messageOf(error)}\n`);
+    deps.stderr(`${core.terminalMessage(error)}\n`);
     return exitCodeForError(error);
   }
 }
@@ -315,7 +310,7 @@ async function resolveKeyInteractively(baseUrl: string, insecure: boolean, deps:
     return result.apiKey;
   } catch (error) {
     if (error instanceof core.RedmineAuthError) {
-      deps.stderr(`${messageOf(error)}\n`);
+      deps.stderr(`${core.terminalMessage(error)}\n`);
       deps.stderr('Cole sua api_key para concluir o login (conta com 2FA ou senha inválida):\n');
       const pasted = (await deps.promptPassword('api_key: ')).trim();
       if (pasted.length === 0) {
@@ -368,7 +363,7 @@ export async function runLogin(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
     await core
       .createCredentialCascade({
         env: deps.env,
-        logger: { warn: (message) => deps.stderr(`${message}\n`) },
+        logger: { warn: (message) => deps.stderr(`${core.terminalLine(message)}\n`) },
       })
       .set(baseUrl, apiKey);
     // Persiste a instância (#187) para que TUI/CLI/MCP não dependam de REDMINE_URL.
@@ -376,12 +371,12 @@ export async function runLogin(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
     try {
       await deps.settings?.setInstanceUrl(baseUrl);
     } catch (error) {
-      deps.stderr(`aviso: não foi possível salvar a instância padrão: ${messageOf(error)}\n`);
+      deps.stderr(`aviso: não foi possível salvar a instância padrão: ${core.terminalMessage(error)}\n`);
     }
     deps.stderr(`Credencial salva para ${baseUrl}.\n`);
     return 0;
   } catch (error) {
-    deps.stderr(`${messageOf(error)}\n`);
+    deps.stderr(`${core.terminalMessage(error)}\n`);
     return exitCodeForError(error);
   }
 }

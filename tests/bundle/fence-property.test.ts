@@ -32,6 +32,11 @@ const ANY_EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
 /** Início de tag, fechamento ou comentário HTML: fora de bloco, o renderizador o tornaria ativo (#380). */
 const ACTIVE_HTML = /</; // o oneLine reescapa todo < (#380): qualquer < que sobre fora do bloco é fuga, inclusive <? e < solto
 
+/** Cc (exceto tab e LF) ou Cf (exceto o ZWJ do emoji) cru: o que o MD não carrega desde o #372. */
+const RAW_CONTROL = /(?![\t\n\u200D])[\p{Cc}\p{Cf}]/u;
+/** Controle de cada classe: C0, BEL, BS, DEL, CSI e OSC de 7 e 8 bits, fins de linha, bidi, invisíveis e Tags. */
+const CONTROLS = 'a\u0000\u0007\b\u007F\u001B[8m\u001B]52;c;ZXZpbA==\u0007\u009B2K\u009D8;;x\u009C\r\n\v\f\u001C\u0085\u2028\u202E\u2066\u200B\u00AD\uFEFF\u{E0049}\u{E0067} 👩\u200D💻\tb';
+
 /** Linha fora de bloco: exata, ou casada por um padrão ancorado e trocada pela máscara. */
 interface Allowlist {
   lines: ReadonlySet<string>;
@@ -602,5 +607,9 @@ describe('limites conhecidos fora do bloco', () => {
     expect(md).toContain(`- **${t('field.project')}:** &lt;!--\n`);
   });
 
-  it.todo('A5: Unicode Tags e bidi, crus ou via &#8238;, em nomes fora do bloco; #372 e #282');
+  it.each(SURFACES)('A5: Cc, C1, bidi e Unicode Tags crus em todos os campos saem visíveis, dentro e fora do bloco (#372): $name', async (surface) => {
+    const md = await surface.render({ payloads: [CONTROLS], hostileField: ALL_FIELDS, names: [] });
+    expect(md).not.toMatch(RAW_CONTROL);
+    expect(md).toContain('\u241B[8m');
+  });
 });

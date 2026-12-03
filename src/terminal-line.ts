@@ -7,14 +7,16 @@
  * apaga a linha) e os caracteres invisíveis (bidi, Unicode Tags).
  */
 
-const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])[^\u0007\u001B\u009C]*(?:\u0007|\u001B\\|\u009C)?/g; // OSC, DCS, PM, APC e SOS até BEL ou ST (ou até o fim)
+const FORMAT = /(?!\u200D)\p{Cf}/gu; // bidi, Tags, zero-width; sai primeiro e o ZWJ fica para o emoji
+const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])(?:[^\u0007\u001B\u009C]|\u001B(?!\\))*(?:\u0007|\u001B\\|\u009C)?/g; // OSC, DCS, PM, APC, SOS
 const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
-const FORMAT = /(?!‍)\p{Cf}/gu; // bidi, Tags, zero-width; o ZWJ fica para o emoji composto
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
 const SPACES = /\s+/g; // colapsa numa linha só
 
 /**
- * Remove sequências de terminal e invisíveis, troca controle por espaço e colapsa os espaços.
+ * Remove invisíveis e sequências de terminal, troca controle por espaço e colapsa os espaços.
+ * Os invisíveis saem primeiro: entre o ESC e o resto, desmontariam a sequência e a deixariam visível.
+ * A sequência vai do introdutor até BEL ou ST (um ESC dentro dela não a encerra); sem terminador, até o fim.
  *
  * @param text - Texto que pode vir de fora (servidor, nome de arquivo, mensagem de erro).
  * @returns Uma linha sem controle, pronta para o terminal.
@@ -23,10 +25,15 @@ const SPACES = /\s+/g; // colapsa numa linha só
  */
 export function terminalLine(text: string): string {
   return text
+    .replace(FORMAT, '')
     .replace(STRING_SEQUENCE, '')
     .replace(CSI, '')
-    .replace(FORMAT, '')
     .replace(CONTROL, ' ')
     .replace(SPACES, ' ')
     .trim();
+}
+
+/** Mensagem de um erro desconhecido ({@link terminalLine} sobre a message, ou String do valor). */
+export function terminalMessage(cause: unknown): string {
+  return terminalLine(cause instanceof Error ? cause.message : String(cause));
 }

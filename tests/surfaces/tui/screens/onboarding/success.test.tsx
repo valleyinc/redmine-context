@@ -28,6 +28,7 @@ import {
 import { OnboardingSuccessScreen } from '../../../../../src/surfaces/tui/screens/onboarding/success.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
 import { press } from '../../helpers/keys.js';
+import { HOSTILE_FILENAME } from '../../../../fixtures/hostile-server-text.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -73,6 +74,15 @@ describe('TUI: OnboardingSuccessScreen', () => {
     });
     expect(lastFrame()).toContain('alice');
     expect(lastFrame()).toContain('sucesso');
+  });
+
+  it('nome e login do servidor com sequência de terminal aparecem limpos (#368)', async () => {
+    const user: OnboardingUser = { id: 42, login: `al${HOSTILE_FILENAME}`, name: `Alice ${HOSTILE_FILENAME}` };
+    const { lastFrame } = render(<SuccessHarness user={user} />);
+    await vi.waitFor(() => expect(lastFrame()).toContain('Alice ab.pdf'));
+    expect(lastFrame()).toContain('alab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 
   it('não quebra quando não há user (defensivo)', () => {

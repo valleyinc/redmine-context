@@ -478,6 +478,22 @@ describe('CLI: comando login', () => {
     expect(h.stderr()).toContain('Credencial salva');
   });
 
+  it('aviso do logger da cascata com nome hostil sai limpo no stderr (#368)', async () => {
+    vi.mocked(core.createCredentialCascade).mockImplementation((options) => {
+      options?.logger?.warn(`keychain indisponível: ${HOSTILE_FILENAME}`);
+      return { set: vi.fn().mockResolvedValue(undefined), get: vi.fn(), delete: vi.fn() } as unknown as ReturnType<
+        typeof core.createCredentialCascade
+      >;
+    });
+    const h = harness({ prompt: vi.fn(), promptPassword: vi.fn() });
+
+    await run(['login', '--url', 'https://x', '--api-key', 'ABC'], h.deps);
+
+    expect(h.stderr()).toContain('keychain indisponível: ab.pdf');
+    expect(h.stderr()).not.toContain('\u001b');
+    expect(h.stderr()).not.toContain('\u0007');
+  });
+
   it('--api-key salva diretamente sem pedir senha', async () => {
     const set = cascadeMock();
     const promptPassword = vi.fn();

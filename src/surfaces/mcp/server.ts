@@ -534,7 +534,11 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
   return server;
 }
 
-/** Constrói as dependências default apontando para o core e o processo reais. */
+/**
+ * Constrói as dependências default apontando para o core e o processo reais.
+ * O log vai SEMPRE ao stderr (o stdout pertence ao protocolo stdio) e passa pelo
+ * `terminalLine`: nome de anexo e mensagem de erro podem trazer sequência de terminal (#368).
+ */
 export function defaultMcpDeps(): McpServerDeps {
   return {
     fetchIssueBundle: core.fetchIssueBundle,
@@ -546,8 +550,7 @@ export function defaultMcpDeps(): McpServerDeps {
     settings: core.defaultSettingsStore(),
     toolVersion: core.TOOL_VERSION,
     insecure: parseInsecure(process.env),
-    // Diagnóstico SEMPRE em stderr: o stdout pertence ao protocolo stdio.
-    log: (message: string) => void process.stderr.write(`${core.terminalLine(message)}\n`), // nome de anexo e erro podem trazer sequência de terminal (#368)
+    log: (message: string) => void process.stderr.write(`${core.terminalLine(message)}\n`),
   };
 }
 

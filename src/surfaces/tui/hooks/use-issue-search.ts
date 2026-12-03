@@ -34,7 +34,7 @@ import {
   fetchIssueSearch,
   resolveApiKey,
   RedmineForbiddenError,
-  terminalLine,
+  terminalMessage,
   type CredentialCascadeOptions,
   type SearchListItem,
 } from '../../../index.js';
@@ -243,7 +243,7 @@ export function useIssueSearch(
           });
           return;
         }
-        const message = terminalLine(cause instanceof Error ? cause.message : String(cause));
+        const message = terminalMessage(cause);
         setState({ status: 'error-network', message });
       }
     })();

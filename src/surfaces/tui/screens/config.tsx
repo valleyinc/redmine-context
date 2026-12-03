@@ -15,7 +15,7 @@
 import { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 
-import { createCredentialCascade, describeCredentialSource, terminalLine } from '../../../index.js';
+import { createCredentialCascade, describeCredentialSource, terminalMessage } from '../../../index.js';
 import { useDoctorStatus } from '../hooks/use-doctor-status.js';
 import { useInstance } from '../instance.js';
 import { useNavigation } from '../navigation.js';
@@ -61,7 +61,7 @@ export function ConfigScreen() {
         setEnvStillPresent(remaining === 'env');
         setLogoutState('done');
       } catch (cause) {
-        setErrorMessage(terminalLine(cause instanceof Error ? cause.message : String(cause)));
+        setErrorMessage(terminalMessage(cause));
         setLogoutState('error');
       }
     })();

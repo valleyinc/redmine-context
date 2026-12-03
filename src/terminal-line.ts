@@ -1,0 +1,32 @@
+/**
+ * Texto externo (mensagem de erro, nome de anexo, aviso) numa linha segura para o terminal (#368).
+ *
+ * Fica fora das pastas restritas pela fronteira do ADR-005 e sai pelo index: TUI, CLI e o log
+ * do MCP importam o mesmo helper. Não é o `oneLine`: no terminal `<` e `>` são só texto, e o
+ * perigo são as sequências (OSC 52 escreve na área de transferência, OSC 8 forja link, CSI
+ * apaga a linha) e os caracteres invisíveis (bidi, Unicode Tags).
+ */
+
+const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])[^\u0007\u001B\u009C]*(?:\u0007|\u001B\\|\u009C)?/g; // OSC, DCS, PM, APC e SOS até BEL ou ST (ou até o fim)
+const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
+const FORMAT = /(?!‍)\p{Cf}/gu; // bidi, Tags, zero-width; o ZWJ fica para o emoji composto
+const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
+const SPACES = /\s+/g; // colapsa numa linha só
+
+/**
+ * Remove sequências de terminal e invisíveis, troca controle por espaço e colapsa os espaços.
+ *
+ * @param text - Texto que pode vir de fora (servidor, nome de arquivo, mensagem de erro).
+ * @returns Uma linha sem controle, pronta para o terminal.
+ * @example
+ * terminalLine('a\u001b]52;c;ZXZpbA==\u0007b.pdf'); // 'ab.pdf'
+ */
+export function terminalLine(text: string): string {
+  return text
+    .replace(STRING_SEQUENCE, '')
+    .replace(CSI, '')
+    .replace(FORMAT, '')
+    .replace(CONTROL, ' ')
+    .replace(SPACES, ' ')
+    .trim();
+}

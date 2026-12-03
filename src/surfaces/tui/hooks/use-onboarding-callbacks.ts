@@ -24,6 +24,7 @@ import {
   loginWithPassword,
   validateApiKey,
   RedmineAuthError,
+  terminalLine,
   type SettingsStore,
 } from '../../../index.js';
 import type {
@@ -44,7 +45,7 @@ function isInsecureEnvSet(env: NodeJS.ProcessEnv): boolean {
 
 /** Extrai uma mensagem segura de uma falha desconhecida — o core já redige segredos antes de lançar. */
 function messageOf(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+  return terminalLine(cause instanceof Error ? cause.message : String(cause));
 }
 
 /**

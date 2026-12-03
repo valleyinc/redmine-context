@@ -31,7 +31,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { useCallback, useState } from 'react';
 
-import { buildJsonBundle, buildMarkdownBundle, TOOL_VERSION, type Issue } from '../../../index.js';
+import { buildJsonBundle, buildMarkdownBundle, terminalLine, TOOL_VERSION, type Issue } from '../../../index.js';
 
 /** Formato escolhido na tela: os dois formatos do core, ou ambos de uma vez. */
 export type ExportFormat = 'md' | 'json' | 'both';
@@ -136,7 +136,7 @@ export function useExportBundle(
         }
         setState({ status: 'success', files });
       } catch (cause) {
-        const message = cause instanceof Error ? cause.message : String(cause);
+        const message = terminalLine(cause instanceof Error ? cause.message : String(cause));
         setState({ status: 'error', message });
       }
     },

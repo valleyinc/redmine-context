@@ -34,6 +34,7 @@ import {
   useExportBundle,
   type UseExportBundleOptions,
 } from '../../../../src/surfaces/tui/hooks/use-export-bundle.js';
+import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 const ISSUE: Issue = {
   id: 77,
@@ -195,6 +196,20 @@ describe('useExportBundle: erro de escrita', () => {
 
     await vi.waitFor(() => expect(lastFrame()).toContain('status:error'));
     expect(lastFrame()).toContain('no such file or directory');
+  });
+
+  it('mensagem de erro com sequência de terminal chega limpa ao estado (#368)', async () => {
+    vi.mocked(writeFile).mockRejectedValue(new Error(`EACCES: ${HOSTILE_FILENAME}`));
+    const { lastFrame } = render(<Harness issue={ISSUE} />);
+
+    const runExport = (globalThis as { __runExport?: (format: string, dest: string) => Promise<void> })
+      .__runExport;
+    await runExport?.('md', '/tmp/export-dest');
+
+    await vi.waitFor(() => expect(lastFrame()).toContain('status:error'));
+    expect(lastFrame()).toContain('ab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 
   it('reset() volta o estado para "idle" após um erro', async () => {

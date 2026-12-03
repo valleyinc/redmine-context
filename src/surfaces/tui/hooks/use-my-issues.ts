@@ -35,6 +35,7 @@ import {
   listIssues,
   resolveApiKey,
   RedmineForbiddenError,
+  terminalLine,
   type CredentialCascadeOptions,
   type HttpClient,
   type RedmineIssuePayload,
@@ -215,7 +216,7 @@ export function useMyIssues(options: UseMyIssuesOptions = {}): UseMyIssuesResult
           });
           return;
         }
-        const message = cause instanceof Error ? cause.message : String(cause);
+        const message = terminalLine(cause instanceof Error ? cause.message : String(cause));
         setState({ status: 'error-network', message });
       }
     })();

@@ -132,6 +132,9 @@ export {
   type JsonBundleSource,
 } from './bundle/index.js';
 
+// Texto externo numa linha segura para o terminal: TUI, stderr da CLI e log do MCP (#368).
+export { terminalLine } from './terminal-line.js';
+
 // Semântica dos journal details (rótulos legíveis + ids resolvidos) — UMA fonte
 // de verdade para o bundle Markdown e para a tela de detalhe da TUI, que antes
 // mostrava os ids crus (`status_id: 12 → 7`). Cada superfície aplica sua própria

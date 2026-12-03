@@ -54,7 +54,7 @@ import { useNavigation } from '../navigation.js';
 import { statusColor, statusFilterColor } from '../status-color.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
-import { oneLine, type SearchListItem } from '../../../index.js';
+import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
 import { useHomeSelection } from './home-selection.js';
 
@@ -77,10 +77,6 @@ const EMPTY_ISSUES: MyIssue[] = [];
 const LIST_OVERHEAD_ROWS = 9;
 /** Piso da janela da lista (terminais muito baixos). */
 const LIST_MIN_HEIGHT = 5;
-
-/** CSI inteira (some) e todo controle Cc (vira espaço): o aviso da busca cita erro do servidor (#368). */
-const TERMINAL_CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g;
-const TERMINAL_CONTROL = /\p{Cc}/gu;
 
 /**
  * Espaço fixo ocupado pela linha FORA do subject (M2-16, #39): ponteiro (2),
@@ -463,8 +459,7 @@ export function HomeScreen() {
             <Box marginTop={1} flexDirection="column">
               {searchState.degraded ? (
                 <Text color={theme.warning}>
-                  {symbols.warning}{' '}
-                  {oneLine(searchState.warnings.join(' ').replace(TERMINAL_CSI, '').replace(TERMINAL_CONTROL, ' '))}
+                  {symbols.warning} {terminalLine(searchState.warnings.join(' '))}
                 </Text>
               ) : null}
               {/* Renderiza os itens ESTRUTURADOS, não o Markdown do bundle: o

@@ -19,7 +19,7 @@
  */
 import { useEffect, useState } from 'react';
 
-import { describeCredentialSource, TOOL_NAME, TOOL_VERSION, type CredentialSourceKind } from '../../../index.js';
+import { describeCredentialSource, terminalLine, TOOL_NAME, TOOL_VERSION, type CredentialSourceKind } from '../../../index.js';
 
 /** Resultado do teste leve de conectividade. */
 export type ConnectivityStatus = 'checking' | 'ok' | 'error' | 'skipped';
@@ -96,7 +96,7 @@ const defaultCheckConnectivity: ConnectivityChecker = async (instanceUrl, timeou
     }
     return { ok: true };
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
+    const reason = terminalLine(cause instanceof Error ? cause.message : String(cause));
     return { ok: false, detail: reason };
   } finally {
     clearTimeout(timer);
@@ -169,7 +169,7 @@ export function useDoctorStatus(options: UseDoctorStatusOptions = {}): DoctorSta
       (cause: unknown) => {
         if (cancelled) return;
         setConnectivity('error');
-        setConnectivityDetail(cause instanceof Error ? cause.message : String(cause));
+        setConnectivityDetail(terminalLine(cause instanceof Error ? cause.message : String(cause)));
       },
     );
 

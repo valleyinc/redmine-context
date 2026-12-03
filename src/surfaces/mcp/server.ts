@@ -93,6 +93,12 @@ function parseInsecure(env: NodeJS.ProcessEnv): boolean {
   return raw !== undefined && /^(1|true)$/i.test(raw.trim());
 }
 
+/** Status 4xx cuja ação não é conferir os argumentos: esperar e tentar de novo. */
+const RETRY_LATER_MESSAGES: Partial<Record<number, string>> = {
+  408: 'O Redmine encerrou a requisição por tempo esgotado (HTTP 408). Aguarde um pouco e tente de novo.',
+  429: 'O Redmine limitou as requisições (HTTP 429). Aguarde um pouco e tente de novo.',
+};
+
 /**
  * Mensagem do `isError` de qualquer tool para erro sem texto orientado (#368).
  * HTTP vira texto nosso (status, tipo, o que fazer); o resto sai em uma linha pelo `oneLine`,
@@ -100,9 +106,12 @@ function parseInsecure(env: NodeJS.ProcessEnv): boolean {
  */
 function messageOf(error: unknown): string {
   if (error instanceof core.RedmineHttpError) {
-    return error.status >= 500
-      ? `O Redmine respondeu HTTP ${error.status} (erro no servidor). Tente de novo em instantes; se persistir, avise o administrador da instância.`
-      : `O Redmine recusou a requisição (HTTP ${error.status}). Confira os argumentos da tool e a instância em REDMINE_URL.`;
+    return (
+      RETRY_LATER_MESSAGES[error.status] ??
+      (error.status >= 500
+        ? `O Redmine respondeu HTTP ${error.status} (erro no servidor). Tente de novo em instantes; se persistir, avise o administrador da instância.`
+        : `O Redmine recusou a requisição (HTTP ${error.status}). Confira os argumentos da tool e a instância em REDMINE_URL.`)
+    );
   }
   return oneLine(error instanceof Error ? error.message : String(error));
 }
@@ -538,7 +547,7 @@ export function defaultMcpDeps(): McpServerDeps {
     toolVersion: core.TOOL_VERSION,
     insecure: parseInsecure(process.env),
     // Diagnóstico SEMPRE em stderr: o stdout pertence ao protocolo stdio.
-    log: (message: string) => void process.stderr.write(`${message}\n`),
+    log: (message: string) => void process.stderr.write(`${core.terminalLine(message)}\n`), // nome de anexo e erro podem trazer sequência de terminal (#368)
   };
 }
 

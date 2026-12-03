@@ -17,7 +17,7 @@ import { runDoctor, runIssue, runLast, runLogin } from './commands.js';
 import { createPromptSession } from './prompts.js';
 import { shouldRenderTui } from './tty.js';
 import type { ParsedArgs, RunDeps } from './types.js';
-import { TOOL_VERSION, defaultSettingsStore } from '../../index.js';
+import { TOOL_VERSION, defaultSettingsStore, terminalLine } from '../../index.js';
 import { runStdioServer } from '../mcp/server.js';
 import { runTui } from '../tui/index.js';
 
@@ -235,7 +235,7 @@ if (invokedRealPath !== undefined && import.meta.url === pathToFileURL(invokedRe
   run(process.argv.slice(2)).then(
     (code) => process.exit(code),
     (error: unknown) => {
-      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.stderr.write(`${terminalLine(error instanceof Error ? error.message : String(error))}\n`);
       process.exit(1);
     },
   );

@@ -23,6 +23,7 @@ import { ConfigScreen } from '../../../../src/surfaces/tui/screens/config.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
 import { press, pressUntil } from '../helpers/keys.js';
+import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 /** Segredo canário: se aparecer em qualquer frame, o teste falha (vazamento). */
 const FAKE_API_KEY = 'super-secret-api-key-should-never-leak';
@@ -117,6 +118,21 @@ describe('TUI: tela config', () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('removida');
     });
+  });
+
+  it('falha do logout com sequência de terminal aparece limpa (#368)', async () => {
+    vi.stubEnv('REDMINE_URL', 'https://redmine.example');
+    vi.mocked(core.describeCredentialSource).mockResolvedValue('keyring');
+    deleteMock.mockRejectedValue(new Error(`keychain: ${HOSTILE_FILENAME}`));
+
+    const { lastFrame, stdin } = renderConfig();
+    await vi.waitFor(() => expect(lastFrame()).toContain('https://redmine.example'));
+    await press(stdin, 'l');
+
+    await vi.waitFor(() => expect(lastFrame()).toContain('Falha ao remover a credencial'));
+    expect(lastFrame()).toContain('ab.pdf');
+    expect(lastFrame()).not.toContain('\u001b]52');
+    expect(lastFrame()).not.toContain('\u0007');
   });
 
   it('avisa quando a variável de ambiente ainda resolve a credencial após o logout', async () => {

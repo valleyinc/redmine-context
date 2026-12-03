@@ -37,6 +37,7 @@ import {
   resolveApiKey,
   RedmineForbiddenError,
   RedmineNotFoundError,
+  terminalLine,
   type CredentialCascadeOptions,
   type DetailLookups,
   type HttpClient,
@@ -201,7 +202,7 @@ export function useIssueDetail(
           });
           return;
         }
-        const message = cause instanceof Error ? cause.message : String(cause);
+        const message = terminalLine(cause instanceof Error ? cause.message : String(cause));
         setState({ status: 'error-network', message });
       }
     })();

@@ -27,9 +27,9 @@ export const EXIT = {
   NOT_FOUND: 4,
 } as const;
 
-/** Extrai uma mensagem legível de um erro desconhecido. */
+/** Mensagem de um erro desconhecido, numa linha segura para o terminal (#368). */
 function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return core.terminalLine(error instanceof Error ? error.message : String(error));
 }
 
 /**
@@ -109,7 +109,7 @@ async function resolveInstanceAndKey(
       // só credencial pinada à instância (keychain/arquivo). URL de --url/env é
       // confiável (mesma invocação), então mantém o fallback de ambiente.
       allowEnvFallback: resolved.origin !== 'config',
-      logger: { warn: (message) => deps.stderr(`${message}\n`) },
+      logger: { warn: (message) => deps.stderr(`${core.terminalLine(message)}\n`) },
     });
   } catch (error) {
     deps.stderr(`${messageOf(error)}\n`);
@@ -160,7 +160,7 @@ export async function runIssue(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
       extractAttachments,
     })) {
       if (event.kind === 'progress') {
-        deps.stderr(`... ${event.message}\n`);
+        deps.stderr(`... ${core.terminalLine(event.message)}\n`);
       } else {
         content = event.value.content;
       }
@@ -250,7 +250,7 @@ export async function runLast(parsed: ParsedArgs, deps: RunDeps): Promise<number
       extractAttachments,
     })) {
       if (event.kind === 'progress') {
-        deps.stderr(`... ${event.message}\n`);
+        deps.stderr(`... ${core.terminalLine(event.message)}\n`);
       } else {
         content = event.value.content;
       }
@@ -368,7 +368,7 @@ export async function runLogin(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
     await core
       .createCredentialCascade({
         env: deps.env,
-        logger: { warn: (message) => deps.stderr(`${message}\n`) },
+        logger: { warn: (message) => deps.stderr(`${core.terminalLine(message)}\n`) },
       })
       .set(baseUrl, apiKey);
     // Persiste a instância (#187) para que TUI/CLI/MCP não dependam de REDMINE_URL.

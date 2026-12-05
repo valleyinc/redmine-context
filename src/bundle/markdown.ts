@@ -37,7 +37,7 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, visibleControls, type BlockLine } from './fence.js';
+import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine } from './fence.js';
 import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
@@ -89,11 +89,13 @@ export function fenceBlock(text: string): string {
  * lista compacta de resultados de busca, M1-13) sem duplicar a marcação
  * anti prompt-injection.
  *
+ * Todo fim de linha vira `\n`, como nos blocos ({@link unifyBreaks}).
+ *
  * @param text - Conteúdo derivado do Redmine.
  * @returns Fence inline `<untrusted-content>...</untrusted-content>`.
  */
 export function fenceInline(text: string): string {
-  return `<untrusted-content>${visibleControls(neutralizeFence(text))}</untrusted-content>`;
+  return `<untrusted-content>${visibleControls(neutralizeFence(unifyBreaks(text)))}</untrusted-content>`;
 }
 
 /** Nome cru de uma ref, ou o placeholder de desconhecido para a ref degradada (`id === 0`). */

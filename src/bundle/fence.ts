@@ -328,17 +328,30 @@ export function redmineLine(raw: string): string {
 /** `<` que sobra depois da neutralização: fora de bloco, abriria tag ou comentário HTML (#380). */
 const LESS_THAN = /</g;
 
-/** Controle e formato crus (#372): todo Cc e Cf, menos o tab, a quebra e o ZWJ do emoji. */
-const HIDDEN = /(?![\t\n\u200D])[\p{Cc}\p{Cf}]/gu;
+/**
+ * O que sai como `\u{…}` (#372): C1, Cf, Default_Ignorable e surrogate solto, menos o ZWJ e o
+ * FE0E/FE0F, que compõem emoji. Os seletores U+E0100–E01EF e os Tags contrabandeiam texto atrás
+ * de um emoji; um par válido de surrogates nunca casa o Cs com a flag `u`.
+ */
+const ESCAPED = String.raw`(?![\u200D\uFE0E\uFE0F])[\u0080-\u009F\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cs}]`;
+/**
+ * Uma varredura só: a sequência de barras do autor antes de `u{` ou de um {@link ESCAPED}
+ * (só do início da sequência, pelo lookbehind: linear numa fileira de barras), o C0 e o DEL
+ * (Control Pictures) e o {@link ESCAPED}. O tab e a quebra ficam.
+ */
+const HIDDEN = new RegExp(String.raw`(?<!\\)\\+(?=u\{|${ESCAPED})|[\u0000-\u0008\u000B-\u001F\u007F]|${ESCAPED}`, 'gu');
 /** C0 e DEL viram o glifo de Control Pictures (ESC ␛, BEL ␇, BS ␈, DEL ␡); o resto sai como `\u{…}`. */
 const CONTROL_PICTURES: Record<string, string> = { '\u007F': '\u2421' };
 for (let code = 0; code < 0x20; code++) {
   CONTROL_PICTURES[String.fromCharCode(code)] = String.fromCharCode(0x2400 + code);
 }
 
-/** Glifo de um caractere do {@link HIDDEN}. */
-function visibleChar(char: string): string {
-  return CONTROL_PICTURES[char] ?? `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
+/** Troca de um casamento do {@link HIDDEN}: barras do autor dobram (o `\u{…}` nosso é o de barra ímpar). */
+function visibleChar(match: string): string {
+  if (match.startsWith('\\')) {
+    return match + match;
+  }
+  return CONTROL_PICTURES[match] ?? `\\u{${(match.codePointAt(0) ?? 0).toString(16)}}`;
 }
 
 /**
@@ -346,9 +359,12 @@ function visibleChar(char: string): string {
  * Roda DEPOIS da neutralização: o glifo não forma tag, e a troca da fence continua sendo a do
  * texto cru. O ESC vira ␛ e o resto da sequência fica como texto: o terminal não a executa e o
  * leitor vê que havia algo. Não mexe em `\n`: o {@link fenceSection} conta as quebras.
+ * A barra do autor antes de `u{` ou de um caractere escapado dobra: `\u{202e}` digitado não se
+ * confunde com o RLO real, que sai com a barra ímpar.
  *
  * @param text - Texto externo já neutralizado.
- * @returns O mesmo texto sem Cc (exceto tab e quebra) nem Cf (exceto o ZWJ).
+ * @returns O mesmo texto sem Cc (exceto tab e quebra), Cf, Default_Ignorable (exceto ZWJ,
+ *   FE0E e FE0F) nem surrogate solto.
  * @example
  * visibleControls('a\u001B[8mb\u202E'); // 'a␛[8mb\\u{202e}'
  */
@@ -378,6 +394,11 @@ export type BlockLine = string | readonly [prefix: string, text: string];
 /** Toda quebra do {@link EOL} que não é `\n`: só ela vira `\n` (texto comum não gera nenhuma troca). */
 const OTHER_EOL = /\r\n?|[\v\f\u001C-\u001E\u0085\u2028\u2029]/g;
 
+/** Todo fim de linha (CRLF, CR, VT, FF, FS/GS/RS, NEL, LS, PS) vira `\n`. */
+export function unifyBreaks(text: string): string {
+  return text.replace(OTHER_EOL, '\n');
+}
+
 /** Quantas `\n` o texto tem: laço de `indexOf`, sem `split`. */
 function countBreaks(text: string): number {
   let count = 0;
@@ -397,7 +418,7 @@ function countBreaks(text: string): number {
  * @returns Entrada pronta para {@link fenceSection}; `[]` se não sobrar texto.
  */
 export function quoteLines(text: string, indent = ''): BlockLine[] {
-  const body = text.replace(OTHER_EOL, '\n');
+  const body = unifyBreaks(text);
   let end = body.length;
   while (end > 0) {
     const start = body.lastIndexOf('\n', end - 1) + 1;
@@ -456,7 +477,7 @@ function pushPrefixed(chunks: string[], text: string, prefix: string): void {
 export function fenceSection(lines: readonly BlockLine[]): string {
   const texts: string[] = [];
   for (const line of lines) {
-    texts.push((typeof line === 'string' ? line : line[1]).replace(OTHER_EOL, '\n'));
+    texts.push(unifyBreaks(typeof line === 'string' ? line : line[1]));
   }
   const joined = texts.join('\n');
   const neutralized = neutralizeFence(joined);

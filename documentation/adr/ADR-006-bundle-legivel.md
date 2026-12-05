@@ -158,7 +158,7 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
      barra ímpar, e o autor não forja um invisível que não havia. Barra comum não muda.
    - **ZWJ (U+200D), FE0E e FE0F**: preservados, porque compõem emoji (`👩‍💻`, `❤️`). Não
      reordenam nem executam, mas uma sequência deles fora de emoji é um canal escondido de pouca
-     banda (~1,6 bit por caractere): risco aceito até o follow-up que os limita ao contexto de
+     banda (~1,6 bit por caractere): risco aceito até o #394, que os limita ao contexto de
      emoji. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.
    Ordem: fins de linha → neutralização → `visibleControls`. A troca vem DEPOIS da neutralização
    para a tag partida por CSI continuar com `‹ ›` (`‹␛[0m/untrusted-content›`), e não cria tag:

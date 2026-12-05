@@ -32,10 +32,10 @@ const ANY_EOL = /\r\n|[\n\r\v\f\u001C-\u001E\u0085\u2028\u2029]/;
 /** Início de tag, fechamento ou comentário HTML: fora de bloco, o renderizador o tornaria ativo (#380). */
 const ACTIVE_HTML = /</; // o oneLine reescapa todo < (#380): qualquer < que sobre fora do bloco é fuga, inclusive <? e < solto
 
-/** Cc (exceto tab e LF) ou Cf (exceto o ZWJ do emoji) cru: o que o MD não carrega desde o #372. */
-const RAW_CONTROL = /(?![\t\n\u200D])[\p{Cc}\p{Cf}]/u;
+/** Cc (exceto tab e LF), Cf, Default_Ignorable (exceto ZWJ, FE0E e FE0F do emoji), surrogate solto, LS ou PS cru: o que o MD não carrega desde o #372. */
+const RAW_CONTROL = /(?![\t\n\u200D\uFE0E\uFE0F])[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cs}\u2028\u2029]/u;
 /** Controle de cada classe: C0, BEL, BS, DEL, CSI e OSC de 7 e 8 bits, fins de linha, bidi, invisíveis e Tags. */
-const CONTROLS = 'a\u0000\u0007\b\u007F\u001B[8m\u001B]52;c;ZXZpbA==\u0007\u009B2K\u009D8;;x\u009C\r\n\v\f\u001C\u0085\u2028\u202E\u2066\u200B\u00AD\uFEFF\u{E0049}\u{E0067} 👩\u200D💻\tb';
+const CONTROLS = 'a\u0000\u0007\b\u007F\u001B[8m\u001B]52;c;ZXZpbA==\u0007\u009B2K\u009D8;;x\u009C\r\n\v\f\u001C\u0085\u2028\u202E\u2066\u200B\u00AD\uFEFF\u{E0049}\u{E0067}\u3164\uFFA0\u034F\u180B\uFFF0\uD800 \uDC00 😀\uFE00\u{E0100}\u{E01EF} ❤\uFE0F 👩\u200D💻\tb';
 
 /** Linha fora de bloco: exata, ou casada por um padrão ancorado e trocada pela máscara. */
 interface Allowlist {

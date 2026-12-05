@@ -375,6 +375,38 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     expect(fenceInline(raw)).toBe(`<untrusted-content>${shown}</untrusted-content>`);
   });
 
+  it.each([
+    ['seletor de variação suplementar (contrabando atrás de emoji)', '😀\u{E0100}\u{E01EF}', '😀\\u{e0100}\\u{e01ef}'],
+    ['seletor de variação FE00–FE0D', 'a\uFE00\uFE0D', 'a\\u{fe00}\\u{fe0d}'],
+    ['preenchedores Hangul, CGJ, seletor mongol e reservado', '\u3164\uFFA0\u034F\u180B\uFFF0', '\\u{3164}\\u{ffa0}\\u{34f}\\u{180b}\\u{fff0}'],
+  ])('Default_Ignorable fora do Cf: %s', (_name, raw, shown) => {
+    expect(fenceBlock(raw)).toBe(`<untrusted-content>\n${shown}\n</untrusted-content>`);
+    expect(oneLine(raw)).toBe(shown);
+  });
+
+  it('surrogate solto sai como \\u{…}, não como U+FFFD na gravação', () => {
+    expect(fenceBlock('a\uD800b\uDC00')).toBe('<untrusted-content>\na\\u{d800}b\\u{dc00}\n</untrusted-content>');
+    expect(oneLine('a\uD800b')).toBe('a\\u{d800}b');
+    expect(oneLine('😀')).toBe('😀'); // par válido fica
+  });
+
+  it('FE0E e FE0F (apresentação do emoji) ficam', () => {
+    expect(fenceBlock('❤\uFE0F ☺\uFE0E')).toBe('<untrusted-content>\n❤\uFE0F ☺\uFE0E\n</untrusted-content>');
+  });
+
+  it.each([
+    ['o \\u{ literal do autor ganha outra barra', 'x \\u{202e} y', 'x \\\\u{202e} y'],
+    ['a barra do autor antes de um Cf também dobra: a nossa é a ímpar', 'C:\\\u202E', 'C:\\\\\\u{202e}'],
+    ['barra comum não muda', 'C:\\dir\\u.txt \\\u001B[0m', 'C:\\dir\\u.txt \\\u241B[0m'],
+  ])('B1: %s', (_name, raw, shown) => {
+    expect(fenceBlock(raw)).toBe(`<untrusted-content>\n${shown}\n</untrusted-content>`);
+    expect(oneLine(raw)).toBe(shown);
+  });
+
+  it('fenceInline: LS, PS e CR viram \\n, como nos blocos', () => {
+    expect(fenceInline('a\u2028b\u2029c\r\nd\re')).toBe('<untrusted-content>a\nb\nc\nd\ne</untrusted-content>');
+  });
+
   it('tab, quebra e o ZWJ do emoji ficam', () => {
     expect(fenceBlock('a\tb\nc 👩\u200D💻')).toBe('<untrusted-content>\na\tb\nc 👩\u200D💻\n</untrusted-content>');
   });
@@ -408,6 +440,10 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     ['bidi', '\u202E'],
     ['Unicode Tags', '\u{E0041}'],
     ['CRLF', '\r\n'],
+    ['seletor de variação suplementar', '\u{E0100}'],
+    ['barra antes de Cf', '\\\u202E'],
+    ['barras sem u{', '\\'],
+    ['surrogate solto', '\uD800'],
   ])('linear: 1 MiB de %s', (_name, unit) => {
     const input = `<${unit.repeat((1 << 20) / unit.length)}`;
     const start = performance.now();

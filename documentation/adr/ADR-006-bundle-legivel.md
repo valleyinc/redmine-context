@@ -156,8 +156,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    - **Barra do autor**: uma sequência de `\` antes de `u{` ou de um caractere escapado dobra.
      O `\u{202e}` digitado sai `\\u{202e}` e o RLO real sai `\u{202e}`: o nosso é sempre o de
      barra ímpar, e o autor não forja um invisível que não havia. Barra comum não muda.
-   - **ZWJ (U+200D), FE0E e FE0F**: preservados, porque compõem emoji (`👩‍💻`, `❤️`) e sozinhos
-     não reordenam nem escondem.
+   - **ZWJ (U+200D), FE0E e FE0F**: preservados, porque compõem emoji (`👩‍💻`, `❤️`). Não
+     reordenam nem executam, mas uma sequência deles fora de emoji é um canal escondido de pouca
+     banda (~1,6 bit por caractere): risco aceito até o follow-up que os limita ao contexto de
+     emoji. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.
    Ordem: fins de linha → neutralização → `visibleControls`. A troca vem DEPOIS da neutralização
    para a tag partida por CSI continuar com `‹ ›` (`‹␛[0m/untrusted-content›`), e não cria tag:
    cada caractere trocado já era espaço ou sumia em alguma leitura da detecção, e o glifo e o
@@ -171,7 +173,11 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    seção acima de ~64 MiB só de invisíveis estoura o limite de string do V8 (`RangeError`, sem
    bundle; o teto de tamanho do texto extraído é da #369); um hífen suave ou BOM legítimo
    aparece como `\u{ad}`/`\u{feff}`; um ANSI legítimo (log colado) passa a mostrar `␛[31m`; e um
-   `\u{` digitado ganha uma barra a mais.
+   `\u{` digitado ganha uma barra a mais. Riscos residuais aceitos (revisão fft-security do
+   #391), todos inertes: o glifo de Control Pictures digitado (`␛[31m`) não se distingue do ESC
+   real; outra grafia do escape (`\u202e`, `\x1b`) não dobra a barra, só `u{` dispara; e a
+   paridade da barra vale no MD cru que o LLM lê, não no renderizado, onde `\\` vira `\` (nome
+   fora de bloco, ou trecho de bloco depois de uma linha em branco).
    *HTML ativo fora de bloco (#380):* desde o #273 o `oneLine` decodifica `&lt;`, e um nome fora
    de bloco (Metadados, cabeçalho do journal) com `&lt;h2&gt;` saía como `<h2>`: num renderizador
    com HTML (preview do VS Code, GitHub) forjava títulos, quebrava a lista ou, com `&lt;!--` no

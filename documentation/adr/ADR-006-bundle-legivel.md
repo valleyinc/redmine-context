@@ -141,27 +141,37 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
      `terminalLine` do #368 na TUI): o leitor vê que havia uma sequência e qual era.
    - **BEL, BS e DEL**: `␇`, `␈` e `␡`. Remover apagaria a evidência; espaço esconderia a tentativa.
    - **Demais Cc, exceto `\t` e `\n`**: os fins de linha (`\r\n`, `\r`, VT, FF, FS, GS, RS, NEL,
-     LS e PS) viram `\n` ANTES da neutralização, por entrada do `fenceSection`: a quebra que o
+     LS e PS) viram `\n` ANTES da neutralização, por entrada do `fenceSection` e no `fenceInline`: a quebra que o
      autor quis continua quebra (só a descrição e o texto de anexo chegam com ela; o resto já
      passou por `flatten` ou `quoteLines`), e a contagem de `\n` que acha cada entrada não muda.
      O resto do C0 vira o glifo `U+2400 + código` (`␀`, `␁`…).
    - **Bidi, Unicode Tags e os demais Cf**: `\u{202e}`, `\u{e0049}`, `\u{200b}`, `\u{ad}`,
      `\u{feff}`. Glifo genérico perderia qual era; o código diz ao LLM exatamente o que havia, e a
      mensagem escondida em Tags fica exposta como código, não como texto que ele leia sem ver.
-   - **ZWJ (U+200D)**: preservado, porque compõe emoji (`👩‍💻`) e sozinho não reordena nem esconde.
+   - **Default_Ignorable fora do Cf e surrogate solto**: o mesmo `\u{…}`. Entram os seletores de
+     variação (FE00–FE0D e os U+E0100–E01EF, que contrabandeiam bytes atrás de um emoji), os
+     preenchedores Hangul, o CGJ, os seletores mongóis, U+17B4/17B5 e os reservados ignoráveis
+     (U+FFF0–FFF8 e o resto do bloco de Tags, U+E0000–E0FFF): as mesmas classes que a dobra da
+     detecção já descarta. O surrogate solto viraria U+FFFD na gravação e perderia o que era.
+   - **Barra do autor**: uma sequência de `\` antes de `u{` ou de um caractere escapado dobra.
+     O `\u{202e}` digitado sai `\\u{202e}` e o RLO real sai `\u{202e}`: o nosso é sempre o de
+     barra ímpar, e o autor não forja um invisível que não havia. Barra comum não muda.
+   - **ZWJ (U+200D), FE0E e FE0F**: preservados, porque compõem emoji (`👩‍💻`, `❤️`) e sozinhos
+     não reordenam nem escondem.
    Ordem: fins de linha → neutralização → `visibleControls`. A troca vem DEPOIS da neutralização
    para a tag partida por CSI continuar com `‹ ›` (`‹␛[0m/untrusted-content›`), e não cria tag:
    cada caractere trocado já era espaço ou sumia em alguma leitura da detecção, e o glifo e o
-   `\u{…}` não são espaço nem começam o nome da tag. Linear: uma regex de uma classe só
-   (`(?![\t\n\u200D])[\p{Cc}\p{Cf}]`, sem backtracking) e um `replace` com dicionário
-   pré-montado; 1 MiB hostil (BEL, ESC, C1, RLO, Tags) leva dezenas de ms, 32 MiB alguns
-   segundos, na mesma ordem da neutralização. O JSON segue cru: é dado estruturado, o consumidor
-   decide como mostrar, e mudar o valor quebraria o contrato da 1.x. Trocas aceitas: o texto
-   cresce até 8 vezes no pior caso (um Cf como o RLO vira os 8 caracteres de `\u{202e}`); um hífen suave ou BOM legítimo
-   aparece como `\u{ad}`/`\u{feff}`; e um ANSI legítimo (log colado) passa a mostrar `␛[31m`.
-   Risco aceito: os `\p{Default_Ignorable_Code_Point}` que não são Cf (seletores de variação,
-   inclusive os U+E0100–E01EF que também contrabandeiam bytes, e os preenchedores Hangul) ficam
-   crus, porque o U+FE0F compõe emoji e os demais não reordenam nem executam nada.
+   `\u{…}` não são espaço nem começam o nome da tag; a barra dobrada também não. Linear: uma
+   regex só, sem backtracking (a sequência de barras só casa do início, por lookbehind, então
+   1 MiB de `\` não vira quadrático), e um `replace` com dicionário pré-montado; 1 MiB hostil
+   (BEL, ESC, C1, RLO, Tags, seletores) leva dezenas de ms, 32 MiB alguns segundos, na mesma
+   ordem da neutralização. O JSON segue cru: é dado estruturado, o consumidor decide como
+   mostrar, e mudar o valor quebraria o contrato da 1.x. Trocas aceitas: o texto cresce até 8
+   vezes no pior caso (um Cf como o RLO vira os 8 caracteres de `\u{202e}`), e por isso uma
+   seção acima de ~64 MiB só de invisíveis estoura o limite de string do V8 (`RangeError`, sem
+   bundle; o teto de tamanho do texto extraído é da #369); um hífen suave ou BOM legítimo
+   aparece como `\u{ad}`/`\u{feff}`; um ANSI legítimo (log colado) passa a mostrar `␛[31m`; e um
+   `\u{` digitado ganha uma barra a mais.
    *HTML ativo fora de bloco (#380):* desde o #273 o `oneLine` decodifica `&lt;`, e um nome fora
    de bloco (Metadados, cabeçalho do journal) com `&lt;h2&gt;` saía como `<h2>`: num renderizador
    com HTML (preview do VS Code, GitHub) forjava títulos, quebrava a lista ou, com `&lt;!--` no

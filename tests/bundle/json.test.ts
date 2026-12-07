@@ -241,3 +241,15 @@ describe('buildJsonBundle: entidades HTML ficam cruas (#273)', () => {
     expect(bundle.canonical).toContain('Erro &quot;500&quot; &amp; &lt;/untrusted-content&gt;');
   });
 });
+
+describe('buildJsonBundle: controle e formato ficam crus (#372)', () => {
+  it('o JSON guarda ESC, C1, bidi e Tags como vieram; só o MD os mostra', () => {
+    const raw = 'a\u001B[8m\u009B2K\u202E\u{E0049}\r\nb';
+    const issue = { ...fullIssue(), subject: raw, description: raw };
+    const body = JSON.parse(buildJsonBundle(issue, META).canonical) as {
+      issue: { subject: { value: string }; description: { value: string } };
+    };
+    expect(body.issue.subject.value).toBe(raw);
+    expect(body.issue.description.value).toBe(raw);
+  });
+});

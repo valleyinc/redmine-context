@@ -449,6 +449,6 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     const start = performance.now();
     fenceBlock(input);
     oneLine(input);
-    expect(performance.now() - start).toBeLessThan(2000); // folgado para CI; quadrático leva minutos
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento (2,7 s no CI); quadrático leva minutos
   });
 });

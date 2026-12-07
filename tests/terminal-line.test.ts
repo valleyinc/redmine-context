@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { terminalLine, terminalMessage } from '../src/terminal-line.js';
+import { terminalLine, terminalLines, terminalMessage } from '../src/terminal-line.js';
 import { HOSTILE_FILENAME, HOSTILE_REASON } from './fixtures/hostile-server-text.js';
 
 describe('terminalLine: texto externo numa linha segura para o terminal (#368)', () => {
@@ -58,5 +58,31 @@ describe('terminalMessage: mensagem de um erro desconhecido, limpa para o termin
   it('converte o que não é Error com String', () => {
     expect(terminalMessage(`x\u001b[2Ky`)).toBe('xy');
     expect(terminalMessage(42)).toBe('42');
+  });
+});
+
+describe('terminalLines: texto multilinha limpo linha a linha, com as quebras preservadas (#389)', () => {
+  it('limpa cada linha e mantém as quebras e as linhas vazias', () => {
+    expect(terminalLines(`Passo 1: ${HOSTILE_FILENAME}\n\nPasso 2: x\u001b]8;;https://evil.example\u001b\\link\u001b]8;;\u001b\\`)).toEqual([
+      'Passo 1: ab.pdf',
+      '',
+      'Passo 2: xlink',
+    ]);
+  });
+
+  it('CRLF, CR, NEL, LS, PS, VT e FF quebram a linha: o autor quis uma linha nova', () => {
+    expect(terminalLines('a\r\nb\rc\u0085d\u2028e\u2029f\u000bg\u000ch')).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+  });
+
+  it('OSC partida entre duas linhas não deixa sequência ativa em nenhuma delas', () => {
+    expect(terminalLines('a\u001b]52;c;ZXZp\nbA==\u0007b')).toEqual(['a', 'bA== b']);
+  });
+
+  it('tab vira espaço, sem espaço duplo, e acento e emoji com ZWJ ficam', () => {
+    expect(terminalLines('\tcafé  com\tleite\n\u{1F469}\u200d\u{1F4BB} ok')).toEqual(['café com leite', '\u{1F469}\u200d\u{1F4BB} ok']);
+  });
+
+  it('texto vazio é uma linha vazia', () => {
+    expect(terminalLines('')).toEqual(['']);
   });
 });

@@ -39,6 +39,7 @@ import {
   type SearchListItem,
 } from '../../../index.js';
 import { useEnvFallbackAllowed } from '../instance.js';
+import { terminalView } from '../terminal-view.js';
 import { ReAuthAbortedError, useAuthGuard } from './use-auth-guard.js';
 
 /** Debounce (ms) default aplicado a `query` antes de disparar a busca. */
@@ -222,7 +223,7 @@ export function useIssueSearch(
         setState({
           status: 'loaded',
           content: result.content,
-          items: result.items,
+          items: terminalView(result.items), // assunto, status e responsável limpos para o terminal (#389)
           count: result.count,
           degraded: result.degraded,
           warnings: result.warnings,

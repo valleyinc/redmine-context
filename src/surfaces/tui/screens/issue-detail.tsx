@@ -31,9 +31,16 @@
  * `e` (issue carregada) empilha a tela de exportação (#33, `./export.js`):
  * a issue normalizada é espelhada em `./loaded-issue-context.js` para a
  * exportação REUSAR a issue em memória (ver JSDoc daquele módulo).
+ *
+ * Texto do Redmine (#389): a tela desenha uma CÓPIA limpa (`../terminal-view.js`:
+ * `terminalIssue` e `terminalView`)
+ * da issue e dos lookups, feita uma vez por carga. A limpeza não fica no hook
+ * porque a issue do hook é a mesma que o export reusa, e o bundle tem de sair
+ * igual ao da CLI e do MCP, byte a byte. Todo desenho recebe a cópia; a issue
+ * crua só segue para `setIssue`.
  */
 import { Box, Text, useInput } from 'ink';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 
 import { journalDetailLabel, journalDetailValue } from '../../../index.js';
 import type { Attachment, DetailLookups, Issue } from '../../../index.js';
@@ -51,6 +58,7 @@ import { useTerminalHeight, useTerminalWidth } from '../hooks/use-terminal-width
 import { useNavigation } from '../navigation.js';
 import { statusColor } from '../status-color.js';
 import { symbols } from '../symbols.js';
+import { terminalIssue, terminalView } from '../terminal-view.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
 import { wrapText } from '../wrap.js';
@@ -210,7 +218,7 @@ function buildContentRows(
         wrapText(journal.notes, width).forEach((line, index) => {
           rows.push(
             <Text key={`journal-${journal.id}-note-${index}`} wrap="truncate">
-              {line}
+              {line.length > 0 ? line : ' '}
             </Text>,
           );
         });
@@ -308,6 +316,16 @@ export function IssueDetailScreen() {
   // e o padding desta tela (2). Sem descontar, o parágrafo encosta na borda e o
   // Ink o requebra — o mesmo estouro que o wrap existe para evitar.
   const contentWidth = Math.max(CONTENT_MIN_WIDTH, useTerminalWidth() - CONTENT_WIDTH_OVERHEAD);
+  // Cópia limpa para o terminal (#389): percorre a issue inteira, então sai uma vez por carga, e não a cada tecla de rolagem.
+  const view = useMemo(
+    () => (state.status === 'loaded' ? { issue: terminalIssue(state.issue), lookups: terminalView(state.lookups) } : undefined),
+    [state],
+  );
+  // Linhas quebradas do conteúdo: o wrap percorre a issue inteira, então só refaz quando muda a carga, o tema ou a largura.
+  const contentRows = useMemo(
+    () => (view === undefined ? [] : buildContentRows(view.issue, theme, contentWidth, view.lookups)),
+    [view, theme, contentWidth],
+  );
 
   // Espelha a issue carregada no contexto leve consumido por `./export.js`
   // (#33) — ver o JSDoc do módulo e de `./loaded-issue-context.js` para a
@@ -397,12 +415,12 @@ export function IssueDetailScreen() {
         </Box>
       ) : null}
 
-      {state.status === 'loaded' ? (
+      {view !== undefined ? (
         <Box marginTop={1} flexDirection="column">
-          <IssueMeta issue={state.issue} theme={theme} />
+          <IssueMeta issue={view.issue} theme={theme} />
           <Box marginTop={1}>
             <ScrollView
-            lines={buildContentRows(state.issue, theme, contentWidth, state.lookups)}
+            lines={contentRows}
             height={contentHeight}
           />
           </Box>

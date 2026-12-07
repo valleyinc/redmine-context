@@ -37,6 +37,21 @@ describe('wrapLine', () => {
   it('mede acentuação como um caractere', () => {
     expect(wrapLine('ação', 4)).toEqual(['ação']);
   });
+
+  // Revisão de segurança do #393: uma "palavra" de 1 MiB numa nota (base64, log) travava a TUI
+  // de quem abria a issue (~30 s por render), porque cada pedaço recopiava o resto.
+  it('palavra de 1 MiB quebra em tempo linear', () => {
+    const start = performance.now();
+    const lines = wrapLine('x'.repeat(1 << 20), 80);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento; quadrático leva ~30 s
+    expect(lines).toHaveLength(Math.ceil((1 << 20) / 80));
+    expect(lines[0]).toBe('x'.repeat(80));
+    expect(lines.at(-1)).toBe('x'.repeat((1 << 20) % 80));
+  }, 15_000);
+
+  it('palavra longa com acento e emoji corta por code point', () => {
+    expect(wrapLine('ááááá😀😀', 3)).toEqual(['ááá', 'áá😀', '😀']);
+  });
 });
 
 describe('wrapText', () => {

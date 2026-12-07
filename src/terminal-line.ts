@@ -12,6 +12,7 @@ const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])(?:[^\u00
 const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
 const SPACES = /\s+/g; // colapsa numa linha só
+const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias do UAX #14: CRLF, LF, VT, FF, CR, NEL, LS, PS
 
 /**
  * Remove invisíveis e sequências de terminal, troca controle por espaço e colapsa os espaços.
@@ -31,6 +32,22 @@ export function terminalLine(text: string): string {
     .replace(CONTROL, ' ')
     .replace(SPACES, ' ')
     .trim();
+}
+
+/**
+ * Texto multilinha (descrição, nota) em linhas seguras para o terminal (#389): corta nas quebras e
+ * aplica {@link terminalLine} a cada linha. Toda quebra obrigatória do Unicode (UAX #14) vira linha
+ * nova, inclusive o `\r` solto, o NEL e os separadores LS/PS: quem escreveu quis outra linha, e
+ * trocá-las por espaço colaria os parágrafos. No terminal o `\r` cru volta à coluna 0 e embaralha
+ * o texto. Corta antes de limpar: uma sequência partida entre duas linhas não fica ativa em nenhuma delas.
+ *
+ * @param text - Texto multilinha vindo do servidor.
+ * @returns Uma entrada por linha, sem controle; as linhas vazias ficam (separam parágrafos).
+ * @example
+ * terminalLines('a\r\nb\u001b]52;c;ZXZpbA==\u0007'); // ['a', 'b']
+ */
+export function terminalLines(text: string): string[] {
+  return text.split(LINE_BREAK).map(terminalLine);
 }
 
 /** Mensagem de um erro desconhecido ({@link terminalLine} sobre a message, ou String do valor). */

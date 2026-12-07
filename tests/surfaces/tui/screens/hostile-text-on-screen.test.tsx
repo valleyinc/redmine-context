@@ -183,14 +183,19 @@ describe('TUI: detalhe da issue com OSC no texto do Redmine (#389)', () => {
     assigned_to: { id: 2, name: `Bruno ${HOSTILE_LINK}` },
     created_on: '2024-01-01T10:00:00Z',
     updated_on: '2024-01-02T10:00:00Z',
-    custom_fields: [],
+    custom_fields: [{ id: 4, name: `Cliente ${HOSTILE_LINK}`, value: `Acme ${OSC_52}`, raw_value: `Acme ${OSC_52}` }],
     journals: [
       {
         id: 1,
         created_on: '2024-01-03T10:00:00Z',
         user: { id: 3, name: `Carla ${OSC_52}` },
         notes: `Nota com ${HOSTILE_LINK} e ${OSC_52}clipboard`,
-        details: [],
+        details: [
+          { property: 'attr', name: 'status_id', old_value: '9', new_value: '1' }, // 9 só existe no lookup hostil
+          { property: 'cf', name: '4', old_value: `Beta ${HOSTILE_LINK}`, new_value: `Acme ${OSC_52}` },
+          { property: 'relation', name: `vizinha${OSC_52}`, new_value: `77${HOSTILE_LINK}` },
+          { property: 'attachment', name: `planilha${OSC_52}.xlsx`, new_value: HOSTILE_FILENAME },
+        ],
       },
     ],
     attachments: [{ id: 5, filename: HOSTILE_FILENAME, filesize: 2048, content_type: 'application/pdf', created_on: '2024-01-01T10:00:00Z', content_url: 'https://redmine.example/attachments/download/5/ab.pdf' }],
@@ -198,14 +203,21 @@ describe('TUI: detalhe da issue com OSC no texto do Redmine (#389)', () => {
     children: [],
   };
 
+  /** Lookups do histórico com OSC: a tela que limpasse a issue e esquecesse os lookups vazaria o status 9. */
+  const HOSTILE_LOOKUPS = {
+    status: new Map([[9, `Fila ${OSC_52}interna`]]),
+    user: new Map([[3, `Carla ${HOSTILE_LINK}`]]),
+  };
+
+  /** O export recebe o MESMO objeto do hook: nem cópia limpa, nem cópia crua. */
   function Probe() {
     const { issue } = useLoadedIssue();
-    return issue !== undefined ? <Text>{issue.subject === HOSTILE_ISSUE.subject ? 'export-cru' : 'export-alterado'}</Text> : null;
+    return issue !== undefined ? <Text>{issue === HOSTILE_ISSUE ? 'export-cru' : 'export-alterado'}</Text> : null;
   }
 
   function renderDetail(columns: number): RenderAtWidthResult {
     vi.mocked(useIssueDetail).mockReturnValue({
-      state: { status: 'loaded', issue: HOSTILE_ISSUE, lookups: {} },
+      state: { status: 'loaded', issue: HOSTILE_ISSUE, lookups: HOSTILE_LOOKUPS },
       retry: vi.fn(),
     });
     mounted = renderAtWidth(
@@ -240,8 +252,21 @@ describe('TUI: detalhe da issue com OSC no texto do Redmine (#389)', () => {
 
     await pressUntil(result.stdin, PAGE_DOWN, () => expect(visible(result)).toContain('Anexos')); // anexos no fim da viewport
     const attachments = visible(result);
-    expectNoTerminalSequence(attachments);
     expect(attachments).toContain('ab.pdf');
+    for (const each of result.frames) expectNoTerminalSequence(each.replace(SGR, '')); // todo frame da rolagem, não só o último
+  });
+
+  it('o histórico resolve status pelo lookup, CF, relação e anexo, tudo limpo', async () => {
+    const result = renderDetail(100);
+    await vi.waitFor(() => expect(visible(result)).toContain('#42'));
+    await pressUntil(result.stdin, PAGE_DOWN, () => expect(visible(result)).toContain('Anexos'));
+    const frame = result.frames.map((each) => each.replace(SGR, '')).join('\n');
+    expect(frame).toContain('Fila interna (#9)');
+    expect(frame).toContain('Cliente link: Beta link');
+    expect(frame).toContain('Acme');
+    expect(frame).toContain('vizinha');
+    expect(frame).toContain('planilha.xlsx');
+    for (const each of result.frames) expectNoTerminalSequence(each.replace(SGR, ''));
   });
 
   it('a issue crua segue para o export: o bundle continua igual ao da CLI e do MCP', async () => {

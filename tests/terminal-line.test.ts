@@ -74,7 +74,7 @@ describe('terminalLines: texto multilinha limpo linha a linha, com as quebras pr
     expect(terminalLines('a\r\nb\rc\u0085d\u2028e\u2029f\u000bg\u000ch')).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
   });
 
-  it('OSC partida entre duas linhas não deixa resto em nenhuma delas', () => {
+  it('OSC partida entre duas linhas não deixa sequência ativa em nenhuma delas', () => {
     expect(terminalLines('a\u001b]52;c;ZXZp\nbA==\u0007b')).toEqual(['a', 'bA== b']);
   });
 

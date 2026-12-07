@@ -507,3 +507,16 @@ describe('TUI: IssueDetailScreen — anexos (#32)', () => {
     expect(lastFrame()).toContain('#123');
   });
 });
+
+describe('TUI: IssueDetailScreen — linha vazia de nota (#389)', () => {
+  it('ocupa uma linha da viewport, como a da descrição', () => {
+    mockState({
+      status: 'loaded',
+      issue: { ...RICH_ISSUE, description: 'x', journals: [{ id: 1, created_on: '2024-01-03T10:00:00Z', notes: 'acima\n\nabaixo', details: [] }] },
+      lookups: {},
+    });
+    const lines = (renderDetail().lastFrame() ?? '').split('\n');
+    const above = lines.findIndex((line) => line.includes('acima'));
+    expect(lines.findIndex((line) => line.includes('abaixo')) - above).toBe(2);
+  });
+});

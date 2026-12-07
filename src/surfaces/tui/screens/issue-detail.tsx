@@ -32,7 +32,8 @@
  * a issue normalizada é espelhada em `./loaded-issue-context.js` para a
  * exportação REUSAR a issue em memória (ver JSDoc daquele módulo).
  *
- * Texto do Redmine (#389): a tela desenha uma CÓPIA limpa (`../terminal-view.js`)
+ * Texto do Redmine (#389): a tela desenha uma CÓPIA limpa (`../terminal-view.js`:
+ * `terminalIssue` e `terminalView`)
  * da issue e dos lookups, feita uma vez por carga. A limpeza não fica no hook
  * porque a issue do hook é a mesma que o export reusa, e o bundle tem de sair
  * igual ao da CLI e do MCP, byte a byte. Todo desenho recebe a cópia; a issue
@@ -57,7 +58,7 @@ import { useTerminalHeight, useTerminalWidth } from '../hooks/use-terminal-width
 import { useNavigation } from '../navigation.js';
 import { statusColor } from '../status-color.js';
 import { symbols } from '../symbols.js';
-import { terminalView } from '../terminal-view.js';
+import { terminalIssue, terminalView } from '../terminal-view.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
 import { wrapText } from '../wrap.js';
@@ -316,7 +317,15 @@ export function IssueDetailScreen() {
   // Ink o requebra — o mesmo estouro que o wrap existe para evitar.
   const contentWidth = Math.max(CONTENT_MIN_WIDTH, useTerminalWidth() - CONTENT_WIDTH_OVERHEAD);
   // Cópia limpa para o terminal (#389): percorre a issue inteira, então sai uma vez por carga, e não a cada tecla de rolagem.
-  const view = useMemo(() => (state.status === 'loaded' ? terminalView(state) : undefined), [state]);
+  const view = useMemo(
+    () => (state.status === 'loaded' ? { issue: terminalIssue(state.issue), lookups: terminalView(state.lookups) } : undefined),
+    [state],
+  );
+  // Linhas quebradas do conteúdo: o wrap percorre a issue inteira, então só refaz quando muda a carga, o tema ou a largura.
+  const contentRows = useMemo(
+    () => (view === undefined ? [] : buildContentRows(view.issue, theme, contentWidth, view.lookups)),
+    [view, theme, contentWidth],
+  );
 
   // Espelha a issue carregada no contexto leve consumido por `./export.js`
   // (#33) — ver o JSDoc do módulo e de `./loaded-issue-context.js` para a
@@ -411,7 +420,7 @@ export function IssueDetailScreen() {
           <IssueMeta issue={view.issue} theme={theme} />
           <Box marginTop={1}>
             <ScrollView
-            lines={buildContentRows(view.issue, theme, contentWidth, view.lookups)}
+            lines={contentRows}
             height={contentHeight}
           />
           </Box>

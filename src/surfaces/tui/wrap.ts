@@ -48,15 +48,16 @@ export function wrapLine(text: string, width: number): string[] {
     const currentLength = [...current].length;
 
     // Palavra maior que a largura (URL, hash, caminho): quebra à força, em
-    // pedaços do tamanho da linha — melhor que estourar o viewport.
+    // pedaços do tamanho da linha — melhor que estourar o viewport. Corta por
+    // índice: recopiar o resto a cada pedaço era quadrático (1 MiB levava ~30 s).
     if (wordLength > width) {
       pushCurrent();
-      let rest = [...word];
-      while (rest.length > width) {
-        lines.push(rest.slice(0, width).join(''));
-        rest = rest.slice(width);
+      const wordChars = [...word];
+      let start = 0;
+      for (; start + width < wordChars.length; start += width) {
+        lines.push(wordChars.slice(start, start + width).join(''));
       }
-      current = rest.join('');
+      current = wordChars.slice(start).join('');
       continue;
     }
 

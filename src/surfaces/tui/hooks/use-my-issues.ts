@@ -45,7 +45,10 @@ import { useEnvFallbackAllowed } from '../instance.js';
 import { ReAuthAbortedError, useAuthGuard } from './use-auth-guard.js';
 import { statusIdFor, type SearchStatusFilter } from './use-issue-search.js';
 
-/** Issue resumida exibida numa linha da lista da home — só os campos usados por `IssueRow`. Texto já limpo para o terminal (#389). */
+/**
+ * Issue resumida exibida numa linha da lista da home — só os campos usados por `IssueRow`.
+ * Texto já limpo para o terminal (#389).
+ */
 export interface MyIssue {
   /** Id numérico da issue (`#id` na linha). */
   id: number;

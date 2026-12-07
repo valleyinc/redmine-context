@@ -39,7 +39,7 @@ export function terminalLine(text: string): string {
  * aplica {@link terminalLine} a cada linha. Toda quebra obrigatória do Unicode (UAX #14) vira linha
  * nova, inclusive o `\r` solto, o NEL e os separadores LS/PS: quem escreveu quis outra linha, e
  * trocá-las por espaço colaria os parágrafos. No terminal o `\r` cru volta à coluna 0 e embaralha
- * o texto. Corta antes de limpar: uma sequência partida entre duas linhas some nas duas.
+ * o texto. Corta antes de limpar: uma sequência partida entre duas linhas não fica ativa em nenhuma delas.
  *
  * @param text - Texto multilinha vindo do servidor.
  * @returns Uma entrada por linha, sem controle; as linhas vazias ficam (separam parágrafos).

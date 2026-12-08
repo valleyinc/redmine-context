@@ -50,7 +50,7 @@ import {
   attachmentStatusLabel,
   deriveAttachmentExtractionStatus,
 } from '../attachment-status.js';
-import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
 import { ScrollView } from '../components/scroll-view.js';
 import { glyphs } from '../glyphs.js';
@@ -76,10 +76,12 @@ import { useLoadedIssue } from './loaded-issue-context.js';
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
  *
- * Conta: breadcrumb 2, `paddingY` 2, título 1, margem 1, meta 4, margem 1 e
- * rodapé 2. O indicador do `ScrollView` fica dentro da altura dele (#399).
+ * Conta: breadcrumb 2, `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a
+ * margem do rodapé 1. As linhas do rodapé entram à parte, pela largura
+ * (`shortcutFooterRows`): em terminal estreito ele quebra em 2 (#399). O
+ * indicador do `ScrollView` fica dentro da altura dele (#399).
  */
-const CONTENT_OVERHEAD_ROWS = 13;
+const CONTENT_OVERHEAD_ROWS = 12;
 /** Piso da viewport (terminais muito baixos). */
 const CONTENT_MIN_HEIGHT = 6;
 
@@ -94,6 +96,8 @@ const CONTENT_MIN_HEIGHT = 6;
 const CONTENT_WIDTH_OVERHEAD = 6;
 /** Piso da largura de texto (terminais muito estreitos). */
 const CONTENT_MIN_WIDTH = 20;
+/** Colunas fora do rodapé: moldura da aplicação (2) e `paddingX` da tela (2). */
+const FOOTER_WIDTH_OVERHEAD = 4;
 
 /** Corte de cada lado de uma alteração de journal (ver `buildContentRows`). */
 const DETAIL_VALUE_WIDTH = 40;
@@ -309,13 +313,13 @@ function buildContentRows(
   return rows;
 }
 
-/** Rodapé com os atalhos desta tela, no padrão `tecla verbo, …, b volta.` (sem "Pressione", #392). */
-function Footer({ showRetry, showExport }: { showRetry: boolean; showExport: boolean }) {
+/** Atalhos do rodapé desta tela, no padrão `tecla verbo, …, b volta.` (sem "Pressione", #392). */
+function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
   const pairs: ShortcutPair[] = [];
   if (showRetry) pairs.push(['r', 'tenta de novo,']);
   if (showExport) pairs.push(['Shift+E', 'exporta,']);
   pairs.push(['Shift+T', 'jobs,'], ['b', 'volta.']);
-  return <ShortcutFooter pairs={pairs} />;
+  return pairs;
 }
 
 /**
@@ -332,7 +336,8 @@ export function IssueDetailScreen() {
   // Largura útil do texto: o terminal menos a moldura da aplicação (2 colunas)
   // e o padding desta tela (2). Sem descontar, o parágrafo encosta na borda e o
   // Ink o requebra — o mesmo estouro que o wrap existe para evitar.
-  const contentWidth = Math.max(CONTENT_MIN_WIDTH, useTerminalWidth() - CONTENT_WIDTH_OVERHEAD);
+  const terminalWidth = useTerminalWidth();
+  const contentWidth = Math.max(CONTENT_MIN_WIDTH, terminalWidth - CONTENT_WIDTH_OVERHEAD);
   const terminalHeight = useTerminalHeight();
   // Cópia limpa para o terminal (#389): percorre a issue inteira, então sai uma vez por carga, e não a cada tecla de rolagem.
   const view = useMemo(
@@ -343,7 +348,14 @@ export function IssueDetailScreen() {
   // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
   // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
   const metaRows = metaOneLine ? 0 : 2; // empilhado, o bloco ganha 2 linhas e a viewport as cede
-  const contentHeight = Math.max(CONTENT_MIN_HEIGHT, terminalHeight - CONTENT_OVERHEAD_ROWS - metaRows);
+  const canRetry =
+    state.status === 'error-network' ||
+    state.status === 'error-forbidden' ||
+    state.status === 'error-not-found' ||
+    state.status === 'auth-aborted';
+  const footer = footerPairs(canRetry, state.status === 'loaded');
+  const footerRows = shortcutFooterRows(footer, terminalWidth - FOOTER_WIDTH_OVERHEAD); // quebrado, o rodapé também cede linhas da viewport
+  const contentHeight = Math.max(CONTENT_MIN_HEIGHT, terminalHeight - CONTENT_OVERHEAD_ROWS - metaRows - footerRows);
   // Linhas quebradas do conteúdo: o wrap percorre a issue inteira, então só refaz quando muda a carga, o tema ou a largura.
   const contentRows = useMemo(
     () => (view === undefined ? [] : buildContentRows(view.issue, theme, contentWidth, view.lookups)),
@@ -377,13 +389,7 @@ export function IssueDetailScreen() {
       push('jobs');
       return;
     }
-    if (
-      input === 'r' &&
-      (state.status === 'error-network' ||
-        state.status === 'error-forbidden' ||
-        state.status === 'error-not-found' ||
-        state.status === 'auth-aborted')
-    ) {
+    if (input === 'r' && canRetry) {
       retry();
     }
   });
@@ -452,15 +458,7 @@ export function IssueDetailScreen() {
 
       {/* Espaçador: empurra os atalhos para o RODAPÉ (estilo nano/nvim/tmux). */}
       <Box flexGrow={1} />
-      <Footer
-        showRetry={
-          state.status === 'error-network' ||
-          state.status === 'error-forbidden' ||
-          state.status === 'error-not-found' ||
-          state.status === 'auth-aborted'
-        }
-        showExport={state.status === 'loaded'}
-      />
+      <ShortcutFooter pairs={footer} />
     </Box>
   );
 }

@@ -337,6 +337,7 @@ describe('useIssueSearch: 401 via useAuthGuard', () => {
     const { lastFrame } = render(<Harness />);
     setQuery('bug');
     await vi.waitFor(() => expect(lastFrame()).toContain('status:auth-aborted'));
+    expect(lastFrame()).toContain('message:Login cancelado. Digite de novo para tentar.'); // na busca, r é texto (#399)
   });
 
   it('enquanto o re-auth está em andamento, o estado permanece "loading"', async () => {

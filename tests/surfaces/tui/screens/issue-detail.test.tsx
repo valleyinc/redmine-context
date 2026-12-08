@@ -164,10 +164,12 @@ describe('TUI: IssueDetailScreen — 404', () => {
 
 describe('TUI: IssueDetailScreen — abandono do re-login', () => {
   it('mostra a mensagem neutra de "auth-aborted" (não o banner de erro)', () => {
-    mockState({ status: 'auth-aborted', message: 'login cancelado — r tenta de novo.' });
+    mockState({ status: 'auth-aborted', message: 'Login cancelado.' });
     const { lastFrame } = renderDetail();
-    expect(lastFrame()).toContain('login cancelado');
-    expect(lastFrame()).toContain('r tenta de novo.');
+    const frame = lastFrame() ?? '';
+    expect(frame).toContain('Login cancelado.');
+    expect(frame).toContain('r tenta de novo,'); // o rodapé já oferece o retry
+    expect(frame.match(/tenta de novo/g)).toHaveLength(1); // #399: sem repetir na mensagem
   });
 });
 

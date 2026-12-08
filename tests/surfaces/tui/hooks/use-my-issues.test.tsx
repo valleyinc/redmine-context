@@ -37,7 +37,7 @@ vi.mock('../../../../src/surfaces/tui/hooks/use-auth-guard.js', async (importOri
 });
 
 import * as core from '../../../../src/index.js';
-import { RedmineForbiddenError, type HttpClient } from '../../../../src/index.js';
+import { RedmineForbiddenError, type HttpClient, type RedmineIssuePayload } from '../../../../src/index.js';
 import {
   ReAuthAbortedError,
   useAuthGuard,
@@ -163,6 +163,26 @@ describe('useMyIssues: carregando → sucesso', () => {
     const { lastFrame } = render(<Harness options={{ env: { REDMINE_URL: BASE_URL } }} />);
     await vi.waitFor(() => expect(lastFrame()).toContain('status:loaded'));
     expect(lastFrame()).not.toContain(API_KEY);
+  });
+});
+
+describe('useMyIssues: servidor hostil (#395)', () => {
+  it('descarta o item cujo id não é inteiro seguro: id string com OSC, NaN e fracionário não chegam à lista', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue(API_KEY);
+    vi.mocked(core.createHttpClient).mockReturnValue(FAKE_HTTP_CLIENT);
+    const status = { id: 1, name: 'Nova' };
+    const hostile = [
+      { id: `1${HOSTILE_FILENAME}`, subject: 'Forjada', status },
+      { id: Number.NaN, subject: 'NaN', status },
+      { id: 1.5, subject: 'Fracionária', status },
+    ] as unknown as RedmineIssuePayload[];
+    vi.mocked(core.listIssues).mockResolvedValue([...hostile, { id: 2, subject: 'Legítima', status }]);
+
+    const { lastFrame } = render(<Harness options={{ env: { REDMINE_URL: BASE_URL } }} />);
+    await vi.waitFor(() => expect(lastFrame()).toContain('status:loaded'));
+    expect(lastFrame()).toContain('issues:2:Legítima:Nova');
+    expect(lastFrame()).not.toContain('Forjada');
+    expect(lastFrame()).not.toContain(']52;');
   });
 });
 

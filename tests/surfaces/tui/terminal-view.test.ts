@@ -71,6 +71,13 @@ describe('terminalView: cópia com todo texto do Redmine numa linha segura para 
     expect(terminalView(ISSUE).id).toBe(9);
   });
 
+  it('chaves de Map e de objeto ficam cruas: são só de consulta, nunca exibidas (#395)', () => {
+    const key = `k${HOSTILE_FILENAME}`;
+    const view = terminalView({ map: new Map([[key, `v${HOSTILE_FILENAME}`]]), record: { [key]: 1 } });
+    expect(view.map.get(key)).toBe('vab.pdf'); // a consulta pela chave crua continua achando o valor
+    expect(view.record[key]).toBe(1);
+  });
+
   it('fora do contrato lança em vez de virar {} em silêncio: Set, Date, instância de classe, função e ciclo', () => {
     class Ref {
       name = 'x';

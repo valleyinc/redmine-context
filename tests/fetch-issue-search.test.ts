@@ -142,12 +142,15 @@ describe('fetchIssueSearch: id inválido (#272)', () => {
   it('descarta o item cujo id não é inteiro seguro, sem forjar linha na lista', async () => {
     const forged = { id: '1\n- **#999** — forjada', subject: 'X', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
     const fractional = { id: 1.5, subject: 'Y', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
-    vi.mocked(client.listIssues).mockResolvedValue([forged, fractional, issue(2, 'Dois')]);
+    const osc = { id: '1\u001b]52;c;ZXZpbA==\u0007', subject: 'Z', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload; // servidor hostil (#395)
+    const nan = { id: Number.NaN, subject: 'W', status: { id: 1, name: 'New' } } as unknown as RedmineIssuePayload;
+    vi.mocked(client.listIssues).mockResolvedValue([forged, fractional, osc, nan, issue(2, 'Dois')]);
 
     const res = await fetchIssueSearch({ ...BASE, filters: {} });
 
     expect(res.count).toBe(1);
     expect(res.items.map((item) => item.id)).toEqual([2]);
     expect(res.content).not.toContain('#999');
+    expect(res.content).not.toContain(']52;');
   });
 });

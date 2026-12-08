@@ -19,15 +19,17 @@ const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
 
 /** Lista de atalhos conhecidos pela TUI (crescerá conforme novas telas chegam). */
 const SHORTCUTS: Array<{ key: string; description: string }> = [
-  { key: '?', description: 'abre esta tela' },
-  { key: 'd', description: 'abre o doctor (diagnóstico: Node, instância, credencial, conectividade)' },
-  { key: 'c', description: 'abre a configuração (instância + logout)' },
-  { key: 'a', description: 'abre a aparência (escolher a paleta de cores)' },
-  { key: 'Shift+E', description: 'exporta o bundle da issue aberta (no detalhe)' },
-  { key: 'Shift+T', description: 'abre o painel de jobs da sessão (na home/detalhe)' },
+  { key: '?', description: 'mostra esta tela de atalhos' },
+  { key: 'd', description: 'abre o diagnóstico (doctor)' },
+  { key: 'c', description: 'abre a configuração (instância e logout)' },
+  { key: 'a', description: 'abre a aparência (paleta de cores)' },
+  { key: 'Shift+E', description: 'exporta o bundle da issue (no detalhe)' },
+  { key: 'Shift+T', description: 'abre o painel de jobs (na home e no detalhe)' },
   { key: 'b / Esc', description: 'volta para a tela anterior' },
   { key: 'q', description: 'sai da TUI' },
 ];
+/** Coluna das teclas: "b / Esc" e "Shift+E" mais um espaço (#399). */
+const KEY_COL = 9;
 
 /** Tela de atalhos: `b` (ou `Esc`, atalho global) volta para a tela anterior (ver `app.tsx`). */
 export function AboutScreen() {
@@ -46,13 +48,15 @@ export function AboutScreen() {
         Atalhos
       </Text>
       <Box marginTop={1} flexDirection="column">
+        {/* Tecla numa caixa de largura fixa: a descrição começa sempre na mesma
+            coluna e, quando quebra, a continuação recua até ela (#399). */}
         {SHORTCUTS.map((shortcut) => (
-          <Text key={shortcut.key}>
-            <Text color={theme.accent}>
-              {shortcut.key}
-            </Text>{' '}
-            {shortcut.description}
-          </Text>
+          <Box key={shortcut.key}>
+            <Box width={KEY_COL} flexShrink={0}>
+              <Text color={theme.accent}>{shortcut.key}</Text>
+            </Box>
+            <Text>{shortcut.description}</Text>
+          </Box>
         ))}
       </Box>
       <ShortcutFooter pairs={BACK_SHORTCUT} />

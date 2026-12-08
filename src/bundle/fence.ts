@@ -328,15 +328,23 @@ export function redmineLine(raw: string): string {
 /** `<` que sobra depois da neutralização: fora de bloco, abriria tag ou comentário HTML (#380). */
 const LESS_THAN = /</g;
 
-/** Escritas índicas em que o ZWJ entre letras escolhe a forma da conjunção (क्‍ष). */
-const INDIC = String.raw`\p{scx=Deva}\p{scx=Beng}\p{scx=Guru}\p{scx=Gujr}\p{scx=Orya}\p{scx=Taml}\p{scx=Telu}\p{scx=Knda}\p{scx=Mlym}\p{scx=Sinh}`;
+/** Escritas índicas (`sc`, não `scx`: danda e acento védico ficam de fora); a letra vem do `\p{L}`. */
+const INDIC = String.raw`\p{sc=Deva}\p{sc=Beng}\p{sc=Guru}\p{sc=Gujr}\p{sc=Orya}\p{sc=Taml}\p{sc=Telu}\p{sc=Knda}\p{sc=Mlym}\p{sc=Sinh}`;
+const VIRAMA = String.raw`\u094D\u09CD\u0A4D\u0ACD\u0B4D\u0BCD\u0C4D\u0CCD\u0D3B\u0D3C\u0D4D\u0DCA`; // o ZWJ índico só muda a forma junto dele
 /**
- * Onde ZWJ, FE0E e FE0F compõem e ficam crus (#394): o seletor logo depois de um `\p{Emoji}`; o
- * ZWJ entre dois pictográficos (tom de pele e FE0F podem vir antes dele) ou entre letras índicas.
+ * Onde ZWJ, FE0E e FE0F compõem e ficam crus (#394), olhando o texto original:
+ * - seletor depois de um `\p{Emoji}` que não seja tom de pele; num dígito, `#` ou `*`, só no keycap (`1️⃣`);
+ * - ZWJ entre dois pictográficos, com tom de pele ou FE0F antes dele (`👩🏽‍💻`, `❤️‍🔥`);
+ * - ZWJ depois do virama e antes de letra índica (`क्‍ष`), ou entre letra e virama (`র‍্য`).
  * Fora disso, ou a partir do segundo seguido, são canal escondido e saem como `\u{…}`.
- * Lookarounds de tamanho fixo: linear.
+ * Lookbehinds de até 2 code points: linear.
  */
-const COMPOSES = String.raw`(?<=\p{Emoji})[\uFE0E\uFE0F]|(?<=\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}]?\uFE0F?)\u200D(?=\p{Extended_Pictographic})|(?<=[${INDIC}])\u200D(?=[${INDIC}])`;
+const COMPOSES = [
+  String.raw`(?<=[#*0-9])[\uFE0E\uFE0F](?=\u20E3)`,
+  String.raw`(?<![#*0-9\p{Emoji_Modifier}])(?<=\p{Emoji})[\uFE0E\uFE0F]`,
+  String.raw`(?<=\p{Extended_Pictographic}[\u{1F3FB}-\u{1F3FF}\uFE0F]?)\u200D(?=\p{Extended_Pictographic})`,
+  String.raw`(?<=[${VIRAMA}])\u200D(?=\p{L})(?=[${INDIC}])|(?<=\p{L})(?<=[${INDIC}])\u200D(?=[${VIRAMA}])`, // letra: o virama também é da escrita
+].join('|');
 /**
  * O que sai como `\u{…}` (#372): C1, Cf, Default_Ignorable e surrogate solto, menos o que
  * {@link COMPOSES}. Os seletores U+E0100–E01EF e os Tags contrabandeiam texto atrás de um

@@ -32,6 +32,7 @@ vi.mock('../../../../src/surfaces/tui/hooks/use-issue-detail.js', async (importO
 });
 
 import type { Attachment, Issue } from '../../../../src/index.js';
+import { dateFormats, formatDateTime } from '../../../../src/i18n/dates.js';
 import * as useIssueDetailModule from '../../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import type { IssueDetailState } from '../../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
@@ -181,8 +182,10 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
     expect(frame).toContain('Alta');
     expect(frame).toContain('Ana Autora');
     expect(frame).toContain('Bruno Responsável');
-    expect(frame).toContain('2024-01-01');
-    expect(frame).toContain('2024-01-10');
+    // Datas no formato do idioma e no fuso local (#392), não o ISO cru.
+    expect(frame).toContain(formatDateTime(dateFormats(), RICH_ISSUE.created_on));
+    expect(frame).toContain(formatDateTime(dateFormats(), RICH_ISSUE.updated_on));
+    expect(frame).not.toContain('2024-01-01T');
   });
 
   it('mostra o início da descrição e o histórico de journals com autor/data e notas', () => {
@@ -212,19 +215,27 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
 });
 
 describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
-  it('"e" empilha a tela de exportação quando a issue está carregada', async () => {
+  it('Shift+E empilha a tela de exportação quando a issue está carregada', async () => {
+    const nav = navMock();
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
+    const { stdin } = renderDetail(nav);
+    await press(stdin, 'E');
+    expect(nav.push).toHaveBeenCalledWith('export');
+  });
+
+  it('"e" minúsculo não exporta: a tecla solta disparava por engano (#392)', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
     await press(stdin, 'e');
-    expect(nav.push).toHaveBeenCalledWith('export');
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
-  it('"e" não faz nada enquanto a issue ainda carrega', async () => {
+  it('Shift+E não faz nada enquanto a issue ainda carrega', async () => {
     const nav = navMock();
     mockState({ status: 'loading' });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 'e');
+    await press(stdin, 'E');
     expect(nav.push).not.toHaveBeenCalled();
   });
 
@@ -256,19 +267,27 @@ describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
 });
 
 describe('TUI: IssueDetailScreen — painel de jobs (#34)', () => {
-  it('"t" empilha "jobs" com a issue carregada', async () => {
+  it('Shift+T empilha "jobs" com a issue carregada', async () => {
+    const nav = navMock();
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
+    const { stdin } = renderDetail(nav);
+    await press(stdin, 'T');
+    expect(nav.push).toHaveBeenCalledWith('jobs');
+  });
+
+  it('"t" minúsculo não abre os jobs (#392)', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
     await press(stdin, 't');
-    expect(nav.push).toHaveBeenCalledWith('jobs');
+    expect(nav.push).not.toHaveBeenCalled();
   });
 
-  it('"t" empilha "jobs" mesmo enquanto a issue ainda carrega (sem a restrição de "e")', async () => {
+  it('Shift+T empilha "jobs" mesmo enquanto a issue ainda carrega (sem a restrição de Shift+E)', async () => {
     const nav = navMock();
     mockState({ status: 'loading' });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 't');
+    await press(stdin, 'T');
     expect(nav.push).toHaveBeenCalledWith('jobs');
   });
 });

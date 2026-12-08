@@ -1,6 +1,6 @@
 /**
  * Registro leve de jobs da sessão (#34/M2-11) — fonte de dados do painel de
- * jobs (`./screens/jobs.tsx`, tecla `t` na home/detalhe).
+ * jobs (`./screens/jobs.tsx`, Shift+T na home/detalhe).
  *
  * Mesmo padrão de `./screens/home-selection.tsx`/`./screens/loaded-issue-context.tsx`
  * (ver o JSDoc de qualquer um dos dois para as alternativas descartadas —

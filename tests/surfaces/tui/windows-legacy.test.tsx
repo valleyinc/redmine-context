@@ -36,6 +36,13 @@ vi.mock('../../../src/surfaces/tui/hooks/use-issue-search.js', async (importOrig
   return { ...actual, useIssueSearch: vi.fn() };
 });
 
+vi.mock('../../../src/surfaces/tui/hooks/use-status-options.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../src/surfaces/tui/hooks/use-status-options.js')>();
+  // Implementação real por padrão (só os agregados, sem rede); o teste do divisor injeta status da instância.
+  return { ...actual, useStatusOptions: vi.fn(actual.useStatusOptions) };
+});
+
 vi.mock('../../../src/surfaces/tui/hooks/use-issue-detail.js', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../../src/surfaces/tui/hooks/use-issue-detail.js')>();
@@ -54,6 +61,8 @@ import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/
 import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import * as useIssueSearchModule from '../../../src/surfaces/tui/hooks/use-issue-search.js';
 import * as useMyIssuesModule from '../../../src/surfaces/tui/hooks/use-my-issues.js';
+import * as useStatusOptionsModule from '../../../src/surfaces/tui/hooks/use-status-options.js';
+import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
 import { IssueDetailScreen } from '../../../src/surfaces/tui/screens/issue-detail.js';
@@ -77,6 +86,7 @@ const FORBIDDEN_GLYPHS: readonly string[] = [
   UNICODE_GLYPHS.arrowUp,
   UNICODE_GLYPHS.arrowDown,
   UNICODE_GLYPHS.maskBullet,
+  UNICODE_GLYPHS.horizontalRule,
   ...UNICODE_GLYPHS.spinnerFrames,
 ];
 
@@ -108,10 +118,12 @@ function expectNoUnicodeGlyphs(frame: string | undefined): void {
 }
 
 afterEach(() => {
+  resetTypingGuard(); // a busca aberta num teste deixaria o "f" do seguinte como texto
   vi.mocked(useMyIssuesModule.useMyIssues).mockReset();
   vi.mocked(useIssueSearchModule.useIssueSearch).mockReset();
   vi.mocked(useIssueDetailModule.useIssueDetail).mockReset();
   vi.mocked(loadedIssueModule.useLoadedIssue).mockReset();
+  vi.mocked(useStatusOptionsModule.useStatusOptions).mockReset();
 });
 
 describe('Windows legado — HomeScreen (lista) em 80 colunas, glyphs ASCII', () => {
@@ -172,6 +184,22 @@ describe('Windows legado — HomeScreen (lista) em 80 colunas, glyphs ASCII', ()
     // A reticência do placeholder degradou para ASCII sob o mock de glyphs.
     expect(frame).toContain('digite para buscar...');
     expectNoLineOverflow(frame, WIDTH);
+    cleanup();
+  });
+
+  it('o divisor do seletor de status degrada para "-" (sem mojibake, #392)', async () => {
+    vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue([
+      { value: 'all', label: 'Todas' },
+      { value: 'open', label: 'Abertas' },
+      { value: 'closed', label: 'Fechadas' },
+      { value: 1, label: 'Nova' },
+    ]);
+    const { lastFrame, stdin, cleanup } = renderHome();
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    const frame = stripAnsi(lastFrame() ?? '');
+    expect(frame).toContain(`  ${'-'.repeat(18)}`);
+    expectNoUnicodeGlyphs(frame);
     cleanup();
   });
 });

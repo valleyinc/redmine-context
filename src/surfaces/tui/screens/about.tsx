@@ -19,7 +19,8 @@ const SHORTCUTS: Array<{ key: string; description: string }> = [
   { key: 'd', description: 'abre o doctor (diagnóstico: Node, instância, credencial, conectividade)' },
   { key: 'c', description: 'abre a configuração (instância + logout)' },
   { key: 'a', description: 'abre a aparência (escolher a paleta de cores)' },
-  { key: 't', description: 'abre o painel de jobs da sessão (na home/detalhe)' },
+  { key: 'Shift+E', description: 'exporta o bundle da issue aberta (no detalhe)' },
+  { key: 'Shift+T', description: 'abre o painel de jobs da sessão (na home/detalhe)' },
   { key: 'b / Esc', description: 'volta para a tela anterior' },
   { key: 'q', description: 'sai da TUI' },
 ];

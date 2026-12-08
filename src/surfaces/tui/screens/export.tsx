@@ -1,6 +1,6 @@
 /**
  * Tela de exportação do bundle (#33) — aberta a partir do detalhe da issue
- * (`e`, ver `./issue-detail.tsx`), SOMENTE quando a issue já terminou de
+ * (Shift+E, ver `./issue-detail.tsx`), SOMENTE quando a issue já terminou de
  * carregar (`state.status === 'loaded'` naquela tela).
  *
  * Reusa a issue já normalizada em memória via `./loaded-issue-context.js`

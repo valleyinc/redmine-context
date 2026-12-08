@@ -37,7 +37,7 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine } from './fence.js';
+import { decodeEntitiesOutsideCode, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine } from './fence.js';
 import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
@@ -175,7 +175,7 @@ function renderDescription(issue: Issue): string {
   if (issue.description === undefined) {
     return `${title}\n\n_${t('empty.noDescription')}_`;
   }
-  return `${title}\n\n${fenceSection([decodeEntities(issue.description)])}`;
+  return `${title}\n\n${fenceSection([decodeEntitiesOutsideCode(issue.description)])}`;
 }
 
 /**
@@ -248,7 +248,7 @@ function renderJournal(journal: Journal, issue: Issue, lookups: DetailLookups | 
     lines.push(`${label}: ${from} → ${to}`);
   }
   if (journal.notes !== undefined) {
-    for (const line of quoteLines(decodeEntities(journal.notes))) {
+    for (const line of quoteLines(decodeEntitiesOutsideCode(journal.notes))) {
       lines.push(line); // laço, não spread: nota enorme estouraria a pilha
     }
   }

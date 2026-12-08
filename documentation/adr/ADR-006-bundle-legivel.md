@@ -128,8 +128,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    comuns (delimitadores, aspas, espaços, traços, tipografia e os acentos do português e do
    espanhol), separada da tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso
    dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida
-   por janela. Riscos aceitos: a descrição e as notas decodificam também dentro de bloco de
-   código (`<pre>`, `@...@`), onde o Redmine mostraria a entidade literal (#373). O controle,
+   por janela. Na descrição e nas notas, a entidade dentro de código fica literal, como o Redmine
+   a mostra (#373, `decodeEntitiesOutsideCode`): fence de crases ou tis, `<pre>`/`<code>`, span de
+   crases e `@...@` do Textile, com as regras dos dois formatos (na dúvida, não decodifica); fence
+   ou tag sem fechamento vai até o fim do valor, e a varredura é linear. O controle,
    o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são tratados à parte (#372, abaixo).
    *Controle e formato crus no MD (#372, `visibleControls`):* o que chega cru da API, do anexo
    `.txt` ou do `unescapeXml` do OOXML não sai cru no Markdown, nem dentro do bloco nem fora dele

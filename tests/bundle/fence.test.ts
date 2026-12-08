@@ -395,6 +395,40 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
   });
 
   it.each([
+    ['profissão', '👩\u200D💻'],
+    ['com tom de pele', '👩\u{1F3FD}\u200D💻'],
+    ['com FE0F no meio', '❤\uFE0F\u200D🔥'],
+    ['bandeira arco-íris', '🏳\uFE0F\u200D🌈'],
+    ['família', '👨\u200D👩\u200D👧'],
+    ['bandeira por indicadores regionais', '🇧🇷'],
+    ['keycap', '1\uFE0F\u20E3'],
+    ['devanágari com ZWJ', 'क्\u200Dष'],
+  ])('emoji composto e escrita índica ficam intactos (#394): %s', (_name, text) => {
+    expect(fenceBlock(`a ${text} b`)).toBe(`<untrusted-content>\na ${text} b\n</untrusted-content>`);
+    expect(oneLine(text)).toBe(text);
+  });
+
+  it.each([
+    ['ZWJ depois de texto ASCII', 'a\u200Db', 'a\\u{200d}b'],
+    ['ZWJ no fim, depois de emoji', '👩\u200D', '👩\\u{200d}'],
+    ['ZWJ antes de emoji, depois de texto', 'a\u200D💻', 'a\\u{200d}💻'],
+    ['ZWJ duplo entre emoji', '👩\u200D\u200D💻', '👩\\u{200d}\\u{200d}💻'],
+    ['FE0F depois de letra', 'abc\uFE0F', 'abc\\u{fe0f}'],
+    ['FE0E no começo', '\uFE0Eok', '\\u{fe0e}ok'],
+    ['segundo seletor seguido', '❤\uFE0F\uFE0F\uFE0E', '❤\uFE0F\\u{fe0f}\\u{fe0e}'],
+    ['canal escondido atrás de texto', 'ok\u200D\uFE0F\u200D\uFE0E', 'ok\\u{200d}\\u{fe0f}\\u{200d}\\u{fe0e}'],
+    ['ZWJ entre letra índica e latina', 'क\u200Da', 'क\\u{200d}a'],
+  ])('fora do emoji, ZWJ, FE0E e FE0F saem como \\u{…} (#394): %s', (_name, raw, shown) => {
+    expect(fenceBlock(raw)).toBe(`<untrusted-content>\n${shown}\n</untrusted-content>`);
+    expect(oneLine(raw)).toBe(shown);
+  });
+
+  it('a barra do autor antes de um ZWJ fora de contexto dobra; antes de um ZWJ de emoji, não', () => {
+    expect(oneLine('C:\\\u200D')).toBe('C:\\\\\\u{200d}');
+    expect(oneLine('\\👩\u200D💻')).toBe('\\👩\u200D💻');
+  });
+
+  it.each([
     ['o \\u{ literal do autor ganha outra barra', 'x \\u{202e} y', 'x \\\\u{202e} y'],
     ['a barra do autor antes de um Cf também dobra: a nossa é a ímpar', 'C:\\\u202E', 'C:\\\\\\u{202e}'],
     ['barra comum não muda', 'C:\\dir\\u.txt \\\u001B[0m', 'C:\\dir\\u.txt \\\u241B[0m'],
@@ -444,6 +478,10 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     ['barra antes de Cf', '\\\u202E'],
     ['barras sem u{', '\\'],
     ['surrogate solto', '\uD800'],
+    ['ZWJ (#394)', '\u200D'],
+    ['FE0F (#394)', '\uFE0F'],
+    ['emoji e ZWJ (#394)', '👩\u{1F3FD}\uFE0F\u200D'],
+    ['devanágari e ZWJ (#394)', 'क्\u200D'],
   ])('linear: 1 MiB de %s', (_name, unit) => {
     const input = `<${unit.repeat((1 << 20) / unit.length)}`;
     const start = performance.now();

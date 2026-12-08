@@ -19,7 +19,7 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
 ## Decisão
 
 1. **Uma fence por seção**: assunto, descrição, custom fields, cada journal, relações,
-   sub-issues, anexos e busca. Uma nota no topo do bundle explica a tag. O nome
+   sub-issues, anexos e busca. Uma nota no topo do bundle explica a tag e os glifos de controle (`␛`, `␇`, `\u{…}`, #394). O nome
    `<untrusted-content>` continua o mesmo, é neutro em idioma e compatível com quem já lê o bundle.
 2. **Estrutura que não pode ser forjada**: dentro do bloco, cada valor externo fica numa linha
    só; notas de journal vêm citadas linha a linha (`> `); o cabeçalho do journal (data e autor)
@@ -156,10 +156,14 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    - **Barra do autor**: uma sequência de `\` antes de `u{` ou de um caractere escapado dobra.
      O `\u{202e}` digitado sai `\\u{202e}` e o RLO real sai `\u{202e}`: o nosso é sempre o de
      barra ímpar, e o autor não forja um invisível que não havia. Barra comum não muda.
-   - **ZWJ (U+200D), FE0E e FE0F**: preservados, porque compõem emoji (`👩‍💻`, `❤️`). Não
-     reordenam nem executam, mas uma sequência deles fora de emoji é um canal escondido de pouca
-     banda (~1,6 bit por caractere): risco aceito até o #394, que os limita ao contexto de
-     emoji. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.
+   - **ZWJ (U+200D), FE0E e FE0F**: crus só onde compõem (#394). O seletor fica logo depois de
+     um `\p{Emoji}` (`❤️`, o keycap `1️⃣`); o ZWJ, entre dois `\p{Extended_Pictographic}` (com
+     tom de pele e FE0F antes dele: `👩🏽‍💻`, `❤️‍🔥`, `🏳️‍🌈`) ou entre letras das escritas
+     índicas (`क्‍ष`). Fora disso, ou a partir do segundo seguido, saem como `\u{…}`: uma
+     fileira deles atrás de texto era canal escondido de ~1,6 bit por caractere. Lookarounds de
+     tamanho fixo, então segue linear. Troca aceita: o ZWJ índico no fim da palavra (meia-forma
+     isolada como `ক্ষ্‍`, chillu legada do malaiala) sai como `\u{200d}`: é raro, e o malaiala
+     tem chillu atômicas desde o Unicode 5.1. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.
    Ordem: fins de linha → neutralização → `visibleControls`. A troca vem DEPOIS da neutralização
    para a tag partida por CSI continuar com `‹ ›` (`‹␛[0m/untrusted-content›`), e não cria tag:
    cada caractere trocado já era espaço ou sumia em alguma leitura da detecção, e o glifo e o

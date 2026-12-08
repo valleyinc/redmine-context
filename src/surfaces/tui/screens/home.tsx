@@ -98,7 +98,7 @@ const SEARCH_FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
   [`${glyphs.arrowUp}/${glyphs.arrowDown}`, 'navega,'],
   ['Enter', 'abre.'],
 ];
-/** Dica sob os erros da lista, colada à mensagem. */
+/** Dica sob os erros e o login cancelado da lista, colada à mensagem. */
 const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['r', 'tenta de novo.']];
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
@@ -580,6 +580,7 @@ export function HomeScreen() {
             // Esc) — `theme.muted`, não `theme.danger` (não é uma falha).
             <Box marginTop={1} flexDirection="column">
               <Text color={theme.muted}>{state.message}</Text>
+              <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 

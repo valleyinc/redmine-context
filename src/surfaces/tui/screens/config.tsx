@@ -16,11 +16,18 @@ import { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 
 import { createCredentialCascade, describeCredentialSource, terminalMessage } from '../../../index.js';
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { useDoctorStatus } from '../hooks/use-doctor-status.js';
 import { useInstance } from '../instance.js';
 import { useNavigation } from '../navigation.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
+
+/** Atalhos com a credencial ainda salva (#399). */
+const CONFIG_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
+  ['l', 'faz logout (remove a credencial salva),'],
+  ['b', 'volta.'],
+];
 
 /** Rótulo legível da origem da instância (#187). */
 function originLabel(origin: 'env' | 'config' | 'none'): string {
@@ -120,7 +127,7 @@ export function ConfigScreen() {
               continuar ativa por essa variável. Remova-a manualmente para desativar por completo.
             </Text>
           ) : null}
-          <Text color={theme.muted}>Pressione qualquer tecla para voltar ao início.</Text>
+          <Text color={theme.muted}>Qualquer tecla volta ao início.</Text>
         </Box>
       ) : null}
 
@@ -129,25 +136,11 @@ export function ConfigScreen() {
           <Text color={theme.danger}>
             {symbols.cross} Falha ao remover a credencial: {errorMessage}
           </Text>
-          <Text color={theme.muted}>Pressione qualquer tecla para voltar ao início.</Text>
+          <Text color={theme.muted}>Qualquer tecla volta ao início.</Text>
         </Box>
       ) : null}
 
-      {logoutState === 'idle' ? (
-        <Box marginTop={1}>
-          <Text color={theme.muted}>
-            Pressione{' '}
-            <Text color={theme.accent}>
-              l
-            </Text>{' '}
-            para fazer logout (remove a credencial salva),{' '}
-            <Text color={theme.accent}>
-              b
-            </Text>{' '}
-            para voltar.
-          </Text>
-        </Box>
-      ) : null}
+      {logoutState === 'idle' ? <ShortcutFooter pairs={CONFIG_SHORTCUTS} /> : null}
     </Box>
   );
 }

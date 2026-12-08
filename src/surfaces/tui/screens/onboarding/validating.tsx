@@ -25,11 +25,15 @@ import { Box, Text } from 'ink';
 import { useEffect, useState } from 'react';
 
 import { terminalMessage } from '../../../../index.js';
+import { ShortcutFooter, type ShortcutPair } from '../../components/shortcut-footer.js';
 import { Spinner } from '../../components/spinner.js';
 import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
 import { useOnboarding } from './onboarding-context.js';
+
+/** Saída da falha de validação: voltar ao passo anterior e tentar de novo (#399). */
+const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['Esc', 'volta para tentar de novo.']];
 
 /** Sugestão de próxima ação para erros de rede/TLS (ex.: CA interna). */
 const NETWORK_ERROR_HINT =
@@ -97,15 +101,7 @@ export function OnboardingValidatingScreen() {
         <Box marginTop={1}>
           <Text color={theme.danger}>{NETWORK_ERROR_HINT}</Text>
         </Box>
-        <Box marginTop={1}>
-          <Text color={theme.muted}>
-            Pressione{' '}
-            <Text color={theme.accent}>
-              Esc
-            </Text>{' '}
-            para voltar e tentar novamente.
-          </Text>
-        </Box>
+        <ShortcutFooter pairs={RETRY_SHORTCUT} />
       </Box>
     );
   }

@@ -240,7 +240,7 @@ export function useIssueSearch(
         if (cause instanceof ReAuthAbortedError) {
           setState({
             status: 'auth-aborted',
-            message: 'login cancelado — pressione f/digite de novo para tentar',
+            message: 'Login cancelado. Digite de novo para tentar.', // na busca, r é texto (#399)
           });
           return;
         }

@@ -294,8 +294,8 @@ describe('useIssueDetail: abandono do re-login — ReAuthAbortedError', () => {
     const { lastFrame } = render(<Harness issueId={42} options={{ env: { REDMINE_URL: BASE_URL } }} />);
 
     await vi.waitFor(() => expect(lastFrame()).toContain('status:auth-aborted'));
-    expect(lastFrame()).toContain('message:login cancelado');
-    expect(lastFrame()).toContain('pressione r');
+    expect(lastFrame()).toContain('message:Login cancelado.');
+    expect(lastFrame()).not.toContain('tenta de novo'); // o r vem no rodapé da tela (#399)
   });
 
   it('retry() após "auth-aborted" refaz a busca do zero e pode carregar com sucesso', async () => {

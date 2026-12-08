@@ -307,7 +307,7 @@ function AppShell() {
       <Breadcrumb stack={stack} />
       {armed ? (
         <Box paddingX={1} marginBottom={1}>
-          <Text color={theme.warning}>{symbols.warning} Pressione Ctrl+C de novo para sair.</Text>
+          <Text color={theme.warning}>{symbols.warning} Ctrl+C de novo para sair.</Text>
         </Box>
       ) : null}
       <Box flexGrow={1} flexDirection="column">

@@ -1,6 +1,7 @@
 /**
  * Layout em 60, 80 e 100 colunas (#392): cabeçalho da home, linha de datas do
- * detalhe, divisor do seletor de status e rodapé do detalhe.
+ * detalhe, divisor do seletor de status e rodapé do detalhe. A #399 soma a linha
+ * Autor/Responsável do detalhe e o rodapé da busca aberta.
  *
  * Os quatro achados da issue eram `<Text>` irmãos num `<Box>` em linha: quando a
  * soma passa da largura, o Ink os sobrepõe ou quebra no meio da palavra
@@ -218,6 +219,66 @@ describe('#392 — cabeçalho da home', () => {
     },
   );
 
+  it('#399: rodapé da busca aberta sem a dica repetida do filtro', async () => {
+    const { lastFrame, stdin, cleanup } = renderHome(100);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    expect(flat(lastFrame())).toContain('Esc fecha a busca, ↑/↓ navega, Enter abre.');
+    expect(flat(lastFrame())).not.toContain('O filtro é');
+    cleanup();
+  });
+
+  it('#399: busca vazia ensina o f em uma frase curta', async () => {
+    const { lastFrame, stdin, cleanup } = renderHome(100);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    expect(flat(lastFrame())).toContain('Digite para buscar. f filtra com a busca fechada.');
+    expect(flat(lastFrame())).not.toContain('o filtro de status é');
+    cleanup();
+  });
+
+  it.each([40, 50, 60])('#399: %i colunas: rodapé da busca só quebra entre pares', async (width) => {
+    const { lastFrame, stdin, cleanup } = renderHome(width);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    const rendered = lines(lastFrame());
+    const start = rendered.findIndex((line) => line.includes('fecha a busca,'));
+    const footer = rendered.slice(start).filter((line) => line.trim() !== '');
+    for (const pair of ['Esc fecha a busca,', '↑/↓ navega,', 'Enter abre.']) {
+      expect(footer.some((line) => line.includes(pair))).toBe(true);
+    }
+    for (const line of footer) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
+    if (width === 40) expect(footer[1]?.trim()).toBe('Enter abre.');
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('#399: erro de rede da lista oferece "r tenta de novo." colado no erro', () => {
+    vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({
+      state: { status: 'error-network', message: 'falhou' },
+      retry: vi.fn(),
+    });
+    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: { status: 'idle' }, clear: vi.fn() });
+    vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue(STATUS_OPTIONS);
+    const { lastFrame, cleanup } = renderAtWidth(
+      <ThemeProvider>
+        <TerminalHeightProvider height={HEIGHT}>
+          <NavigationProvider value={navMock()}>
+            <HomeSelectionProvider>
+              <HomeScreen />
+            </HomeSelectionProvider>
+          </NavigationProvider>
+        </TerminalHeightProvider>
+      </ThemeProvider>,
+      60,
+    );
+    const rendered = lines(lastFrame()).map((line) => line.trim());
+    const hint = rendered.indexOf('r tenta de novo.');
+    expect(hint).toBeGreaterThan(0);
+    expect(rendered[hint - 1]).toContain('falhou'); // sem linha em branco entre o erro e a dica
+    cleanup();
+  });
+
   it('o divisor do seletor de status vem do glyph horizontalRule (─ × 18)', async () => {
     const { lastFrame, stdin, cleanup } = renderHome(60);
     await press(stdin, 'f');
@@ -282,8 +343,8 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
   it('50 colunas: o par Atualizada desce inteiro, rótulos alinhados, frame cabe na altura', () => {
     const { lastFrame, cleanup } = renderDetail(50);
     const rendered = lines(lastFrame()).map((line) => line.trim());
-    expect(rendered).toContain(`Criada     ${created}`);
-    expect(rendered).toContain(`Atualizada ${updated}`);
+    expect(rendered).toContain(`Criada      ${created}`); // #399: coluna de rótulo de 12, a de "Responsável "
+    expect(rendered).toContain(`Atualizada  ${updated}`);
     expectInsideTerminal(lastFrame(), 50);
     cleanup();
   });
@@ -325,5 +386,125 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     expect(flat(lastFrame())).toContain('Shift+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('exporta');
     cleanup();
+  });
+
+  it.each([40, 50])('#399: %i colunas: rodapé quebrado sai da viewport, o frame não passa da altura', (width) => {
+    const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n'); // a viewport rola
+    const state: IssueDetailState = { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} };
+    const { lastFrame, cleanup } = renderDetail(width, state);
+    expect(flat(lastFrame())).toContain('Shift+E exporta, Shift+T jobs, b volta.');
+    expect(lines(lastFrame())).toHaveLength(HEIGHT - 3); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3: texto, borda e margem)
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('#399: 40 colunas: rodapé de erro quebrado cabe na altura', () => {
+    const { lastFrame, cleanup } = renderDetail(40, { status: 'error-network', message: 'falhou' });
+    expect(flat(lastFrame())).toContain('r tenta de novo, Shift+T jobs, b volta.');
+    expectInsideTerminal(lastFrame(), 40, HEIGHT - 3);
+    cleanup();
+  });
+});
+
+describe('#399 — detalhe: linha Autor/Responsável', () => {
+  const LONG_AUTHOR = 'Maria Aparecida dos Santos Albuquerque Ferreira'; // 47: não cabe com o responsável abaixo de 100 colunas
+  const ISSUE: Issue = {
+    id: 321,
+    subject: 'Revisar contrato',
+    project: { id: 1, name: 'Projeto X' },
+    tracker: { id: 1, name: 'Bug' },
+    status: { id: 2, name: 'Em andamento' },
+    priority: { id: 3, name: 'Alta' },
+    author: { id: 5, name: 'Ana' },
+    assigned_to: { id: 7, name: 'Bruno' },
+    created_on: '2024-01-01T10:00:00Z',
+    updated_on: '2024-01-10T15:30:00Z',
+    description: Array.from({ length: 30 }, (_unused, index) => `Linha ${index + 1}`).join('\n'), // a viewport rola
+    custom_fields: [],
+    attachments: [],
+    relations: [],
+    children: [],
+    journals: [],
+  };
+  const LONG: Issue = { ...ISSUE, author: { id: 5, name: LONG_AUTHOR }, assigned_to: { id: 7, name: 'João Pedro Cavalcanti' } };
+  const created = fmt(ISSUE.created_on);
+  const updated = fmt(ISSUE.updated_on);
+
+  function renderDetail(width: number, issue: Issue) {
+    vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
+      state: { status: 'loaded', issue, lookups: {} },
+      retry: vi.fn(),
+    });
+    return renderAtWidth(
+      <ThemeProvider>
+        <TerminalHeightProvider height={HEIGHT}>
+          <NavigationProvider value={navMock()}>
+            <HomeSelectionProvider>
+              <LoadedIssueProvider>
+                <IssueDetailScreen />
+              </LoadedIssueProvider>
+            </HomeSelectionProvider>
+          </NavigationProvider>
+        </TerminalHeightProvider>
+      </ThemeProvider>,
+      width,
+    );
+  }
+
+  /** Linhas do frame sem ANSI e sem as bordas de espaço. */
+  function trimmed(frame: string | undefined): string[] {
+    return lines(frame).map((line) => line.trim());
+  }
+
+  it.each(WIDTHS)('%i colunas, nomes curtos: Autor e Responsável numa linha, sem dois-pontos', (width) => {
+    const { lastFrame, cleanup } = renderDetail(width, ISSUE);
+    expect(trimmed(lastFrame())).toContain('Autor Ana · Responsável Bruno');
+    expect(stripAnsi(lastFrame() ?? '')).not.toContain('Autor:');
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('100 colunas, nomes longos: os dois pares inteiros numa linha', () => {
+    const { lastFrame, cleanup } = renderDetail(100, LONG);
+    const rendered = trimmed(lastFrame());
+    expect(rendered).toContain(`Autor ${LONG_AUTHOR} · Responsável João Pedro Cavalcanti`);
+    expect(rendered).toContain(`Criada ${created} · Atualizada ${updated}`);
+    cleanup();
+  });
+
+  it.each([50, 60, 80])('%i colunas, nomes longos: empilha os 4 pares com os valores na coluna 13', (width) => {
+    const { lastFrame, cleanup } = renderDetail(width, LONG);
+    const rendered = trimmed(lastFrame());
+    const author = rendered.find((line) => line.startsWith('Autor '));
+    expect(author).toBeDefined();
+    const room = width - 6 - 12; // largura útil do detalhe menos a coluna de rótulo
+    const shown = LONG_AUTHOR.length <= room ? LONG_AUTHOR : `${LONG_AUTHOR.slice(0, room - 1)}…`; // em 80 cabe inteiro
+    expect(author).toBe(`Autor       ${shown}`);
+    expect(rendered).toContain('Responsável João Pedro Cavalcanti');
+    expect(rendered).toContain(`Criada      ${created}`);
+    expect(rendered).toContain(`Atualizada  ${updated}`);
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('sem responsável: o placeholder ocupa o lugar do nome, numa linha ou empilhado', () => {
+    const issue: Issue = { ...ISSUE };
+    delete issue.assigned_to; // exactOptionalPropertyTypes: ausente, não undefined
+    const wide = renderDetail(100, issue);
+    expect(trimmed(wide.lastFrame())).toContain('Autor Ana · Responsável —');
+    wide.cleanup();
+    const narrow = renderDetail(50, issue);
+    expect(trimmed(narrow.lastFrame())).toContain('Responsável —');
+    narrow.cleanup();
+  });
+
+  it('as linhas a mais do bloco empilhado saem da viewport: o frame tem a mesma altura em 50, 60 e 100', () => {
+    const heights = [50, 60, 100].map((width) => {
+      const { lastFrame, cleanup } = renderDetail(width, LONG);
+      const rows = lines(lastFrame()).length;
+      cleanup();
+      return rows;
+    });
+    expect(heights).toEqual([HEIGHT - 3, HEIGHT - 3, HEIGHT - 3]); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3)
   });
 });

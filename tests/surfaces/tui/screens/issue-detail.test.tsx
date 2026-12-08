@@ -164,10 +164,12 @@ describe('TUI: IssueDetailScreen — 404', () => {
 
 describe('TUI: IssueDetailScreen — abandono do re-login', () => {
   it('mostra a mensagem neutra de "auth-aborted" (não o banner de erro)', () => {
-    mockState({ status: 'auth-aborted', message: 'login cancelado — pressione r para tentar de novo' });
+    mockState({ status: 'auth-aborted', message: 'Login cancelado.' });
     const { lastFrame } = renderDetail();
-    expect(lastFrame()).toContain('login cancelado');
-    expect(lastFrame()).toContain('pressione r');
+    const frame = lastFrame() ?? '';
+    expect(frame).toContain('Login cancelado.');
+    expect(frame).toContain('r tenta de novo,'); // o rodapé já oferece o retry
+    expect(frame.match(/tenta de novo/g)).toHaveLength(1); // #399: sem repetir na mensagem
   });
 });
 
@@ -321,18 +323,19 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
   it('PgDn/PgUp movem a janela em blocos maiores', async () => {
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
-    // A janela inicial (10 linhas) termina dentro do 1º journal — "Usuário 4"
+    // A janela inicial (24 - 13 de overhead - 1 de rodapé = 10, menos a linha
+    // do indicador = 9 de conteúdo) termina dentro do 1º journal — "Usuário 3"
     // só fica visível depois de rolar uma página inteira para baixo.
-    expect(lastFrame()).not.toContain('Usuário 4');
+    expect(lastFrame()).not.toContain('Usuário 3');
 
     await press(stdin, PAGE_DOWN);
     await vi.waitFor(() => {
-      expect(lastFrame()).toContain('Usuário 4');
+      expect(lastFrame()).toContain('Usuário 3');
     });
 
     await press(stdin, PAGE_UP);
     await vi.waitFor(() => {
-      expect(lastFrame()).not.toContain('Usuário 4');
+      expect(lastFrame()).not.toContain('Usuário 3');
     });
     expect(lastFrame()).toContain('Usuário 1');
   });

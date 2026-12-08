@@ -22,12 +22,16 @@ import {
   type ConnectivityStatus,
   type DoctorStatus,
 } from '../hooks/use-doctor-status.js';
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { useMediaBinaries } from '../hooks/use-media-binaries.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
 import { symbols } from '../symbols.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
+
+/** Única ação da tela além do Esc global (#399). */
+const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
 
 /** Largura mínima garantida ao valor de um `StatusRow`, mesmo em terminais muito estreitos. */
 const MIN_VALUE_WIDTH = 8;
@@ -165,15 +169,7 @@ export function DoctorScreen() {
       </Box>
       <MediaBinariesSection />
       <Box flexGrow={1} />
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          Pressione{' '}
-          <Text color={theme.accent}>
-            b
-          </Text>{' '}
-          para voltar.
-        </Text>
-      </Box>
+      <ShortcutFooter pairs={BACK_SHORTCUT} />
     </Box>
   );
 }

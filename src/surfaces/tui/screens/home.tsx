@@ -39,6 +39,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
 import { TextInput } from '../components/text-input.js';
 import { glyphs } from '../glyphs.js';
@@ -82,7 +83,7 @@ const LIST_MIN_HEIGHT = 5;
 const HEADER_TITLE = 'Minhas issues';
 const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Shift+T jobs`; // os 2 espaços iniciais separam da contagem
 /** Rodapé da home: cada par tecla + verbo é uma unidade; a linha só quebra entre pares (#392). */
-const FOOTER_SHORTCUTS: ReadonlyArray<readonly [string, string]> = [
+const FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
   [`${glyphs.arrowUp}/${glyphs.arrowDown}`, 'navega,'],
   [`${glyphs.arrowLeft}/${glyphs.arrowRight}`, 'página,'],
   ['Enter', 'abre,'],
@@ -91,6 +92,14 @@ const FOOTER_SHORTCUTS: ReadonlyArray<readonly [string, string]> = [
   ['Shift+T', 'jobs,'],
   ['Esc', 'volta.'],
 ];
+/** Rodapé com a busca aberta: o filtro já é explicado na dica acima da lista (#399). */
+const SEARCH_FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
+  ['Esc', 'fecha a busca,'],
+  [`${glyphs.arrowUp}/${glyphs.arrowDown}`, 'navega,'],
+  ['Enter', 'abre.'],
+];
+/** Dica sob os erros e o login cancelado da lista, colada à mensagem. */
+const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['r', 'tenta de novo.']];
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
@@ -483,7 +492,9 @@ export function HomeScreen() {
 
           {searchState.status === 'idle' ? (
             <Box marginTop={1}>
-              <Text color={theme.muted}>Digite para buscar. Esc fecha a busca (o filtro de status é o f com a busca fechada).</Text>
+              <Text color={theme.muted}>
+                Digite para buscar. <Text color={theme.accent}>f</Text> filtra com a busca fechada.
+              </Text>
             </Box>
           ) : null}
 
@@ -551,13 +562,7 @@ export function HomeScreen() {
               <Text color={theme.danger}>
                 {symbols.cross} Falha ao carregar suas issues: {state.message}
               </Text>
-              <Text color={theme.muted}>
-                Pressione{' '}
-                <Text color={theme.accent}>
-                  r
-                </Text>{' '}
-                para tentar de novo.
-              </Text>
+              <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 
@@ -566,13 +571,7 @@ export function HomeScreen() {
               <Text color={theme.danger}>
                 {symbols.cross} {state.message}
               </Text>
-              <Text color={theme.muted}>
-                Pressione{' '}
-                <Text color={theme.accent}>
-                  r
-                </Text>{' '}
-                para tentar de novo.
-              </Text>
+              <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 
@@ -581,6 +580,7 @@ export function HomeScreen() {
             // Esc) — `theme.muted`, não `theme.danger` (não é uma falha).
             <Box marginTop={1} flexDirection="column">
               <Text color={theme.muted}>{state.message}</Text>
+              <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 
@@ -610,24 +610,7 @@ export function HomeScreen() {
 
       {/* Espaçador: ancora os atalhos no RODAPÉ (estilo nano/nvim/tmux). */}
       <Box flexGrow={1} />
-      {isSearching ? (
-        <Box marginTop={1}>
-          <Text color={theme.muted}>
-            <Text color={theme.accent}>Esc</Text> fecha a busca,{' '}
-            <Text color={theme.accent}>{`${glyphs.arrowUp}/${glyphs.arrowDown}`}</Text> navega os resultados,{' '}
-            <Text color={theme.accent}>Enter</Text> abre. O filtro é o <Text color={theme.accent}>f</Text> com a
-            busca fechada.
-          </Text>
-        </Box>
-      ) : (
-        <Box marginTop={1} flexWrap="wrap" columnGap={1}>
-          {FOOTER_SHORTCUTS.map(([key, verb]) => (
-            <Text key={key} color={theme.muted}>
-              <Text color={theme.accent}>{key}</Text> {verb}
-            </Text>
-          ))}
-        </Box>
-      )}
+      <ShortcutFooter pairs={isSearching ? SEARCH_FOOTER_SHORTCUTS : FOOTER_SHORTCUTS} />
     </Box>
   );
 }

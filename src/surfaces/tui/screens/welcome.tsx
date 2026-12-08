@@ -22,12 +22,23 @@ import { Box, Text, useInput } from 'ink';
 import { resolveApiKey, TOOL_NAME, TOOL_VERSION } from '../../../index.js';
 import { bannerLines, selectBanner } from '../banner.js';
 import { GradientBanner } from '../components/gradient-banner.js';
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { GradientText } from '../components/gradient-text.js';
 import { isUnicodeSupported } from '../glyphs.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useEnvFallbackAllowed } from '../instance.js';
 import { useNavigation } from '../navigation.js';
 import { useTheme } from '../theme.js';
+
+/** Atalhos da tela inicial, no padrão `tecla verbo, …` (#399). */
+const WELCOME_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
+  ['Enter', 'continua,'],
+  ['?', 'atalhos,'],
+  ['d', 'doctor,'],
+  ['c', 'configuração,'],
+  ['a', 'aparência,'],
+  ['q', 'sai.'],
+];
 
 /** Lê `REDMINE_URL` do ambiente, tratando string vazia como ausente (mesma convenção do doctor). */
 function instanceFromEnv(env: NodeJS.ProcessEnv): string | undefined {
@@ -122,16 +133,7 @@ export function WelcomeScreen() {
       <Box marginTop={1}>
         <Text>Contexto completo de issues do Redmine, pronto para qualquer LLM.</Text>
       </Box>
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          Pressione <Text color={theme.accent}>Enter</Text> para continuar,{' '}
-          <Text color={theme.accent}>?</Text> para atalhos,{' '}
-          <Text color={theme.accent}>d</Text> para o doctor,{' '}
-          <Text color={theme.accent}>c</Text> para configuração,{' '}
-          <Text color={theme.accent}>a</Text> para aparência,{' '}
-          <Text color={theme.accent}>q</Text> para sair.
-        </Text>
-      </Box>
+      <ShortcutFooter pairs={WELCOME_SHORTCUTS} />
     </Box>
   );
 }

@@ -50,6 +50,7 @@ import {
   attachmentStatusLabel,
   deriveAttachmentExtractionStatus,
 } from '../attachment-status.js';
+import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
 import { ScrollView } from '../components/scroll-view.js';
 import { glyphs } from '../glyphs.js';
@@ -74,8 +75,13 @@ import { useLoadedIssue } from './loaded-issue-context.js';
  * ela (`TerminalHeightProvider` em `../app.tsx`). Contar a menos faz o viewport
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
+ *
+ * Conta: breadcrumb 3 (texto, borda e margem), `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a
+ * margem do rodapé 1. As linhas do rodapé entram à parte, pela largura
+ * (`shortcutFooterRows`): em terminal estreito ele quebra em 2 (#399). O
+ * indicador do `ScrollView` fica dentro da altura dele (#399).
  */
-const CONTENT_OVERHEAD_ROWS = 14;
+const CONTENT_OVERHEAD_ROWS = 13;
 /** Piso da viewport (terminais muito baixos). */
 const CONTENT_MIN_HEIGHT = 6;
 
@@ -90,27 +96,48 @@ const CONTENT_MIN_HEIGHT = 6;
 const CONTENT_WIDTH_OVERHEAD = 6;
 /** Piso da largura de texto (terminais muito estreitos). */
 const CONTENT_MIN_WIDTH = 20;
+/** Colunas fora do rodapé: moldura da aplicação (2) e `paddingX` da tela (2). */
+const FOOTER_WIDTH_OVERHEAD = 4;
 
 /** Corte de cada lado de uma alteração de journal (ver `buildContentRows`). */
 const DETAIL_VALUE_WIDTH = 40;
 
 /** Formatadores de data da tela: fuso do sistema, montados uma vez (#392). */
 const DATE_FORMATS = dateFormats();
-/** Largura de "Criada 01/01/2024 07:00 · Atualizada 02/01/2024 15:30": abaixo dela, o par Atualizada desce. */
+/** Largura de "Criada 01/01/2024 07:00 · Atualizada 02/01/2024 15:30": abaixo dela, o bloco de metadados empilha. */
 const DATES_ONE_LINE_WIDTH = 53;
+/** Coluna de rótulo do bloco empilhado: "Responsável " (#399). */
+const META_LABEL_WIDTH = 12;
 
 /** Placeholder discreto para campos ausentes (assignee, autor/data de journal, old/new value). ASCII no Windows legado (#84). */
 const EMPTY_PLACEHOLDER = glyphs.emptyPlaceholder;
 
 /**
+ * Autor/responsável e datas cabem, cada um, numa linha (#399)?
+ *
+ * Um booleano para o bloco todo: ou os dois pares de cada linha ficam lado a
+ * lado, ou os quatro empilham com os rótulos em coluna. A largura é medida em
+ * code points, como em `../wrap.ts`.
+ */
+function metaFitsOneLine(issue: Issue, width: number): boolean {
+  const people = `Autor ${issue.author.name} ${glyphs.middleDot} Responsável ${issue.assigned_to?.name ?? EMPTY_PLACEHOLDER}`;
+  return width >= DATES_ONE_LINE_WIDTH && [...people].length <= width;
+}
+
+/**
  * Metadados fixos no topo: id/subject, status/prioridade, autor/responsável, datas.
  *
- * As datas saem num `<Text>` só (#392): eram quatro irmãos numa linha, que o Ink
- * sobrepunha em 60 colunas. Sem espaço para as duas, o par "Atualizada + data"
- * desce inteiro, com os rótulos alinhados em coluna.
+ * Cada linha é um `<Text>` só (#392, #399): eram `<Text>` irmãos numa linha, que o
+ * Ink sobrepunha em 60 colunas. Sem espaço, os quatro pares empilham com os
+ * rótulos numa coluna de 12 e o valor longo é cortado com reticências, para cada
+ * par continuar sendo uma linha (o orçamento da viewport conta com isso).
  */
-function IssueMeta({ issue, theme, width }: { issue: Issue; theme: Theme; width: number }) {
-  const oneLine = width >= DATES_ONE_LINE_WIDTH;
+function IssueMeta({ issue, theme, width, oneLine }: { issue: Issue; theme: Theme; width: number; oneLine: boolean }) {
+  const author = issue.author.name;
+  const assignee = issue.assigned_to?.name ?? EMPTY_PLACEHOLDER;
+  const created = formatDateTime(DATE_FORMATS, issue.created_on);
+  const updated = formatDateTime(DATE_FORMATS, issue.updated_on);
+  const separator = ` ${glyphs.middleDot} `;
   return (
     <Box flexDirection="column">
       <Text color={theme.primary}>
@@ -121,19 +148,31 @@ function IssueMeta({ issue, theme, width }: { issue: Issue; theme: Theme; width:
         <Text> </Text>
         <Text color={theme.accent}>{issue.priority.name}</Text>
       </Box>
-      <Box>
-        <Text color={theme.muted}>Autor: </Text>
-        <Text>{issue.author.name}</Text>
-        <Text color={theme.muted}> Responsável: </Text>
-        <Text>{issue.assigned_to?.name ?? EMPTY_PLACEHOLDER}</Text>
-      </Box>
       {/* Rótulos em muted; os valores, sem cor, ficam no texto padrão da paleta (OSC 10). */}
-      <Text>
-        <Text color={theme.muted}>{oneLine ? 'Criada ' : 'Criada     '}</Text>
-        {formatDateTime(DATE_FORMATS, issue.created_on)}
-        <Text color={theme.muted}>{oneLine ? ` ${glyphs.middleDot} Atualizada ` : '\nAtualizada '}</Text>
-        {formatDateTime(DATE_FORMATS, issue.updated_on)}
-      </Text>
+      {oneLine ? (
+        <>
+          <Text>
+            <Text color={theme.muted}>Autor </Text>{author}
+            <Text color={theme.muted}>{separator}Responsável </Text>{assignee}
+          </Text>
+          <Text>
+            <Text color={theme.muted}>Criada </Text>{created}
+            <Text color={theme.muted}>{separator}Atualizada </Text>{updated}
+          </Text>
+        </>
+      ) : (
+        ([
+          ['Autor', author],
+          ['Responsável', assignee],
+          ['Criada', created],
+          ['Atualizada', updated],
+        ] as const).map(([label, value]) => (
+          <Text key={label}>
+            <Text color={theme.muted}>{label.padEnd(META_LABEL_WIDTH)}</Text>
+            {truncate(value, width - META_LABEL_WIDTH)}
+          </Text>
+        ))
+      )}
     </Box>
   );
 }
@@ -274,26 +313,13 @@ function buildContentRows(
   return rows;
 }
 
-/** Rodapé com os atalhos desta tela, no padrão `tecla verbo, …, b volta.` (sem "Pressione", #392). */
-function Footer({ showRetry, showExport }: { showRetry: boolean; showExport: boolean }) {
-  const theme = useTheme();
-  return (
-    <Box marginTop={1}>
-      <Text color={theme.muted}>
-        {showRetry ? (
-          <>
-            <Text color={theme.accent}>r</Text> tenta de novo,{' '}
-          </>
-        ) : null}
-        {showExport ? (
-          <>
-            <Text color={theme.accent}>Shift+E</Text> exporta,{' '}
-          </>
-        ) : null}
-        <Text color={theme.accent}>Shift+T</Text> jobs, <Text color={theme.accent}>b</Text> volta.
-      </Text>
-    </Box>
-  );
+/** Atalhos do rodapé desta tela, no padrão `tecla verbo, …, b volta.` (sem "Pressione", #392). */
+function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
+  const pairs: ShortcutPair[] = [];
+  if (showRetry) pairs.push(['r', 'tenta de novo,']);
+  if (showExport) pairs.push(['Shift+E', 'exporta,']);
+  pairs.push(['Shift+T', 'jobs,'], ['b', 'volta.']);
+  return pairs;
 }
 
 /**
@@ -310,16 +336,26 @@ export function IssueDetailScreen() {
   // Largura útil do texto: o terminal menos a moldura da aplicação (2 colunas)
   // e o padding desta tela (2). Sem descontar, o parágrafo encosta na borda e o
   // Ink o requebra — o mesmo estouro que o wrap existe para evitar.
-  const contentWidth = Math.max(CONTENT_MIN_WIDTH, useTerminalWidth() - CONTENT_WIDTH_OVERHEAD);
-  // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
-  // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
-  const datesRows = contentWidth >= DATES_ONE_LINE_WIDTH ? 0 : 1; // o par Atualizada desce e sai da viewport
-  const contentHeight = Math.max(CONTENT_MIN_HEIGHT, useTerminalHeight() - CONTENT_OVERHEAD_ROWS - datesRows);
+  const terminalWidth = useTerminalWidth();
+  const contentWidth = Math.max(CONTENT_MIN_WIDTH, terminalWidth - CONTENT_WIDTH_OVERHEAD);
+  const terminalHeight = useTerminalHeight();
   // Cópia limpa para o terminal (#389): percorre a issue inteira, então sai uma vez por carga, e não a cada tecla de rolagem.
   const view = useMemo(
     () => (state.status === 'loaded' ? { issue: terminalIssue(state.issue), lookups: terminalView(state.lookups) } : undefined),
     [state],
   );
+  const metaOneLine = view === undefined || metaFitsOneLine(view.issue, contentWidth);
+  // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
+  // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
+  const metaRows = metaOneLine ? 0 : 2; // empilhado, o bloco ganha 2 linhas e a viewport as cede
+  const canRetry =
+    state.status === 'error-network' ||
+    state.status === 'error-forbidden' ||
+    state.status === 'error-not-found' ||
+    state.status === 'auth-aborted';
+  const footer = footerPairs(canRetry, state.status === 'loaded');
+  const footerRows = shortcutFooterRows(footer, terminalWidth - FOOTER_WIDTH_OVERHEAD); // quebrado, o rodapé também cede linhas da viewport
+  const contentHeight = Math.max(CONTENT_MIN_HEIGHT, terminalHeight - CONTENT_OVERHEAD_ROWS - metaRows - footerRows);
   // Linhas quebradas do conteúdo: o wrap percorre a issue inteira, então só refaz quando muda a carga, o tema ou a largura.
   const contentRows = useMemo(
     () => (view === undefined ? [] : buildContentRows(view.issue, theme, contentWidth, view.lookups)),
@@ -353,13 +389,7 @@ export function IssueDetailScreen() {
       push('jobs');
       return;
     }
-    if (
-      input === 'r' &&
-      (state.status === 'error-network' ||
-        state.status === 'error-forbidden' ||
-        state.status === 'error-not-found' ||
-        state.status === 'auth-aborted')
-    ) {
+    if (input === 'r' && canRetry) {
       retry();
     }
   });
@@ -416,7 +446,7 @@ export function IssueDetailScreen() {
 
       {view !== undefined ? (
         <Box marginTop={1} flexDirection="column">
-          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} />
+          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} oneLine={metaOneLine} />
           <Box marginTop={1}>
             <ScrollView
             lines={contentRows}
@@ -428,15 +458,7 @@ export function IssueDetailScreen() {
 
       {/* Espaçador: empurra os atalhos para o RODAPÉ (estilo nano/nvim/tmux). */}
       <Box flexGrow={1} />
-      <Footer
-        showRetry={
-          state.status === 'error-network' ||
-          state.status === 'error-forbidden' ||
-          state.status === 'error-not-found' ||
-          state.status === 'auth-aborted'
-        }
-        showExport={state.status === 'loaded'}
-      />
+      <ShortcutFooter pairs={footer} />
     </Box>
   );
 }

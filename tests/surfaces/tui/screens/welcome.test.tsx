@@ -51,6 +51,14 @@ describe('TUI: WelcomeScreen', () => {
     expect(lastFrame()).toContain('Enter');
   });
 
+  it('rodapé no padrão tecla verbo, sem "Pressione" (#399)', () => {
+    vi.stubEnv('REDMINE_URL', '');
+    const { lastFrame } = render(<Harness />);
+    expect((lastFrame() ?? '').replace(/\s+/g, ' ')).toContain(
+      'Enter continua, ? atalhos, d doctor, c configuração, a aparência, q sai.',
+    );
+  });
+
   it('sem REDMINE_URL configurada: Enter empilha a tela de URL do onboarding sem checar a cascata', async () => {
     vi.stubEnv('REDMINE_URL', '');
     const { lastFrame, stdin } = render(<Harness />);

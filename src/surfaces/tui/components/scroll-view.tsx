@@ -3,6 +3,10 @@
  * `lines` potencialmente maior, sem quebrar o layout da tela que o usa (a
  * altura ocupada na tela é sempre `height`, mesmo perto do fim do conteúdo).
  *
+ * Quando o conteúdo rola, a última das `height` linhas é o indicador de posição
+ * (`1-9/10 ↓`) e o texto fica com `height - 1` (#399). Antes o indicador vinha
+ * DEPOIS da altura recebida, e a tela tinha de orçar uma linha a mais por fora.
+ *
  * Extraído como componente próprio (em vez de embutido em
  * `../screens/issue-detail.tsx`) porque a mecânica de rolagem — deslocar um
  * `offset` sobre um array já "achatado" em linhas, com wrap NÃO permitido
@@ -12,8 +16,8 @@
  * da issue).
  *
  * Teclado: `j`/seta para baixo desce 1 linha, `k`/seta para cima sobe 1
- * linha, `PageDown`/`PageUp` deslocam uma página inteira (`height` linhas) de
- * uma vez. Nas duas pontas o `offset` apenas CLAMPA (não há wrap — rolar
+ * linha, `PageDown`/`PageUp` deslocam uma janela de texto inteira de uma
+ * vez. Nas duas pontas o `offset` apenas CLAMPA (não há wrap — rolar
  * "além" do topo/fundo não faz sentido para uma leitura linear de texto).
  *
  * `lines` já deve conter os elementos PRONTOS (tipicamente `<Text key=.../>`
@@ -35,7 +39,7 @@ export interface ScrollViewProps {
    * componente as renderiza diretamente, sem reatribuir chaves).
    */
   lines: ReactNode[];
-  /** Altura da janela visível, em linhas. */
+  /** Linhas ocupadas na tela, indicador de posição incluído. */
   height: number;
   /**
    * Desativa a captura de teclado desta viewport (ex.: um overlay/modal por
@@ -61,7 +65,9 @@ function clampOffset(offset: number, maxOffset: number): number {
  */
 export function ScrollView({ lines, height, isActive = true }: ScrollViewProps) {
   const theme = useTheme();
-  const maxOffset = Math.max(lines.length - height, 0);
+  const canScroll = lines.length > height && height >= 2; // com 1 linha não sobra espaço para o indicador
+  const textRows = canScroll ? height - 1 : height; // linhas de texto: o indicador ocupa a última
+  const maxOffset = Math.max(lines.length - textRows, 0);
   const [offset, setOffset] = useState(0);
 
   // Reclampa quando o conteúdo muda de tamanho (ex.: issue recarregada via
@@ -73,11 +79,11 @@ export function ScrollView({ lines, height, isActive = true }: ScrollViewProps) 
   useInput(
     (input, key) => {
       if (key.pageDown) {
-        setOffset((current) => clampOffset(current + height, maxOffset));
+        setOffset((current) => clampOffset(current + textRows, maxOffset));
         return;
       }
       if (key.pageUp) {
-        setOffset((current) => clampOffset(current - height, maxOffset));
+        setOffset((current) => clampOffset(current - textRows, maxOffset));
         return;
       }
       if (key.downArrow || input === 'j') {
@@ -91,14 +97,13 @@ export function ScrollView({ lines, height, isActive = true }: ScrollViewProps) 
     { isActive },
   );
 
-  const visible = lines.slice(offset, offset + height);
-  const canScroll = lines.length > height;
+  const visible = lines.slice(offset, offset + textRows);
   const atTop = offset <= 0;
   const atBottom = offset >= maxOffset;
 
   return (
     <Box flexDirection="column">
-      <Box flexDirection="column" height={height}>
+      <Box flexDirection="column" height={textRows}>
         {visible}
       </Box>
       {canScroll ? (

@@ -371,7 +371,7 @@ function backtickSpanEnd(text: string, at: number, length: number, lastRunAt: Ma
       return run.index + length;
     }
   }
-  return -1;
+  return -1; // inalcançável: o lastRunAt garante uma sequência de `length` depois de `at`
 }
 
 /** Fim do `@…@` aberto em `at`: o próximo `@` da linha com não-espaço antes e fim ou não-alfanumérico depois, ou -1. */
@@ -402,11 +402,12 @@ function textileCodeEnd(text: string, at: number, lineEnd: number): number {
  * @returns O texto com as entidades decodificadas fora de código e o código byte a byte igual.
  */
 export function decodeEntitiesOutsideCode(text: string): string {
-  let out = '';
+  const chunks: string[] = [];
+  let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
   let cursor = 0; // início do trecho fora de código ainda não decodificado
   let lastRunAt: Map<number, number> | undefined;
   let lineEnd = -1; // fim da linha do último `@` que abriu
-  let lineHasNoTextileClose = false; // um `@` desta linha já buscou o fechamento até o fim dela
+  let noCloseUntil = -1; // fim da linha em que um `@` já buscou o fechamento sem achar
   CODE_START.lastIndex = 0;
   for (let match = CODE_START.exec(text); match !== null; match = CODE_START.exec(text)) {
     const [token, fence, tag] = match;
@@ -422,24 +423,29 @@ export function decodeEntitiesOutsideCode(text: string): string {
       const run = fence ?? token; // a fence recusada acima vira span a partir das crases, sem o recuo
       lastRunAt ??= lastBacktickRunByLength(text);
       end = backtickSpanEnd(text, at + token.length - run.length, run.length, lastRunAt);
-    } else if (!ALNUM.test(text[at - 1] ?? '') && !SPACE.test(text[at + 1] ?? ' ')) {
+    } else if (at > noCloseUntil && !ALNUM.test(text[at - 1] ?? '') && !SPACE.test(text[at + 1] ?? ' ')) {
       if (at > lineEnd) {
         const nextBreak = text.indexOf('\n', at);
         lineEnd = nextBreak === -1 ? text.length : nextBreak;
-        lineHasNoTextileClose = false;
       }
-      if (!lineHasNoTextileClose) {
-        end = textileCodeEnd(text, at, lineEnd);
-        lineHasNoTextileClose = end === -1;
+      end = textileCodeEnd(text, at, lineEnd);
+      if (end === -1) {
+        noCloseUntil = lineEnd;
       }
     }
     if (end !== -1) {
-      out += decodeEntities(text.slice(cursor, at)) + text.slice(at, end);
+      parts.push(decodeEntities(text.slice(cursor, at)), text.slice(at, end));
       cursor = end;
       CODE_START.lastIndex = end;
+      if (parts.length >= DECODE_WINDOW) {
+        chunks.push(parts.join(''));
+        parts = [];
+      }
     }
   }
-  return out + decodeEntities(text.slice(cursor));
+  parts.push(decodeEntities(text.slice(cursor)));
+  chunks.push(parts.join(''));
+  return chunks.join('');
 }
 
 /** Valor do Redmine numa linha: entidades decodificadas, depois {@link flatten}. */

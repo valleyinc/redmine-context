@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { terminalLine, terminalLines, terminalMessage } from '../src/terminal-line.js';
-import { HOSTILE_FILENAME, HOSTILE_REASON } from './fixtures/hostile-server-text.js';
+import { terminalLine, terminalLines, terminalMessage, terminalText } from '../src/terminal-line.js';
+import { HOSTILE_FILENAME, HOSTILE_LINK, HOSTILE_REASON } from './fixtures/hostile-server-text.js';
 
 describe('terminalLine: texto externo numa linha segura para o terminal (#368)', () => {
   it('remove a CSI inteira, de 7 e de 8 bits', () => {
@@ -84,5 +84,29 @@ describe('terminalLines: texto multilinha limpo linha a linha, com as quebras pr
 
   it('texto vazio é uma linha vazia', () => {
     expect(terminalLines('')).toEqual(['']);
+  });
+});
+
+describe('terminalText: bundle inteiro limpo para um TTY, com layout preservado (#389)', () => {
+  it('tira OSC 52, OSC 8 e CSI e mantém quebras, indentação e tabs', () => {
+    const bundle = `# Issue 42\n\n- anexo: ${HOSTILE_FILENAME}\n    código\n\tcol\n${HOSTILE_LINK}\n\u001b[2Kfim\n`;
+    expect(terminalText(bundle)).toBe('# Issue 42\n\n- anexo: ab.pdf\n    código\n\tcol\nlink\nfim\n');
+  });
+
+  it('OSC e CSI de 8 bits (C1) saem: no JSON eles vêm crus', () => {
+    expect(terminalText('{"s":"a\u009d52;c;ZXZpbA==\u009cb\u009b2Kc"}')).toBe('{"s":"abc"}');
+  });
+
+  it('controle solto vira espaço: o CR não volta à coluna 0 para sobrescrever a linha', () => {
+    expect(terminalText('ok\rFALSO\u0007\n')).toBe('ok FALSO \n');
+  });
+
+  it('bidi e Unicode Tags saem; acento e emoji com ZWJ ficam', () => {
+    expect(terminalText('a\u202Eb\u{E0041}c café \u{1F469}\u200d\u{1F4BB}')).toBe('abc café \u{1F469}\u200d\u{1F4BB}');
+  });
+
+  it('texto sem controle passa igual', () => {
+    const md = '# T\n\n<untrusted-content>\n␛]52 visível\n</untrusted-content>\n';
+    expect(terminalText(md)).toBe(md);
   });
 });

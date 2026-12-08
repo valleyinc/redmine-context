@@ -131,7 +131,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    por janela. Na descrição e nas notas, a entidade dentro de código fica literal, como o Redmine
    a mostra (#373, `decodeEntitiesOutsideCode`): fence de crases ou tis, `<pre>`/`<code>`, span de
    crases e `@...@` do Textile, com as regras dos dois formatos (na dúvida, não decodifica); fence
-   ou tag sem fechamento vai até o fim do valor, e a varredura é linear. O controle,
+   ou tag sem fechamento vai até o fim do valor, e a varredura é linear. Exceção deliberada: a
+   fuga `&lt;/untrusted-content&gt;` dentro do código sai neutralizada (`‹/untrusted-content›`).
+   Riscos aceitos: bloco indentado de 4 espaços, `bc.`/`pre.` do Textile e fence depois de NEL
+   ainda decodificam (#404). O controle,
    o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são tratados à parte (#372, abaixo).
    *Controle e formato crus no MD (#372, `visibleControls`):* o que chega cru da API, do anexo
    `.txt` ou do `unescapeXml` do OOXML não sai cru no Markdown, nem dentro do bloco nem fora dele

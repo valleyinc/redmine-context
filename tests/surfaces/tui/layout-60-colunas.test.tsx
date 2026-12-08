@@ -462,7 +462,8 @@ describe('#399 — detalhe: linha Autor/Responsável', () => {
   });
 
   it('sem responsável: o placeholder ocupa o lugar do nome, numa linha ou empilhado', () => {
-    const issue: Issue = { ...ISSUE, assigned_to: undefined };
+    const issue: Issue = { ...ISSUE };
+    delete issue.assigned_to; // exactOptionalPropertyTypes: ausente, não undefined
     const wide = renderDetail(100, issue);
     expect(trimmed(wide.lastFrame())).toContain('Autor Ana · Responsável —');
     wide.cleanup();

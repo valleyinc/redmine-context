@@ -169,11 +169,12 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    (BEL, ESC, C1, RLO, Tags, seletores) leva dezenas de ms, 32 MiB alguns segundos, na mesma
    ordem da neutralização. O JSON segue cru: é dado estruturado, o consumidor decide como
    mostrar, e mudar o valor quebraria o contrato da 1.x. No terminal quem limpa é a CLI (#389):
-   com o stdout num TTY, `issue` e `last` passam o bundle (MD ou JSON) pelo `terminalBundle`, que
-   tira a sequência inteira (inclusive o C1 cru do JSON) e mantém LF, tab e indentação; em pipe,
-   arquivo e `--out` a saída segue byte a byte igual. A sequência sem terminador para no fim da
-   linha, na aspa ou na barra do JSON: um `\u009D` num subject não esconde as notas seguintes
-   nem come estrutura ou escape (o JSON exibido segue válido), e a regex segue linear em MiB. Trocas aceitas: o texto cresce até 8
+   com o stdout num TTY, `issue` e `last` passam o bundle (MD ou JSON) pelo `terminalBundle`: todo
+   controle menos LF e tab vira espaço (inclusive o C1 cru do JSON) e o corpo da sequência fica
+   como texto, a mesma postura de mostrar a evidência. Apagar a sequência até o terminador, como
+   faz o `terminalLine` numa linha, esconderia do leitor o texto entre um `\u009D` e o `\u009C`
+   (que seguiria cru num pipe para o LLM). Em pipe, arquivo e `--out` a saída segue byte a byte
+   igual. Trocas aceitas: o texto cresce até 8
    vezes no pior caso (um Cf como o RLO vira os 8 caracteres de `\u{202e}`), e por isso uma
    seção acima de ~64 MiB só de invisíveis estoura o limite de string do V8 (`RangeError`, sem
    bundle; o teto de tamanho do texto extraído é da #369); um hífen suave ou BOM legítimo

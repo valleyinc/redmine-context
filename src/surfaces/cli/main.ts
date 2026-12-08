@@ -38,8 +38,9 @@ Uso:
 
 Comando issue:
   Busca a issue, normaliza e imprime o bundle em stdout (Markdown por padrão).
-  O progresso da operação é enviado para stderr. No terminal, as sequências de
-  controle do texto do Redmine saem; em pipe ou arquivo o bundle sai igual.
+  O progresso da operação é enviado para stderr. No terminal, os caracteres de
+  controle do texto do Redmine viram espaço (nenhuma sequência fica ativa); em
+  pipe ou arquivo o bundle sai igual.
 
   --json            Emite o bundle JSON canônico em vez de Markdown.
   --extract         Extrai o texto (OCR) dos anexos de imagem e o embute no
@@ -50,8 +51,8 @@ Comando issue:
 
 Comando last:
   Imprime o bundle completo das issues mais recentes, sem precisar do id.
-  Considera apenas issues abertas. Como no issue, no terminal as sequências de
-  controle saem; em pipe ou arquivo o bundle sai igual.
+  Considera apenas issues abertas. Como no issue, no terminal os caracteres de
+  controle viram espaço; em pipe ou arquivo o bundle sai igual.
 
   --order <ordem>   updated (padrão) | created | priority
                     updated  = mexida mais recente

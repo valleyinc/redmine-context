@@ -393,7 +393,7 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     const state: IssueDetailState = { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} };
     const { lastFrame, cleanup } = renderDetail(width, state);
     expect(flat(lastFrame())).toContain('Shift+E exporta, Shift+T jobs, b volta.');
-    expect(lines(lastFrame())).toHaveLength(HEIGHT - 2); // a tela recebe a altura sem a moldura e desconta o breadcrumb (2)
+    expect(lines(lastFrame())).toHaveLength(HEIGHT - 3); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3: texto, borda e margem)
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
@@ -401,7 +401,7 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
   it('#399: 40 colunas: rodapé de erro quebrado cabe na altura', () => {
     const { lastFrame, cleanup } = renderDetail(40, { status: 'error-network', message: 'falhou' });
     expect(flat(lastFrame())).toContain('r tenta de novo, Shift+T jobs, b volta.');
-    expectInsideTerminal(lastFrame(), 40, HEIGHT - 2);
+    expectInsideTerminal(lastFrame(), 40, HEIGHT - 3);
     cleanup();
   });
 });
@@ -505,6 +505,6 @@ describe('#399 — detalhe: linha Autor/Responsável', () => {
       cleanup();
       return rows;
     });
-    expect(heights).toEqual([HEIGHT - 2, HEIGHT - 2, HEIGHT - 2]); // a tela recebe a altura sem a moldura e desconta o breadcrumb (2)
+    expect(heights).toEqual([HEIGHT - 3, HEIGHT - 3, HEIGHT - 3]); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3)
   });
 });

@@ -202,6 +202,22 @@ describe('#392 — cabeçalho da home', () => {
     cleanup();
   });
 
+  it.each([50, 60, 80, 100])(
+    '%i colunas: o rodapé só quebra entre atalhos, sem tecla longe do verbo nem linha começando em espaço',
+    (width) => {
+      const { lastFrame, cleanup } = renderHome(width);
+      const rendered = lines(lastFrame());
+      const start = rendered.findIndex((line) => line.includes('navega,'));
+      const footer = rendered.slice(start).filter((line) => line.trim() !== '');
+      expect(footer.at(-1)).toContain('Esc volta.');
+      for (const pair of ['↑/↓ navega,', '←/→ página,', 'Enter abre,', '/ busca,', 'f filtro,', 'Shift+T jobs,', 'Esc volta.']) {
+        expect(footer.some((line) => line.includes(pair))).toBe(true);
+      }
+      for (const line of footer) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
+      cleanup();
+    },
+  );
+
   it('o divisor do seletor de status vem do glyph horizontalRule (─ × 18)', async () => {
     const { lastFrame, stdin, cleanup } = renderHome(60);
     await press(stdin, 'f');
@@ -304,7 +320,7 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     cleanup();
   });
 
-  it('rodapé carregando mostra só t e b', () => {
+  it('rodapé carregando mostra só Shift+T e b', () => {
     const { lastFrame, cleanup } = renderDetail(60, { status: 'loading' });
     expect(flat(lastFrame())).toContain('Shift+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('exporta');

@@ -332,7 +332,7 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['fence de crases não fecha com tis', '```\n&lt;\n~~~\n&amp;\n```\n&quot;', '```\n&lt;\n~~~\n&amp;\n```\n"'],
     ['linha com info não fecha a fence', '```\n&lt;\n```js\n&amp;\n```\n&quot;', '```\n&lt;\n```js\n&amp;\n```\n"'],
     ['crase no info string: span, não fence (CommonMark)', '```js``` &amp;\n&quot;', '```js``` &\n"'],
-    ['span de 3 crases no início da linha', '  ``` &lt; ``` &amp;\n&quot;', '  ``` &lt; ``` &\n"'],
+    ['span de 3 crases no início da linha, com 3 de recuo', '   ``` &lt; ``` &amp;\n&quot;', '   ``` &lt; ``` &\n"'], // o span começa nas crases, não no recuo
     ['<pre>', 'a &quot;<pre>&lt;script&gt;\n&amp;</pre>&quot; b', 'a "<pre>&lt;script&gt;\n&amp;</pre>" b'],
     ['<PRE> com atributo e fechamento com espaço', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&'],
     ['<code>', '<code>&lt;b&gt;</code> &amp; <code >&quot;</code>', '<code>&lt;b&gt;</code> & <code >&quot;</code>'],
@@ -342,6 +342,7 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['N crases só fecham com N', '`` &lt; ` &amp; ``` &quot; `` &amp;', '`` &lt; ` &amp; ``` &quot; `` &'],
     ['@…@ do Textile', '@&lt;script&gt;@ &quot;ok&quot;', '@&lt;script&gt;@ "ok"'],
     ['@…@ entre parênteses', '(@a &amp; b@) &amp;', '(@a &amp; b@) &'],
+    ['@…@ na linha depois de um @ sem par', '@a &amp;\n@&lt;b@ &amp;', '@a &\n@&lt;b@ &'], // a linha nova busca o fechamento de novo
   ])('%s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });
@@ -406,6 +407,8 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['fence de 4 e linhas de 3', `\`\`\`\`\n${'```\n'.repeat(1 << 18)}`],
     ['crase de 1 e sequências de 2', `\`a${'``a'.repeat(1 << 18)}`],
     ['linhas ``` com crase no info string', '```a`\n'.repeat(1 << 17)],
+    ['@a@ que fecham numa linha só', '@a@ '.repeat(1 << 18)],
+    ['linhas com @ sem par e @x@', '@a @x@\n'.repeat(1 << 17)],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
     const start = performance.now();
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);

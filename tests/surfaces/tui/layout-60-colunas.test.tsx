@@ -387,6 +387,23 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     expect(flat(lastFrame())).not.toContain('exporta');
     cleanup();
   });
+
+  it.each([40, 50])('#399: %i colunas: rodapé quebrado sai da viewport, o frame não passa da altura', (width) => {
+    const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n'); // a viewport rola
+    const state: IssueDetailState = { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} };
+    const { lastFrame, cleanup } = renderDetail(width, state);
+    expect(flat(lastFrame())).toContain('Shift+E exporta, Shift+T jobs, b volta.');
+    expect(lines(lastFrame())).toHaveLength(HEIGHT - 2); // a tela recebe a altura sem a moldura e desconta o breadcrumb (2)
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('#399: 40 colunas: rodapé de erro quebrado cabe na altura', () => {
+    const { lastFrame, cleanup } = renderDetail(40, { status: 'error-network', message: 'falhou' });
+    expect(flat(lastFrame())).toContain('r tenta de novo, Shift+T jobs, b volta.');
+    expectInsideTerminal(lastFrame(), 40, HEIGHT - 2);
+    cleanup();
+  });
 });
 
 describe('#399 — detalhe: linha Autor/Responsável', () => {

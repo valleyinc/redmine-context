@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { ShortcutFooter } from '../../../../src/surfaces/tui/components/shortcut-footer.js';
+import { ShortcutFooter, shortcutFooterRows } from '../../../../src/surfaces/tui/components/shortcut-footer.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
 import { renderAtWidth, stripAnsi } from '../render-at-width.js';
 
@@ -63,5 +63,27 @@ describe('TUI: ShortcutFooter', () => {
     );
     expect(stripAnsi(tight.lastFrame() ?? '').split('\n')[0]).toContain('Enter continua,');
     tight.cleanup();
+  });
+});
+
+describe('TUI: shortcutFooterRows', () => {
+  const DETAIL_PAIRS = [
+    ['r', 'tenta de novo,'],
+    ['Shift+E', 'exporta,'],
+    ['Shift+T', 'jobs,'],
+    ['b', 'volta.'],
+  ] as const; // 55 colunas numa linha
+
+  it('conta as linhas que o rodapé ocupa na largura dada', () => {
+    expect(shortcutFooterRows(DETAIL_PAIRS, 55)).toBe(1);
+    expect(shortcutFooterRows(DETAIL_PAIRS, 54)).toBe(2);
+    expect(shortcutFooterRows(DETAIL_PAIRS, 46)).toBe(2);
+    expect(shortcutFooterRows(DETAIL_PAIRS, 20)).toBe(4);
+  });
+
+  it.each([16, 20, 25, 30, 43, 44, 60])('%i colunas: bate com as linhas que o componente desenha', (width) => {
+    const { lastFrame, cleanup } = renderFooter(width);
+    expect(footerLines(lastFrame())).toHaveLength(shortcutFooterRows(PAIRS, width));
+    cleanup();
   });
 });

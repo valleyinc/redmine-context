@@ -80,14 +80,25 @@ const LIST_OVERHEAD_ROWS = 9;
 const LIST_MIN_HEIGHT = 5;
 
 const HEADER_TITLE = 'Minhas issues';
-const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Shift+T jobs`;
+const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Shift+T jobs`; // os 2 espaços iniciais separam da contagem
+/** Rodapé da home: cada par tecla + verbo é uma unidade; a linha só quebra entre pares (#392). */
+const FOOTER_SHORTCUTS: ReadonlyArray<readonly [string, string]> = [
+  [`${glyphs.arrowUp}/${glyphs.arrowDown}`, 'navega,'],
+  [`${glyphs.arrowLeft}/${glyphs.arrowRight}`, 'página,'],
+  ['Enter', 'abre,'],
+  ['/', 'busca,'],
+  ['f', 'filtro,'],
+  ['Shift+T', 'jobs,'],
+  ['Esc', 'volta.'],
+];
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
 /**
  * Encaixa o cabeçalho da home em UMA linha (#392).
  *
- * Título e contagem nunca encolhem. Quando falta espaço, as dicas saem inteiras
+ * Título e contagem não encolhem (abaixo de ~38 colunas o `truncate-end` do `<Text>` corta o que
+ * sobrar). Quando falta espaço, as dicas saem inteiras
  * primeiro; se ainda faltar, o rótulo do status é cortado no limite de palavra,
  * dentro dos colchetes. Antes, cada parte era um `<Text>` irmão e o Ink as
  * sobrepunha em 60 colunas (`Minhas issue [Abertas · 1 issu`).
@@ -599,50 +610,30 @@ export function HomeScreen() {
 
       {/* Espaçador: ancora os atalhos no RODAPÉ (estilo nano/nvim/tmux). */}
       <Box flexGrow={1} />
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          {isSearching ? (
-            <>
-              <Text color={theme.accent}>
-                Esc
-              </Text>{' '}
-              fecha a busca,{' '}
-              <Text color={theme.accent}>{`${glyphs.arrowUp}/${glyphs.arrowDown}`}</Text> navega os
-              resultados,{' '}
-              <Text color={theme.accent}>Enter</Text> abre. O filtro é o{' '}
-              <Text color={theme.accent}>f</Text> com a busca fechada.
-            </>
-          ) : (
-            <>
-              <Text color={theme.accent}>
-                {`${glyphs.arrowUp}/${glyphs.arrowDown}`}
-              </Text>{' '}
-              navega,{' '}
-              <Text color={theme.accent}>
-                {`${glyphs.arrowLeft}/${glyphs.arrowRight}`}
-              </Text>{' '}
-              página,{' '}
-              <Text color={theme.accent}>
-                Enter
-              </Text>{' '}
-              abre a issue,{' '}
-              <Text color={theme.accent}>
-                /
-              </Text>{' '}
-              busca,{' '}
-              <Text color={theme.accent}>f</Text> filtro,{' '}
-              <Text color={theme.accent}>
-                Shift+T
-              </Text>{' '}
-              jobs,{' '}
-              <Text color={theme.accent}>
-                Esc
-              </Text>{' '}
-              volta.
-            </>
-          )}
-        </Text>
-      </Box>
+      {isSearching ? (
+        <Box marginTop={1}>
+          <Text color={theme.muted}>
+              <>
+                <Text color={theme.accent}>
+                  Esc
+                </Text>{' '}
+                fecha a busca,{' '}
+                <Text color={theme.accent}>{`${glyphs.arrowUp}/${glyphs.arrowDown}`}</Text> navega os
+                resultados,{' '}
+                <Text color={theme.accent}>Enter</Text> abre. O filtro é o{' '}
+                <Text color={theme.accent}>f</Text> com a busca fechada.
+              </>
+          </Text>
+        </Box>
+      ) : (
+        <Box marginTop={1} flexWrap="wrap" columnGap={1}>
+          {FOOTER_SHORTCUTS.map(([key, verb]) => (
+            <Text key={key} color={theme.muted}>
+              <Text color={theme.accent}>{key}</Text> {verb}
+            </Text>
+          ))}
+        </Box>
+      )}
     </Box>
   );
 }

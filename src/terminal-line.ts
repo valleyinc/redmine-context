@@ -21,7 +21,7 @@ const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias
  * Remove invisíveis e sequências de terminal, troca controle por espaço e colapsa os espaços.
  * Os preenchedores que desenham em branco sem ser espaço (Hangul, vogal khmer muda, braille vazio)
  * também viram espaço: repetidos, forjariam alinhamento, como um falso `[Fechada]` na coluna do status.
- * O coreano moderno (sílabas em NFC ou NFD) não usa nenhum deles; jamo arcaico com preenchedor muda.
+ * O coreano moderno (sílabas em NFC ou NFD) não usa nenhum deles; só o jamo arcaico que usa preenchedor sai diferente.
  * Os invisíveis saem primeiro: entre o ESC e o resto, desmontariam a sequência e a deixariam visível.
  * A sequência vai do introdutor até BEL ou ST (um ESC dentro dela não a encerra); sem terminador, até o fim.
  *

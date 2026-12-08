@@ -613,16 +613,10 @@ export function HomeScreen() {
       {isSearching ? (
         <Box marginTop={1}>
           <Text color={theme.muted}>
-              <>
-                <Text color={theme.accent}>
-                  Esc
-                </Text>{' '}
-                fecha a busca,{' '}
-                <Text color={theme.accent}>{`${glyphs.arrowUp}/${glyphs.arrowDown}`}</Text> navega os
-                resultados,{' '}
-                <Text color={theme.accent}>Enter</Text> abre. O filtro é o{' '}
-                <Text color={theme.accent}>f</Text> com a busca fechada.
-              </>
+            <Text color={theme.accent}>Esc</Text> fecha a busca,{' '}
+            <Text color={theme.accent}>{`${glyphs.arrowUp}/${glyphs.arrowDown}`}</Text> navega os resultados,{' '}
+            <Text color={theme.accent}>Enter</Text> abre. O filtro é o <Text color={theme.accent}>f</Text> com a
+            busca fechada.
           </Text>
         </Box>
       ) : (

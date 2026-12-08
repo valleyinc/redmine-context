@@ -84,6 +84,18 @@ describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
     cleanup();
   });
 
+  it.each(Array.from({ length: 31 }, (_unused, index) => 30 + index))(
+    '%i colunas: toda continuação começa exatamente na coluna da descrição',
+    (width) => {
+      const { lastFrame, cleanup } = renderAbout(width);
+      const rendered = rows(lastFrame());
+      const continuations = rendered.filter((row) => row.trim() !== '' && row.slice(0, DESCRIPTION_COLUMN).trim() === '');
+      for (const row of continuations) expect(row, `${width}: "${row}"`).toMatch(new RegExp(`^ {${DESCRIPTION_COLUMN}}\\S`));
+      for (const row of rendered) expect(row.length).toBeLessThanOrEqual(width);
+      cleanup();
+    },
+  );
+
   it('rodapé "b volta."', () => {
     const { lastFrame, cleanup } = renderAbout(60);
     expect(rows(lastFrame()).map((row) => row.trim())).toContain('b volta.');

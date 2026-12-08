@@ -295,7 +295,7 @@ describe('useIssueDetail: abandono do re-login — ReAuthAbortedError', () => {
 
     await vi.waitFor(() => expect(lastFrame()).toContain('status:auth-aborted'));
     expect(lastFrame()).toContain('message:login cancelado');
-    expect(lastFrame()).toContain('pressione r');
+    expect(lastFrame()).toContain('r tenta de novo.');
   });
 
   it('retry() após "auth-aborted" refaz a busca do zero e pode carregar com sucesso', async () => {

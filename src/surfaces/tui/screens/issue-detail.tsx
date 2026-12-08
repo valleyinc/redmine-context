@@ -50,6 +50,7 @@ import {
   attachmentStatusLabel,
   deriveAttachmentExtractionStatus,
 } from '../attachment-status.js';
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
 import { ScrollView } from '../components/scroll-view.js';
 import { glyphs } from '../glyphs.js';
@@ -276,24 +277,11 @@ function buildContentRows(
 
 /** Rodapé com os atalhos desta tela, no padrão `tecla verbo, …, b volta.` (sem "Pressione", #392). */
 function Footer({ showRetry, showExport }: { showRetry: boolean; showExport: boolean }) {
-  const theme = useTheme();
-  return (
-    <Box marginTop={1}>
-      <Text color={theme.muted}>
-        {showRetry ? (
-          <>
-            <Text color={theme.accent}>r</Text> tenta de novo,{' '}
-          </>
-        ) : null}
-        {showExport ? (
-          <>
-            <Text color={theme.accent}>Shift+E</Text> exporta,{' '}
-          </>
-        ) : null}
-        <Text color={theme.accent}>Shift+T</Text> jobs, <Text color={theme.accent}>b</Text> volta.
-      </Text>
-    </Box>
-  );
+  const pairs: ShortcutPair[] = [];
+  if (showRetry) pairs.push(['r', 'tenta de novo,']);
+  if (showExport) pairs.push(['Shift+E', 'exporta,']);
+  pairs.push(['Shift+T', 'jobs,'], ['b', 'volta.']);
+  return <ShortcutFooter pairs={pairs} />;
 }
 
 /**

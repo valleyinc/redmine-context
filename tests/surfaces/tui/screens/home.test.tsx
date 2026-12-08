@@ -161,15 +161,15 @@ describe('TUI: HomeScreen — 403', () => {
 
 describe('TUI: HomeScreen — abandono do re-login (fix do review #120)', () => {
   it('mostra a mensagem neutra de "auth-aborted" (não o banner de erro)', () => {
-    mockState({ status: 'auth-aborted', message: 'login cancelado — pressione r para tentar de novo' });
+    mockState({ status: 'auth-aborted', message: 'login cancelado — r tenta de novo.' });
     const { lastFrame } = renderHome();
     expect(lastFrame()).toContain('login cancelado');
-    expect(lastFrame()).toContain('pressione r');
+    expect(lastFrame()).toContain('r tenta de novo.');
   });
 
   it('"r" chama retry() a partir do estado "auth-aborted"', async () => {
     const retry = vi.fn();
-    mockState({ status: 'auth-aborted', message: 'login cancelado — pressione r para tentar de novo' }, retry);
+    mockState({ status: 'auth-aborted', message: 'login cancelado — r tenta de novo.' }, retry);
     const { stdin } = renderHome();
     await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();

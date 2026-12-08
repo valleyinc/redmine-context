@@ -10,8 +10,12 @@
  */
 import { Box, Text, useInput } from 'ink';
 
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { useNavigation } from '../navigation.js';
 import { useTheme } from '../theme.js';
+
+/** Única ação da tela além do Esc global (#399). */
+const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
 
 /** Lista de atalhos conhecidos pela TUI (crescerá conforme novas telas chegam). */
 const SHORTCUTS: Array<{ key: string; description: string }> = [
@@ -51,15 +55,7 @@ export function AboutScreen() {
           </Text>
         ))}
       </Box>
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          Pressione{' '}
-          <Text color={theme.accent}>
-            b
-          </Text>{' '}
-          para voltar.
-        </Text>
-      </Box>
+      <ShortcutFooter pairs={BACK_SHORTCUT} />
     </Box>
   );
 }

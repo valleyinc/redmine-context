@@ -24,6 +24,7 @@ import { Box, Text } from 'ink';
 import { useState } from 'react';
 
 import { terminalMessage } from '../../../../index.js';
+import { ShortcutFooter, type ShortcutPair } from '../../components/shortcut-footer.js';
 import { Spinner } from '../../components/spinner.js';
 import { TextInput } from '../../components/text-input.js';
 import { glyphs } from '../../glyphs.js';
@@ -31,6 +32,12 @@ import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
 import { useOnboarding } from './onboarding-context.js';
+
+/** Atalhos do passo do onboarding (#399). */
+const STEP_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
+  ['Enter', 'confirma,'],
+  ['Esc', 'volta.'],
+];
 
 /** Estágio do fluxo de validação desta tela. */
 type Status = 'idle' | 'validating' | 'error';
@@ -104,19 +111,7 @@ export function OnboardingApiKeyScreen() {
           </Text>
         </Box>
       ) : null}
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          Pressione{' '}
-          <Text color={theme.accent}>
-            Enter
-          </Text>{' '}
-          para confirmar,{' '}
-          <Text color={theme.accent}>
-            Esc
-          </Text>{' '}
-          para voltar.
-        </Text>
-      </Box>
+      <ShortcutFooter pairs={STEP_SHORTCUTS} />
     </Box>
   );
 }

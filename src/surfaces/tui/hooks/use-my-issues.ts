@@ -218,7 +218,7 @@ export function useMyIssues(options: UseMyIssuesOptions = {}): UseMyIssuesResult
           // na tela) refaz a busca do zero.
           setState({
             status: 'auth-aborted',
-            message: 'login cancelado — pressione r para tentar de novo',
+            message: 'login cancelado — r tenta de novo.',
           });
           return;
         }

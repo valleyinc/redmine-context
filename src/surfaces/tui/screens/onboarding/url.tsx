@@ -13,11 +13,18 @@
 import { Box, Text } from 'ink';
 import { useState } from 'react';
 
+import { ShortcutFooter, type ShortcutPair } from '../../components/shortcut-footer.js';
 import { TextInput } from '../../components/text-input.js';
 import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
 import { useOnboarding } from './onboarding-context.js';
+
+/** Atalhos do passo do onboarding (#399). */
+const STEP_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
+  ['Enter', 'confirma,'],
+  ['Esc', 'volta.'],
+];
 
 /** Placeholder do campo de URL (exportado para os testes não o confundirem com valor). */
 export const URL_PLACEHOLDER = 'https://redmine.example';
@@ -124,19 +131,7 @@ export function OnboardingUrlScreen() {
           </Text>
         </Box>
       ) : null}
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          Pressione{' '}
-          <Text color={theme.accent}>
-            Enter
-          </Text>{' '}
-          para confirmar,{' '}
-          <Text color={theme.accent}>
-            Esc
-          </Text>{' '}
-          para voltar.
-        </Text>
-      </Box>
+      <ShortcutFooter pairs={STEP_SHORTCUTS} />
     </Box>
   );
 }

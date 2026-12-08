@@ -22,7 +22,7 @@ export const EXIT_GUARD_WINDOW_MS = 2000;
 
 /** Valor retornado pelo hook. */
 export interface UseExitGuardResult {
-  /** `true` enquanto o aviso "pressione Ctrl+C de novo para sair" deve aparecer. */
+  /** `true` enquanto o aviso "Ctrl+C de novo para sair" deve aparecer. */
   armed: boolean;
 }
 

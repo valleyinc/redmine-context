@@ -198,7 +198,7 @@ export function useIssueDetail(
         if (cause instanceof ReAuthAbortedError) {
           setState({
             status: 'auth-aborted',
-            message: 'login cancelado — pressione r para tentar de novo',
+            message: 'login cancelado — r tenta de novo.',
           });
           return;
         }

@@ -19,10 +19,14 @@ import { Box, Text, useInput } from 'ink';
 import { useCallback, useRef } from 'react';
 
 import { terminalLine } from '../../../../index.js';
+import { ShortcutFooter, type ShortcutPair } from '../../components/shortcut-footer.js';
 import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
 import { useOnboarding } from './onboarding-context.js';
+
+/** Último passo do onboarding: Enter leva à home (#399). */
+const CONTINUE_SHORTCUT: ReadonlyArray<ShortcutPair> = [['Enter', 'continua.']];
 
 /** Tela de onboarding: sucesso — `Enter` segue para a home (pilha zerada via `resetTo`). */
 export function OnboardingSuccessScreen() {
@@ -63,15 +67,7 @@ export function OnboardingSuccessScreen() {
           <Text color={theme.muted}>Usuário: {terminalLine(user.login)}</Text>
         </Box>
       ) : null}
-      <Box marginTop={1}>
-        <Text color={theme.muted}>
-          Pressione{' '}
-          <Text color={theme.accent}>
-            Enter
-          </Text>{' '}
-          para começar.
-        </Text>
-      </Box>
+      <ShortcutFooter pairs={CONTINUE_SHORTCUT} />
     </Box>
   );
 }

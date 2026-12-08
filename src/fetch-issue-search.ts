@@ -107,8 +107,12 @@ function structuredParams(filters: IssueSearchFilters): QueryParams {
   return params;
 }
 
-/** Extrai a linha compacta (assunto/status/responsável) de um payload bruto. */
-function toSearchListItem(payload: RedmineIssuePayload): SearchListItem {
+/**
+ * Extrai a linha compacta (assunto/status/responsável) de um payload bruto; `undefined` se o id não
+ * for inteiro seguro: payload malformado, e uma string multi-linha ou com OSC forjaria a linha vizinha.
+ */
+function toSearchListItem(payload: RedmineIssuePayload): SearchListItem | undefined {
+  if (!Number.isSafeInteger(payload.id)) return undefined;
   return {
     id: payload.id,
     subject: typeof payload.subject === 'string' ? payload.subject : null,
@@ -172,10 +176,8 @@ export async function fetchIssueSearch(options: FetchIssueSearchOptions): Promis
 
   const items: SearchListItem[] = [];
   for (const payload of payloads.slice(0, limit)) {
-    // Id fora de inteiro seguro é payload malformado: uma string multi-linha forjaria a linha vizinha.
-    if (Number.isSafeInteger(payload.id)) {
-      items.push(toSearchListItem(payload));
-    }
+    const item = toSearchListItem(payload);
+    if (item !== undefined) items.push(item);
   }
   const content = buildSearchListMarkdown(items, { query, warnings });
   return { content, items, count: items.length, warnings, degraded };

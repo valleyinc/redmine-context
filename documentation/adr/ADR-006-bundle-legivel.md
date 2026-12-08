@@ -19,7 +19,8 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
 ## Decisão
 
 1. **Uma fence por seção**: assunto, descrição, custom fields, cada journal, relações,
-   sub-issues, anexos e busca. Uma nota no topo do bundle explica a tag. O nome
+   sub-issues, anexos e busca. Uma nota no topo do bundle explica a tag e os glifos
+   de controle (`␛`, `␇`, `\u{…}`, #394). O nome
    `<untrusted-content>` continua o mesmo, é neutro em idioma e compatível com quem já lê o bundle.
 2. **Estrutura que não pode ser forjada**: dentro do bloco, cada valor externo fica numa linha
    só; notas de journal vêm citadas linha a linha (`> `); o cabeçalho do journal (data e autor)
@@ -156,10 +157,22 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    - **Barra do autor**: uma sequência de `\` antes de `u{` ou de um caractere escapado dobra.
      O `\u{202e}` digitado sai `\\u{202e}` e o RLO real sai `\u{202e}`: o nosso é sempre o de
      barra ímpar, e o autor não forja um invisível que não havia. Barra comum não muda.
-   - **ZWJ (U+200D), FE0E e FE0F**: preservados, porque compõem emoji (`👩‍💻`, `❤️`). Não
-     reordenam nem executam, mas uma sequência deles fora de emoji é um canal escondido de pouca
-     banda (~1,6 bit por caractere): risco aceito até o #394, que os limita ao contexto de
-     emoji. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.
+   - **ZWJ (U+200D), FE0E e FE0F**: crus só onde compõem (#394), olhando o texto original. O
+     seletor fica depois de um `\p{Emoji}` que não seja tom de pele; num dígito, `#` ou `*`, só
+     no keycap (`1️⃣`). O ZWJ fica entre dois `\p{Extended_Pictographic}` (tom de pele ou FE0F
+     pode vir antes dele: `👩🏽‍💻`, `❤️‍🔥`, `🏳️‍🌈`) e, nas escritas índicas (`sc`, sem danda nem
+     dígito), só junto ao virama (`क्‍ष`, `র‍্য`, `ශ්‍රී`). Fora disso, ou a partir do segundo
+     seguido, saem como `\u{…}`: uma fileira deles atrás de texto era canal escondido de ~1,6
+     bit por caractere. Lookbehinds de até 2 code points: linear. Risco residual aceito: a
+     escolha entre nada, FE0E e FE0F depois de cada emoji, e ZWJ ou nada entre pictográficos,
+     ainda carregam até ~2,3 bits por pictográfico (seletor e ZWJ se somam; ©, ™ e os
+     indicadores regionais também são portadores), e ZWJ ou nada antes e depois de um virama,
+     2 bits por virama (o virama e a letra vizinha não precisam ser da mesma escrita); medido
+     com todas as sequências de até 4 invisíveis, sem fileira ilimitada nem invisível cru junto
+     de texto latino. O LLM não lê isso como texto, então serve a marca d'água, não a injeção. Trocas aceitas: o ZWJ índico no fim da palavra (meia-forma isolada
+     `ক্ষ্‍`, chillu legada do malaiala) e o ZWJ das escritas árabe e khmer saem como
+     `\u{200d}`, como o ZWNJ já saía; as bandeiras de subdivisão (🏴 + Tags) saem com os Tags em
+     `\u{…}`, pela regra dos Tags. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.
    Ordem: fins de linha → neutralização → `visibleControls`. A troca vem DEPOIS da neutralização
    para a tag partida por CSI continuar com `‹ ›` (`‹␛[0m/untrusted-content›`), e não cria tag:
    cada caractere trocado já era espaço ou sumia em alguma leitura da detecção, e o glifo e o

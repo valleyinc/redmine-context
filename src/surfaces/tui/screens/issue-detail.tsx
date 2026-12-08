@@ -28,7 +28,7 @@
  * humanizado (`../format-file-size.js`) e badge de status
  * (`../attachment-status.js`); mesma rolagem, sem bloquear navegação.
  *
- * `e` (issue carregada) empilha a tela de exportação (#33, `./export.js`):
+ * Shift+E (issue carregada) empilha a tela de exportação (#33, `./export.js`):
  * a issue normalizada é espelhada em `./loaded-issue-context.js` para a
  * exportação REUSAR a issue em memória (ver JSDoc daquele módulo).
  *
@@ -287,10 +287,10 @@ function Footer({ showRetry, showExport }: { showRetry: boolean; showExport: boo
         ) : null}
         {showExport ? (
           <>
-            <Text color={theme.accent}>e</Text> exporta,{' '}
+            <Text color={theme.accent}>Shift+E</Text> exporta,{' '}
           </>
         ) : null}
-        <Text color={theme.accent}>t</Text> jobs, <Text color={theme.accent}>b</Text> volta.
+        <Text color={theme.accent}>Shift+T</Text> jobs, <Text color={theme.accent}>b</Text> volta.
       </Text>
     </Box>
   );
@@ -342,14 +342,14 @@ export function IssueDetailScreen() {
       pop();
       return;
     }
-    if (input === 'e' && state.status === 'loaded') {
+    if (input === 'E' && state.status === 'loaded') { // maiúscula: a letra solta disparava por engano (#392)
       push('export');
       return;
     }
-    // #34 (M2-11): "t" abre o painel de jobs da sessão (`./jobs.js`) — em
+    // #34 (M2-11): Shift+T abre o painel de jobs da sessão (`./jobs.js`) — em
     // qualquer estado (loading/erro/loaded), sem restrição, ao contrário de
-    // "e" (exportar), que só faz sentido com a issue já carregada.
-    if (input === 't') {
+    // Shift+E (exportar), que só faz sentido com a issue já carregada.
+    if (input === 'T') {
       push('jobs');
       return;
     }

@@ -80,7 +80,7 @@ const LIST_OVERHEAD_ROWS = 9;
 const LIST_MIN_HEIGHT = 5;
 
 const HEADER_TITLE = 'Minhas issues';
-const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} t jobs`;
+const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Shift+T jobs`;
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
@@ -382,11 +382,11 @@ export function HomeScreen() {
   );
   useInput(handleSearchResultsInput);
 
-  // #34 (M2-11): "t" abre o painel de jobs da sessão (`./jobs.js`) — só fora
-  // da busca (mesma guarda de "/"/"f" acima: dentro do campo, "t" é texto da
-  // query, não um atalho).
+  // #34 (M2-11): Shift+T abre o painel de jobs da sessão (`./jobs.js`) — só fora
+  // da busca (mesma guarda de "/"/"f" acima: dentro do campo, "T" é texto da
+  // query, não um atalho). Maiúscula: a letra solta disparava por engano (#392).
   const handleJobsShortcut = useCallback((input: string) => {
-    if (input === 't' && !isTyping()) {
+    if (input === 'T' && !isTyping()) {
       pushRef.current('jobs');
     }
   }, []);
@@ -632,7 +632,7 @@ export function HomeScreen() {
               busca,{' '}
               <Text color={theme.accent}>f</Text> filtro,{' '}
               <Text color={theme.accent}>
-                t
+                Shift+T
               </Text>{' '}
               jobs,{' '}
               <Text color={theme.accent}>

@@ -155,7 +155,7 @@ describe('#392 — cabeçalho da home', () => {
   it('60 colunas: as dicas não cabem e saem inteiras', () => {
     const { lastFrame, cleanup } = renderHome(60);
     expect(headerLine(lastFrame())).toBe('Minhas issues [Abertas] · 12 issues');
-    expect(stripAnsi(lastFrame() ?? '')).not.toContain('/ busca');
+    expect(stripAnsi(lastFrame() ?? '')).not.toContain(HINTS); // o rodapé tem "/ busca," e fica
     cleanup();
   });
 
@@ -273,10 +273,13 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
   });
 
   it('a linha extra das datas sai da viewport: o frame tem a mesma altura em 50 e 60 colunas', () => {
-    const narrow = renderDetail(50);
+    // Descrição longa: a viewport rola nas duas larguras (com rolagem ela ganha a linha do indicador).
+    const description = Array.from({ length: 20 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
+    const state: IssueDetailState = { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} };
+    const narrow = renderDetail(50, state);
     const narrowRows = lines(narrow.lastFrame()).length;
     narrow.cleanup();
-    const wide = renderDetail(60);
+    const wide = renderDetail(60, state);
     expect(lines(wide.lastFrame()).length).toBe(narrowRows);
     wide.cleanup();
   });

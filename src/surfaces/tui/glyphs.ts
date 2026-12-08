@@ -84,6 +84,8 @@ export interface Glyphs {
   readonly gaugeFull: string;
   /** Célula VAZIA da barra de progresso (`components/gauge.tsx`). */
   readonly gaugeEmpty: string;
+  /** Fio horizontal de 1 coluna, repetido nos divisores (seletor de status da home). */
+  readonly horizontalRule: string;
 }
 
 /** Glyphs Unicode — terminais modernos (Windows Terminal, iTerm, etc.). */
@@ -99,6 +101,7 @@ export const UNICODE_GLYPHS: Glyphs = {
   spinnerFrames: ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'],
   gaugeFull: '█',
   gaugeEmpty: '░',
+  horizontalRule: '─',
 };
 
 /** Fallback ASCII puro — terminal legado do Windows (sem mojibake). */
@@ -114,6 +117,7 @@ export const ASCII_GLYPHS: Glyphs = {
   spinnerFrames: ['|', '/', '-', '\\'],
   gaugeFull: '#',
   gaugeEmpty: '-',
+  horizontalRule: '-',
 };
 
 /**

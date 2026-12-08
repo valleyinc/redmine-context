@@ -56,6 +56,7 @@ import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
+import { wrapLine } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 
 /** Largura mínima garantida ao subject, mesmo em terminais muito estreitos. */
@@ -77,6 +78,36 @@ const EMPTY_ISSUES: MyIssue[] = [];
 const LIST_OVERHEAD_ROWS = 9;
 /** Piso da janela da lista (terminais muito baixos). */
 const LIST_MIN_HEIGHT = 5;
+
+const HEADER_TITLE = 'Minhas issues';
+const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} t jobs`;
+/** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
+const HEADER_WIDTH_OVERHEAD = 4;
+
+/**
+ * Encaixa o cabeçalho da home em UMA linha (#392).
+ *
+ * Título e contagem nunca encolhem. Quando falta espaço, as dicas saem inteiras
+ * primeiro; se ainda faltar, o rótulo do status é cortado no limite de palavra,
+ * dentro dos colchetes. Antes, cada parte era um `<Text>` irmão e o Ink as
+ * sobrepunha em 60 colunas (`Minhas issue [Abertas · 1 issu`).
+ *
+ * @param width - Colunas úteis da linha.
+ * @param label - Rótulo do filtro de status.
+ * @param count - Contagem já formatada (` · 12 issues`), ou `''` enquanto carrega.
+ * @param hints - Dicas de atalho, ou `''` quando não se aplicam.
+ * @returns O rótulo a mostrar e as dicas, se couberem.
+ * @example
+ * fitHeader(56, 'Aguardando validação do cliente', ' · 120 issues', HEADER_HINTS);
+ * // { label: 'Aguardando validação do…', hints: '' }
+ */
+function fitHeader(width: number, label: string, count: string, hints: string): { label: string; hints: string } {
+  const fixed = HEADER_TITLE.length + 3 + count.length; // " [" + "]"
+  if (fixed + label.length + hints.length <= width) return { label, hints };
+  const room = width - fixed;
+  if (label.length <= room) return { label, hints: '' };
+  return { label: wrapLine(label, Math.max(1, room - glyphs.ellipsis.length))[0] + glyphs.ellipsis, hints: '' };
+}
 
 /**
  * Espaço fixo ocupado pela linha FORA do subject (M2-16, #39): ponteiro (2),
@@ -207,6 +238,7 @@ export function HomeScreen() {
   // e rodapé. A lista rola DENTRO dessa janela em vez de empurrar o resto da
   // tela para fora — e a mesma altura é o salto de uma página.
   const listHeight = Math.max(LIST_MIN_HEIGHT, useTerminalHeight() - LIST_OVERHEAD_ROWS);
+  const terminalWidth = useTerminalWidth();
 
   // Handlers ESTÁVEIS (useCallback + refs, padrão do repo): identidade nova a
   // cada render des/re-subscreve o useInput e pode perder uma tecla rápida.
@@ -363,30 +395,27 @@ export function HomeScreen() {
   const listWindow_ = listWindow(issues.length, selectedIndex, listHeight);
 
   const searchState = search.state;
+  const statusLabel = statusFilterLabel(statusOptions, statusFilter);
+  const headerCount =
+    state.status === 'loaded' ? ` ${glyphs.middleDot} ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}` : '';
+  const header = fitHeader(
+    terminalWidth - HEADER_WIDTH_OVERHEAD,
+    statusLabel,
+    headerCount,
+    !isSearching && !isPickingStatus ? HEADER_HINTS : '',
+  );
 
   return (
     <Box flexGrow={1} flexDirection="column" paddingX={1} paddingY={1}>
-      <Box>
-        <Text color={theme.primary}>
-          Minhas issues
-        </Text>
-        <Text color={statusFilterColor(theme, statusFilter, statusFilterLabel(statusOptions, statusFilter))}>
-          {' '}
-          [{statusFilterLabel(statusOptions, statusFilter)}]
-        </Text>
-        {/* A contagem é o SINAL de que o filtro foi aplicado: sem ela, trocar
-            para um status que devolve o mesmo conjunto parecia não fazer nada. */}
-        {state.status === 'loaded' ? (
-          <Text color={theme.muted}>
-            {` ${glyphs.middleDot} ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}`}
-          </Text>
-        ) : null}
-        {!isSearching && !isPickingStatus ? (
-          <Text color={theme.muted}>
-            {`  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} t jobs`}
-          </Text>
-        ) : null}
-      </Box>
+      {/* UM <Text> com cores aninhadas: <Text> irmãos numa linha se sobrepõem
+          quando a soma passa da largura. A contagem é o SINAL de que o filtro foi
+          aplicado: sem ela, trocar para um status que devolve o mesmo conjunto
+          parecia não fazer nada. */}
+      <Text color={theme.primary} wrap="truncate-end">
+        {HEADER_TITLE}{' '}
+        <Text color={statusFilterColor(theme, statusFilter, statusLabel)}>[{header.label}]</Text>
+        <Text color={theme.muted}>{headerCount}{header.hints}</Text>
+      </Text>
 
       {isPickingStatus ? (
         <Box marginTop={1} flexDirection="column">
@@ -401,7 +430,7 @@ export function HomeScreen() {
             return (
               <Box key={String(option.value)} flexDirection="column">
                 {firstConcrete ? (
-                  <Text color={theme.border}>{`  ${'─'.repeat(18)}`}</Text>
+                  <Text color={theme.border}>{`  ${glyphs.horizontalRule.repeat(18)}`}</Text>
                 ) : null}
               <Box>
                 <Text color={selected ? theme.primary : theme.muted}>
@@ -601,6 +630,7 @@ export function HomeScreen() {
                 /
               </Text>{' '}
               busca,{' '}
+              <Text color={theme.accent}>f</Text> filtro,{' '}
               <Text color={theme.accent}>
                 t
               </Text>{' '}

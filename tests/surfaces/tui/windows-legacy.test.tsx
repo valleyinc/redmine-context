@@ -62,6 +62,7 @@ import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue
 import * as useIssueSearchModule from '../../../src/surfaces/tui/hooks/use-issue-search.js';
 import * as useMyIssuesModule from '../../../src/surfaces/tui/hooks/use-my-issues.js';
 import * as useStatusOptionsModule from '../../../src/surfaces/tui/hooks/use-status-options.js';
+import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
 import { IssueDetailScreen } from '../../../src/surfaces/tui/screens/issue-detail.js';
@@ -117,6 +118,7 @@ function expectNoUnicodeGlyphs(frame: string | undefined): void {
 }
 
 afterEach(() => {
+  resetTypingGuard(); // a busca aberta num teste deixaria o "f" do seguinte como texto
   vi.mocked(useMyIssuesModule.useMyIssues).mockReset();
   vi.mocked(useIssueSearchModule.useIssueSearch).mockReset();
   vi.mocked(useIssueDetailModule.useIssueDetail).mockReset();

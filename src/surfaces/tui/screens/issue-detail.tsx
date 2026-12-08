@@ -42,6 +42,7 @@
 import { Box, Text, useInput } from 'ink';
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 
+import { dateFormats, formatDateTime } from '../../../i18n/dates.js';
 import { journalDetailLabel, journalDetailValue } from '../../../index.js';
 import type { Attachment, DetailLookups, Issue } from '../../../index.js';
 import {
@@ -93,11 +94,23 @@ const CONTENT_MIN_WIDTH = 20;
 /** Corte de cada lado de uma alteração de journal (ver `buildContentRows`). */
 const DETAIL_VALUE_WIDTH = 40;
 
+/** Formatadores de data da tela: fuso do sistema, montados uma vez (#392). */
+const DATE_FORMATS = dateFormats();
+/** Largura de "Criada 01/01/2024 07:00 · Atualizada 02/01/2024 15:30": abaixo dela, o par Atualizada desce. */
+const DATES_ONE_LINE_WIDTH = 53;
+
 /** Placeholder discreto para campos ausentes (assignee, autor/data de journal, old/new value). ASCII no Windows legado (#84). */
 const EMPTY_PLACEHOLDER = glyphs.emptyPlaceholder;
 
-/** Metadados fixos no topo: id/subject, status/prioridade, autor/responsável, datas. */
-function IssueMeta({ issue, theme }: { issue: Issue; theme: Theme }) {
+/**
+ * Metadados fixos no topo: id/subject, status/prioridade, autor/responsável, datas.
+ *
+ * As datas saem num `<Text>` só (#392): eram quatro irmãos numa linha, que o Ink
+ * sobrepunha em 60 colunas. Sem espaço para as duas, o par "Atualizada + data"
+ * desce inteiro, com os rótulos alinhados em coluna.
+ */
+function IssueMeta({ issue, theme, width }: { issue: Issue; theme: Theme; width: number }) {
+  const oneLine = width >= DATES_ONE_LINE_WIDTH;
   return (
     <Box flexDirection="column">
       <Text color={theme.primary}>
@@ -114,12 +127,13 @@ function IssueMeta({ issue, theme }: { issue: Issue; theme: Theme }) {
         <Text color={theme.muted}> Responsável: </Text>
         <Text>{issue.assigned_to?.name ?? EMPTY_PLACEHOLDER}</Text>
       </Box>
-      <Box>
-        <Text color={theme.muted}>Criada em: </Text>
-        <Text>{issue.created_on}</Text>
-        <Text color={theme.muted}> Atualizada em: </Text>
-        <Text>{issue.updated_on}</Text>
-      </Box>
+      {/* Rótulos em muted; os valores, sem cor, ficam no texto padrão da paleta (OSC 10). */}
+      <Text>
+        <Text color={theme.muted}>{oneLine ? 'Criada ' : 'Criada     '}</Text>
+        {formatDateTime(DATE_FORMATS, issue.created_on)}
+        <Text color={theme.muted}>{oneLine ? ` ${glyphs.middleDot} Atualizada ` : '\nAtualizada '}</Text>
+        {formatDateTime(DATE_FORMATS, issue.updated_on)}
+      </Text>
     </Box>
   );
 }
@@ -211,7 +225,7 @@ function buildContentRows(
     issue.journals.forEach((journal) => {
       rows.push(
         <Text color={theme.muted} key={`journal-${journal.id}-head`} wrap="truncate">
-          {journal.user?.name ?? EMPTY_PLACEHOLDER} {glyphs.middleDot} {journal.created_on}
+          {journal.user?.name ?? EMPTY_PLACEHOLDER} {glyphs.middleDot} {formatDateTime(DATE_FORMATS, journal.created_on)}
         </Text>,
       );
       if (journal.notes !== undefined && journal.notes !== '') {
@@ -260,7 +274,7 @@ function buildContentRows(
   return rows;
 }
 
-/** Rodapé com os atalhos disponíveis nesta tela. */
+/** Rodapé com os atalhos desta tela, no padrão `tecla verbo, …, b volta.` (sem "Pressione", #392). */
 function Footer({ showRetry, showExport }: { showRetry: boolean; showExport: boolean }) {
   const theme = useTheme();
   return (
@@ -268,31 +282,15 @@ function Footer({ showRetry, showExport }: { showRetry: boolean; showExport: boo
       <Text color={theme.muted}>
         {showRetry ? (
           <>
-            Pressione{' '}
-            <Text color={theme.accent}>
-              r
-            </Text>{' '}
-            para tentar de novo,{' '}
+            <Text color={theme.accent}>r</Text> tenta de novo,{' '}
           </>
         ) : null}
         {showExport ? (
           <>
-            Pressione{' '}
-            <Text color={theme.accent}>
-              e
-            </Text>{' '}
-            para exportar,{' '}
+            <Text color={theme.accent}>e</Text> exporta,{' '}
           </>
         ) : null}
-        Pressione{' '}
-        <Text color={theme.accent}>
-          t
-        </Text>{' '}
-        para ver os jobs,{' '}
-        <Text color={theme.accent}>
-          b
-        </Text>{' '}
-        para voltar.
+        <Text color={theme.accent}>t</Text> jobs, <Text color={theme.accent}>b</Text> volta.
       </Text>
     </Box>
   );
@@ -309,13 +307,14 @@ export function IssueDetailScreen() {
   const { selectedIssueId } = useHomeSelection();
   const { state, retry } = useIssueDetail(selectedIssueId);
   const { setIssue } = useLoadedIssue();
-  // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
-  // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
-  const contentHeight = Math.max(CONTENT_MIN_HEIGHT, useTerminalHeight() - CONTENT_OVERHEAD_ROWS);
   // Largura útil do texto: o terminal menos a moldura da aplicação (2 colunas)
   // e o padding desta tela (2). Sem descontar, o parágrafo encosta na borda e o
   // Ink o requebra — o mesmo estouro que o wrap existe para evitar.
   const contentWidth = Math.max(CONTENT_MIN_WIDTH, useTerminalWidth() - CONTENT_WIDTH_OVERHEAD);
+  // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
+  // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
+  const datesRows = contentWidth >= DATES_ONE_LINE_WIDTH ? 0 : 1; // o par Atualizada desce e sai da viewport
+  const contentHeight = Math.max(CONTENT_MIN_HEIGHT, useTerminalHeight() - CONTENT_OVERHEAD_ROWS - datesRows);
   // Cópia limpa para o terminal (#389): percorre a issue inteira, então sai uma vez por carga, e não a cada tecla de rolagem.
   const view = useMemo(
     () => (state.status === 'loaded' ? { issue: terminalIssue(state.issue), lookups: terminalView(state.lookups) } : undefined),
@@ -417,7 +416,7 @@ export function IssueDetailScreen() {
 
       {view !== undefined ? (
         <Box marginTop={1} flexDirection="column">
-          <IssueMeta issue={view.issue} theme={theme} />
+          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} />
           <Box marginTop={1}>
             <ScrollView
             lines={contentRows}

@@ -492,7 +492,9 @@ export function HomeScreen() {
 
           {searchState.status === 'idle' ? (
             <Box marginTop={1}>
-              <Text color={theme.muted}>Digite para buscar. Esc fecha a busca (o filtro de status é o f com a busca fechada).</Text>
+              <Text color={theme.muted}>
+                Digite para buscar. <Text color={theme.accent}>f</Text> filtra com a busca fechada.
+              </Text>
             </Box>
           ) : null}
 

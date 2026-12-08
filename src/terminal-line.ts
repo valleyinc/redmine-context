@@ -13,8 +13,8 @@ const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
 const SPACES = /\s+/g; // colapsa numa linha só
 const BUNDLE_FORMAT = /(?![\u200D\uFE0E\uFE0F])[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu; // o conjunto do fence.ts, menos ZWJ e seletores de emoji
-const BUNDLE_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])[^\u0007\u001B\u009C\n"]*(?:\u0007|\u001B\\|\u009C)?/g; // sem terminador, para no fim da linha ou no fim da string JSON
-const BUNDLE_CSI = /(?:\u001B\[|\u009B)[0-?]*[ !#-/]*[@-~]/g; // a CSI, sem tomar a aspa do JSON como intermediário
+const BUNDLE_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])[^\u0007\u001B\u009C\n"\\]*(?:\u0007|\u001B\\|\u009C)?/g; // sem terminador, para no fim da linha, na aspa ou na barra do JSON
+const BUNDLE_CSI = /(?:\u001B\[|\u009B)[0-?]*[ !#-/]*[@-[\]-~]/g; // a CSI, sem tomar a aspa nem a barra do JSON
 const LOOSE_CONTROL = /(?![\n\t])\p{Cc}/gu; // controle solto, menos LF e tab, que são o layout do bundle
 const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias do UAX #14: CRLF, LF, VT, FF, CR, NEL, LS, PS
 
@@ -58,9 +58,10 @@ export function terminalLines(text: string): string[] {
  * Bundle inteiro limpo para um TTY (#389): tira invisíveis e sequências de terminal como o
  * {@link terminalLine}, mas mantém LF, tab e espaços, que são o layout do Markdown e do JSON.
  * CRLF vira LF; o controle que sobra (ESC, C1, `\r` solto) vira espaço, então nada fica ativo.
- * A sequência sem terminador para no fim da linha ou na aspa: um `\u009D` cru no JSON não esconde o
- * resto do bundle nem come a estrutura (no JSON a aspa crua só fecha string; no MD o #372 já deixou
- * toda sequência visível). O corpo é uma classe simples: linear, sem pilha de backtracking em MiB.
+ * A sequência sem terminador para no fim da linha, na aspa ou na barra: um `\u009D` cru no JSON não
+ * esconde o resto do bundle nem come a estrutura ou um escape (`\"`, `\\`); só sai texto comum de
+ * dentro da string, e o JSON segue válido. No MD o #372 já deixou toda sequência visível. O corpo é
+ * uma classe simples: linear, sem pilha de backtracking em vários MiB.
  * A CLI só aplica no stdout de um TTY: em pipe e arquivo a saída segue byte a byte igual.
  *
  * @param text - Bundle (Markdown ou JSON) a caminho do terminal.

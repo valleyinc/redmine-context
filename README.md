@@ -285,8 +285,8 @@ de texto completa — mesma credencial e mesmo core da CLI/MCP:
 | Home | pós-login | suas issues com estados, seleção e retry |
 | Busca | `/` na Home | full-text + filtro de status (`f` com a busca fechada) |
 | Detalhe | `Enter` numa issue | metadados, descrição/journals roláveis, anexos |
-| Exportação | `e` no Detalhe | grava o bundle MD/JSON (destino com `~`) |
-| Jobs | `t` | operações da sessão |
+| Exportação | `Shift+E` no Detalhe | grava o bundle MD/JSON (destino com `~`) |
+| Jobs | `Shift+T` na Home ou no Detalhe | operações da sessão |
 | Doctor / Config | `d` / `c` no Início | status do ambiente · logout |
 | Aparência | `a` no Início | escolher a **paleta de cores** (preview ao vivo) |
 

@@ -1,6 +1,6 @@
 /**
  * Painel de jobs da sessão (#34/M2-11) — empilhado a partir da home
- * (`./home.tsx`) ou do detalhe (`./issue-detail.tsx`) com a tecla `t`
+ * (`./home.tsx`) ou do detalhe (`./issue-detail.tsx`) com Shift+T
  * ("tarefas"), disponível em qualquer estado das duas telas.
  *
  * Lista as operações registradas em `../job-registry.tsx` (ver o JSDoc

@@ -17,7 +17,7 @@
  *    de buscar a mesma issue segundos antes.
  *
  * (1) evita uma segunda chamada de rede redundante (a issue não muda entre o
- * usuário abrir o detalhe e pressionar `e`) e é consistente com a decisão já
+ * usuário abrir o detalhe e apertar Shift+E) e é consistente com a decisão já
  * tomada pela #31 de manter o modelo `Issue` em memória em vez de só um bundle
  * serializado. O roteador (`../app.tsx`) só mantém montado o TOPO da pilha —
  * ao empilhar `export` a partir do detalhe, `IssueDetailScreen` é desmontada,

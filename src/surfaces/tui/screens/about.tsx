@@ -11,8 +11,10 @@
 import { Box, Text, useInput } from 'ink';
 
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
 import { useTheme } from '../theme.js';
+import { wrapLine } from '../wrap.js';
 
 /** Única ação da tela além do Esc global (#399). */
 const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
@@ -30,11 +32,14 @@ const SHORTCUTS: Array<{ key: string; description: string }> = [
 ];
 /** Coluna das teclas: "b / Esc" e "Shift+E" mais um espaço (#399). */
 const KEY_COL = 9;
+/** Colunas fora da descrição: moldura da aplicação 2, `paddingX` da tela 2 e a coluna das teclas. */
+const DESCRIPTION_WIDTH_OVERHEAD = 4 + KEY_COL;
 
 /** Tela de atalhos: `b` (ou `Esc`, atalho global) volta para a tela anterior (ver `app.tsx`). */
 export function AboutScreen() {
   const { pop } = useNavigation();
   const theme = useTheme();
+  const descriptionWidth = useTerminalWidth() - DESCRIPTION_WIDTH_OVERHEAD;
 
   useInput((input) => {
     if (input === 'b') {
@@ -49,13 +54,19 @@ export function AboutScreen() {
       </Text>
       <Box marginTop={1} flexDirection="column">
         {/* Tecla numa caixa de largura fixa: a descrição começa sempre na mesma
-            coluna e, quando quebra, a continuação recua até ela (#399). */}
+            coluna. A quebra é feita aqui, uma <Text> por linha: deixada ao Ink,
+            a linha que enchia a largura levava o espaço para a continuação, que
+            saía 1 coluna à direita (#399). */}
         {SHORTCUTS.map((shortcut) => (
           <Box key={shortcut.key}>
             <Box width={KEY_COL} flexShrink={0}>
               <Text color={theme.accent}>{shortcut.key}</Text>
             </Box>
-            <Text>{shortcut.description}</Text>
+            <Box flexDirection="column">
+              {wrapLine(shortcut.description, descriptionWidth).map((line) => (
+                <Text key={line}>{line}</Text>
+              ))}
+            </Box>
           </Box>
         ))}
       </Box>

@@ -323,18 +323,19 @@ describe('TUI: IssueDetailScreen — viewport rolável (descrição + journals)'
   it('PgDn/PgUp movem a janela em blocos maiores', async () => {
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { lastFrame, stdin } = renderDetail();
-    // A janela inicial (10 linhas) termina dentro do 1º journal — "Usuário 4"
+    // A janela inicial (24 - 13 de overhead - 1 de rodapé = 10, menos a linha
+    // do indicador = 9 de conteúdo) termina dentro do 1º journal — "Usuário 3"
     // só fica visível depois de rolar uma página inteira para baixo.
-    expect(lastFrame()).not.toContain('Usuário 4');
+    expect(lastFrame()).not.toContain('Usuário 3');
 
     await press(stdin, PAGE_DOWN);
     await vi.waitFor(() => {
-      expect(lastFrame()).toContain('Usuário 4');
+      expect(lastFrame()).toContain('Usuário 3');
     });
 
     await press(stdin, PAGE_UP);
     await vi.waitFor(() => {
-      expect(lastFrame()).not.toContain('Usuário 4');
+      expect(lastFrame()).not.toContain('Usuário 3');
     });
     expect(lastFrame()).toContain('Usuário 1');
   });

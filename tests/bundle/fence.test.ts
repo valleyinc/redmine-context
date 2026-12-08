@@ -331,6 +331,8 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['fence de 4 não fecha com 3', '````\n&lt;\n```\n&amp;\n````\n&quot;', '````\n&lt;\n```\n&amp;\n````\n"'],
     ['fence de crases não fecha com tis', '```\n&lt;\n~~~\n&amp;\n```\n&quot;', '```\n&lt;\n~~~\n&amp;\n```\n"'],
     ['linha com info não fecha a fence', '```\n&lt;\n```js\n&amp;\n```\n&quot;', '```\n&lt;\n```js\n&amp;\n```\n"'],
+    ['crase no info string: span, não fence (CommonMark)', '```js``` &amp;\n&quot;', '```js``` &\n"'],
+    ['span de 3 crases no início da linha', '  ``` &lt; ``` &amp;\n&quot;', '  ``` &lt; ``` &\n"'],
     ['<pre>', 'a &quot;<pre>&lt;script&gt;\n&amp;</pre>&quot; b', 'a "<pre>&lt;script&gt;\n&amp;</pre>" b'],
     ['<PRE> com atributo e fechamento com espaço', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&'],
     ['<code>', '<code>&lt;b&gt;</code> &amp; <code >&quot;</code>', '<code>&lt;b&gt;</code> & <code >&quot;</code>'],

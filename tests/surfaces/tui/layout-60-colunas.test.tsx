@@ -452,7 +452,8 @@ describe('#399 — detalhe: linha Autor/Responsável', () => {
     const author = rendered.find((line) => line.startsWith('Autor '));
     expect(author).toBeDefined();
     const room = width - 6 - 12; // largura útil do detalhe menos a coluna de rótulo
-    expect(author).toBe(`Autor       ${LONG_AUTHOR.slice(0, room - 1)}…`);
+    const shown = LONG_AUTHOR.length <= room ? LONG_AUTHOR : `${LONG_AUTHOR.slice(0, room - 1)}…`; // em 80 cabe inteiro
+    expect(author).toBe(`Autor       ${shown}`);
     expect(rendered).toContain('Responsável João Pedro Cavalcanti');
     expect(rendered).toContain(`Criada      ${created}`);
     expect(rendered).toContain(`Atualizada  ${updated}`);

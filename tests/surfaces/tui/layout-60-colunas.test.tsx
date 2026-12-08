@@ -59,7 +59,7 @@ const WIDTHS = [60, 80, 100] as const;
 const HEIGHT = 24;
 const ARROW_DOWN = `${String.fromCharCode(0x1b)}[B`;
 const LONG_STATUS = 'Aguardando validação do cliente';
-const HINTS = '/ busca · f filtro · t jobs';
+const HINTS = '/ busca · f filtro · Shift+T jobs';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Todas' },
@@ -147,7 +147,7 @@ describe('#392 — cabeçalho da home', () => {
   it.each(WIDTHS)('%i colunas: título e contagem inteiros numa linha; dicas inteiras ou ausentes', (width) => {
     const { lastFrame, cleanup } = renderHome(width);
     const header = headerLine(lastFrame());
-    expect(header).toMatch(/^Minhas issues \[Abertas\] · 12 issues( {2}\/ busca · f filtro · t jobs)?$/);
+    expect(header).toMatch(/^Minhas issues \[Abertas\] · 12 issues( {2}\/ busca · f filtro · Shift\+T jobs)?$/);
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
@@ -196,9 +196,9 @@ describe('#392 — cabeçalho da home', () => {
     cleanup();
   });
 
-  it('o rodapé lista o f filtro antes do t jobs', () => {
+  it('o rodapé lista o f filtro antes do Shift+T jobs', () => {
     const { lastFrame, cleanup } = renderHome(100);
-    expect(flat(lastFrame())).toContain('/ busca, f filtro, t jobs, Esc volta.');
+    expect(flat(lastFrame())).toContain('/ busca, f filtro, Shift+T jobs, Esc volta.');
     cleanup();
   });
 
@@ -292,21 +292,21 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
 
   it.each(WIDTHS)('%i colunas: rodapé carregado sem "Pressione"', (width) => {
     const { lastFrame, cleanup } = renderDetail(width);
-    expect(flat(lastFrame())).toContain('e exporta, t jobs, b volta.');
+    expect(flat(lastFrame())).toContain('Shift+E exporta, Shift+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('Pressione');
     cleanup();
   });
 
   it('rodapé com erro oferece o r sem repetir verbo', () => {
     const { lastFrame, cleanup } = renderDetail(60, { status: 'error-network', message: 'falhou' });
-    expect(flat(lastFrame())).toContain('r tenta de novo, t jobs, b volta.');
+    expect(flat(lastFrame())).toContain('r tenta de novo, Shift+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('Pressione');
     cleanup();
   });
 
   it('rodapé carregando mostra só t e b', () => {
     const { lastFrame, cleanup } = renderDetail(60, { status: 'loading' });
-    expect(flat(lastFrame())).toContain('t jobs, b volta.');
+    expect(flat(lastFrame())).toContain('Shift+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('exporta');
     cleanup();
   });

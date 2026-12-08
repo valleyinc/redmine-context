@@ -542,17 +542,25 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
 });
 
 describe('TUI: HomeScreen — painel de jobs (#34)', () => {
-  it('"t" empilha "jobs" com a busca fechada', async () => {
+  it('Shift+T empilha "jobs" com a busca fechada', async () => {
     mockState({ status: 'loaded', issues: [] });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    await press(stdin, 't');
+    await press(stdin, 'T');
     await vi.waitFor(() => {
       expect(nav.push).toHaveBeenCalledWith('jobs');
     });
   });
 
-  it('"t" digitado dentro da busca aberta vira texto da query, não navega', async () => {
+  it('"t" minúsculo com a busca fechada não abre os jobs (#392)', async () => {
+    mockState({ status: 'loaded', issues: [] });
+    const nav = navMock();
+    const { stdin } = renderHome(nav);
+    await press(stdin, 't');
+    expect(nav.push).not.toHaveBeenCalledWith('jobs');
+  });
+
+  it('"T" digitado dentro da busca aberta vira texto da query, não navega', async () => {
     mockState({ status: 'loaded', issues: [] });
     const spy = mockSearchState();
     const nav = navMock();
@@ -560,9 +568,9 @@ describe('TUI: HomeScreen — painel de jobs (#34)', () => {
     await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
 
-    await typeText(stdin, 't');
+    await typeText(stdin, 'T');
     await vi.waitFor(() => {
-      expect(spy).toHaveBeenLastCalledWith('t', 'open');
+      expect(spy).toHaveBeenLastCalledWith('T', 'open');
     });
     expect(nav.push).not.toHaveBeenCalledWith('jobs');
   });

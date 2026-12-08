@@ -109,7 +109,28 @@ describe('terminalBundle: bundle inteiro limpo para um TTY, com layout preservad
     expect(terminalBundle('a\u001b]0;titulo sem fim\nresto legítimo\n- item')).toBe('a\nresto legítimo\n- item');
     const json = JSON.stringify({ subject: 'Bug\u009D', notes: ['nota depois'] }, null, 2);
     expect(terminalBundle(json)).toBe(JSON.stringify({ subject: 'Bug', notes: ['nota depois'] }, null, 2));
+    expect(terminalBundle('{"subject":"x\u009B","a":1}')).toBe('{"subject":"x ","a":1}'); // o CSI de 8 bits não come a estrutura
   });
+
+  it('JSON segue válido: a sequência não come a barra de um escape (\\" ou \\\\)', () => {
+    for (const value of ['x\u009Dabc"def', 'x\u009B\\y', 'q\u0090"\\"', 'a\u009D\\']) {
+      expect(JSON.parse(terminalBundle(JSON.stringify({ s: value, t: 'depois' }))).t).toBe('depois');
+    }
+    expect(JSON.parse(terminalBundle(JSON.stringify({ s: 'x\u009Dabc"def' })))).toEqual({ s: 'x"def' });
+  });
+
+  it('exaustivo até 4 caracteres hostis: JSON válido, nada depois perdido e nenhum controle na tela', () => {
+    const alphabet = ['a', '"', '\\', '\u009D', '\u009B', '\u0090', '\u009C', '\u0007', '\u001b', '\n', '[', ';', '1', '@', ']', '\u202E'];
+    let values = [''];
+    for (let length = 1; length <= 4; length++) {
+      values = values.flatMap((prefix) => alphabet.map((char) => prefix + char));
+      for (const value of values) {
+        const out = terminalBundle(JSON.stringify({ s: value, t: 'depois' }, null, 2));
+        expect(JSON.parse(out).t, JSON.stringify(value)).toBe('depois');
+        expect(out, JSON.stringify(value)).not.toMatch(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u202E]/);
+      }
+    }
+  }, 30_000);
 
   it('ESC no meio da sequência a encerra e vira espaço, sem deixar nada ativo', () => {
     expect(terminalBundle('a\u001b]8;;x\u001bcb\u0007c')).toBe('a cb c');

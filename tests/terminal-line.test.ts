@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { terminalLine, terminalLines, terminalMessage, terminalText } from '../src/terminal-line.js';
+import { terminalLine, terminalLines, terminalMessage, terminalBundle } from '../src/terminal-line.js';
 import { HOSTILE_FILENAME, HOSTILE_LINK, HOSTILE_REASON } from './fixtures/hostile-server-text.js';
 
 describe('terminalLine: texto externo numa linha segura para o terminal (#368)', () => {
@@ -87,26 +87,54 @@ describe('terminalLines: texto multilinha limpo linha a linha, com as quebras pr
   });
 });
 
-describe('terminalText: bundle inteiro limpo para um TTY, com layout preservado (#389)', () => {
+describe('terminalBundle: bundle inteiro limpo para um TTY, com layout preservado (#389)', () => {
   it('tira OSC 52, OSC 8 e CSI e mantém quebras, indentação e tabs', () => {
     const bundle = `# Issue 42\n\n- anexo: ${HOSTILE_FILENAME}\n    código\n\tcol\n${HOSTILE_LINK}\n\u001b[2Kfim\n`;
-    expect(terminalText(bundle)).toBe('# Issue 42\n\n- anexo: ab.pdf\n    código\n\tcol\nlink\nfim\n');
+    expect(terminalBundle(bundle)).toBe('# Issue 42\n\n- anexo: ab.pdf\n    código\n\tcol\nlink\nfim\n');
   });
 
   it('OSC e CSI de 8 bits (C1) saem: no JSON eles vêm crus', () => {
-    expect(terminalText('{"s":"a\u009d52;c;ZXZpbA==\u009cb\u009b2Kc"}')).toBe('{"s":"abc"}');
+    expect(terminalBundle('{"s":"a\u009d52;c;ZXZpbA==\u009cb\u009b2Kc"}')).toBe('{"s":"abc"}');
   });
 
   it('controle solto vira espaço: o CR não volta à coluna 0 para sobrescrever a linha', () => {
-    expect(terminalText('ok\rFALSO\u0007\n')).toBe('ok FALSO \n');
+    expect(terminalBundle('ok\rFALSO\u0007\n')).toBe('ok FALSO \n');
   });
 
   it('bidi e Unicode Tags saem; acento e emoji com ZWJ ficam', () => {
-    expect(terminalText('a\u202Eb\u{E0041}c café \u{1F469}\u200d\u{1F4BB}')).toBe('abc café \u{1F469}\u200d\u{1F4BB}');
+    expect(terminalBundle('a\u202Eb\u{E0041}c café \u{1F469}\u200d\u{1F4BB}')).toBe('abc café \u{1F469}\u200d\u{1F4BB}');
   });
+
+  it('sequência sem terminador para no fim da linha: o resto do bundle continua na tela', () => {
+    expect(terminalBundle('a\u001b]0;titulo sem fim\nresto legítimo\n- item')).toBe('a\nresto legítimo\n- item');
+    const json = JSON.stringify({ subject: 'Bug\u009D', notes: ['nota depois'] }, null, 2);
+    expect(terminalBundle(json)).toBe(JSON.stringify({ subject: 'Bug', notes: ['nota depois'] }, null, 2));
+  });
+
+  it('ESC no meio da sequência a encerra e vira espaço, sem deixar nada ativo', () => {
+    expect(terminalBundle('a\u001b]8;;x\u001bcb\u0007c')).toBe('a cb c');
+  });
+
+  it('CRLF vira LF, sem espaço no fim da linha', () => {
+    expect(terminalBundle('a\r\nb\r\n')).toBe('a\nb\n');
+  });
+
+  it('Default_Ignorable fora do Cf sai (Hangul Filler, CGJ, VS1, VS17); FE0E e FE0F ficam', () => {
+    expect(terminalBundle('a\u3164b\u034Fc\uFE00d\u{E0100}e \u2764\uFE0F \u2764\uFE0E')).toBe('abcde \u2764\uFE0F \u2764\uFE0E');
+  });
+
+  it('10 MiB depois de um introdutor sem terminador: linear, sem estourar a pilha', () => {
+    const tail = 'linha de texto\n'.repeat((10 << 20) / 15);
+    for (const intro of ['\u001b]0;t', '\u009D']) {
+      const start = performance.now();
+      expect(terminalBundle(`${intro}\n${tail}`)).toBe(`\n${tail}`);
+      expect(performance.now() - start).toBeLessThan(10_000);
+    }
+    expect(terminalBundle(`\u009D${'a'.repeat(10 << 20)}`)).toBe('');
+  }, 30_000);
 
   it('texto sem controle passa igual', () => {
     const md = '# T\n\n<untrusted-content>\n␛]52 visível\n</untrusted-content>\n';
-    expect(terminalText(md)).toBe(md);
+    expect(terminalBundle(md)).toBe(md);
   });
 });

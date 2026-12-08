@@ -635,6 +635,16 @@ describe('CLI: bundle no stdout de um TTY sem sequência de terminal (#389)', ()
     expect(await readFile(join(dir, '42.md'), 'utf8')).toBe(HOSTILE_BUNDLE);
   });
 
+  it('issue --json: stdout TTY limpa o C1 cru do JSON sem engolir o resto', async () => {
+    const raw = JSON.stringify({ subject: 'Bug\u009D52;c;ZXZpbA==', notes: ['nota depois'] }, null, 2);
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(bundleStream(raw, 'json'));
+    const h = harness({ isTTY: true });
+
+    await run(['issue', '42', '--json', '--url', 'https://redmine.example'], h.deps);
+    expect(JSON.parse(h.stdout())).toEqual({ subject: 'Bug', notes: ['nota depois'] });
+  });
+
   it('last: stdout TTY limpo, fora de TTY igual', async () => {
     vi.mocked(core.resolveApiKey).mockResolvedValue('key');
     vi.mocked(core.fetchLastIssues).mockReturnValue(lastStream(HOSTILE_BUNDLE));

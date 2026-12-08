@@ -320,6 +320,134 @@ export function decodeEntities(text: string): string {
   return chunks.join('');
 }
 
+/** Onde o código pode começar: fence no início da linha (até 3 espaços), sequência de crases, `<pre`/`<code` ou `@`. */
+const CODE_START = /^ {0,3}(`{3,}|~{3,})|`+|<(pre|code)(?=[\s>])|@/gim;
+/** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
+/** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
+const HTML_CODE_CLOSE = { pre: /<\/pre\s*>/gi, code: /<\/code\s*>/gi } as const;
+const BACKTICKS = /`+/g;
+/** Primeira crase ou fim de linha: a busca para na linha da fence. */
+const BACKTICK_OR_EOL = /[`\n\r]/g;
+const SPACE = /\s/;
+const ALNUM = /[\p{L}\p{N}]/u;
+
+/** Fim da fence `fence` (a sequência de abertura): depois da linha que a fecha, ou o fim do texto. */
+function fenceEnd(text: string, from: number, fence: string): number {
+  FENCE_CLOSE.lastIndex = from;
+  for (let close = FENCE_CLOSE.exec(text); close !== null; close = FENCE_CLOSE.exec(text)) {
+    const run = close[1] ?? '';
+    if (run[0] === fence[0] && run.length >= fence.length) {
+      return close.index + close[0].length;
+    }
+  }
+  return text.length;
+}
+
+/** Fence de crases com crase no info string (```` ```js``` ````) é span, não fence (CommonMark). */
+function backtickInInfo(text: string, from: number): boolean {
+  BACKTICK_OR_EOL.lastIndex = from;
+  return BACKTICK_OR_EOL.exec(text)?.[0] === '`';
+}
+
+/** Posição da última sequência de crases de cada tamanho: uma varredura, montada na primeira crase. */
+function lastBacktickRunByLength(text: string): Map<number, number> {
+  const lastAt = new Map<number, number>();
+  BACKTICKS.lastIndex = 0; // o matchAll copia o lastIndex da busca anterior
+  for (const run of text.matchAll(BACKTICKS)) {
+    lastAt.set(run[0].length, run.index);
+  }
+  return lastAt;
+}
+
+/** Fim do span de `length` crases aberto em `at` (a próxima sequência de exatamente `length`), ou -1. */
+function backtickSpanEnd(text: string, at: number, length: number, lastRunAt: Map<number, number>): number {
+  if ((lastRunAt.get(length) ?? -1) <= at) {
+    return -1; // nenhuma sequência desse tamanho depois daqui: as crases são literais
+  }
+  BACKTICKS.lastIndex = at + length;
+  for (let run = BACKTICKS.exec(text); run !== null; run = BACKTICKS.exec(text)) {
+    if (run[0].length === length) {
+      return run.index + length;
+    }
+  }
+  return -1; // inalcançável: o lastRunAt garante uma sequência de `length` depois de `at`
+}
+
+/** Fim do `@…@` aberto em `at`: o próximo `@` da linha com não-espaço antes e fim ou não-alfanumérico depois, ou -1. */
+function textileCodeEnd(text: string, at: number, lineEnd: number): number {
+  for (let close = text.indexOf('@', at + 2); close !== -1 && close < lineEnd; close = text.indexOf('@', close + 1)) {
+    if (!SPACE.test(text[close - 1] ?? ' ') && !ALNUM.test(text[close + 1] ?? '')) {
+      return close + 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * {@link decodeEntities} só FORA de código: dentro dele o Redmine mostra a entidade literal (#373),
+ * e um relato de XSS com `&lt;script&gt;` não pode chegar como `<script>`. Na descrição e nas notas,
+ * que podem ser Textile ou Markdown: vale a regra dos dois, e errar para "não decodificar" é seguro
+ * (a entidade sai crua e a detecção dobrada da fence ainda a pega). Os delimitadores ficam no código:
+ * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
+ *   com crase no info string, as crases são span (CommonMark), não fence;
+ * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
+ * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
+ * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
+ *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
+ * Fence e tag sem fechamento vão até o fim do valor. Uma varredura: um `@` sem par marca a linha
+ * inteira, e a crase sem par é sabida pela última sequência de cada tamanho.
+ *
+ * @param text - Descrição ou nota, crua, do Redmine.
+ * @returns O texto com as entidades decodificadas fora de código e o código byte a byte igual.
+ */
+export function decodeEntitiesOutsideCode(text: string): string {
+  const chunks: string[] = [];
+  let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
+  let cursor = 0; // início do trecho fora de código ainda não decodificado
+  let lastRunAt: Map<number, number> | undefined;
+  let lineEnd = -1; // fim da linha do último `@` que abriu
+  let noCloseUntil = -1; // fim da linha em que um `@` já buscou o fechamento sem achar
+  CODE_START.lastIndex = 0;
+  for (let match = CODE_START.exec(text); match !== null; match = CODE_START.exec(text)) {
+    const [token, fence, tag] = match;
+    const at = match.index;
+    let end = -1;
+    if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
+      end = fenceEnd(text, at + token.length, fence);
+    } else if (tag !== undefined) {
+      const close = HTML_CODE_CLOSE[tag.toLowerCase() as keyof typeof HTML_CODE_CLOSE];
+      close.lastIndex = at + token.length;
+      end = close.exec(text) === null ? text.length : close.lastIndex;
+    } else if (fence !== undefined || token[0] === '`') {
+      const run = fence ?? token; // a fence recusada acima vira span a partir das crases, sem o recuo
+      lastRunAt ??= lastBacktickRunByLength(text);
+      end = backtickSpanEnd(text, at + token.length - run.length, run.length, lastRunAt);
+    } else if (at > noCloseUntil && !ALNUM.test(text[at - 1] ?? '') && !SPACE.test(text[at + 1] ?? ' ')) {
+      if (at > lineEnd) {
+        const nextBreak = text.indexOf('\n', at);
+        lineEnd = nextBreak === -1 ? text.length : nextBreak;
+      }
+      end = textileCodeEnd(text, at, lineEnd);
+      if (end === -1) {
+        noCloseUntil = lineEnd;
+      }
+    }
+    if (end !== -1) {
+      parts.push(decodeEntities(text.slice(cursor, at)), text.slice(at, end));
+      cursor = end;
+      CODE_START.lastIndex = end;
+      if (parts.length >= DECODE_WINDOW) {
+        chunks.push(parts.join(''));
+        parts = [];
+      }
+    }
+  }
+  parts.push(decodeEntities(text.slice(cursor)));
+  chunks.push(parts.join(''));
+  return chunks.join('');
+}
+
 /** Valor do Redmine numa linha: entidades decodificadas, depois {@link flatten}. */
 export function redmineLine(raw: string): string {
   return flatten(decodeEntities(raw));

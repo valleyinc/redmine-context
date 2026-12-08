@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { decodeEntities, fenceSection, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
+import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, EOL_ENTITIES, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
 
@@ -319,6 +319,109 @@ describe('decodeEntities: o MD mostra o texto do Redmine, não a entidade (#273)
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
     expect(out.length).toBe(8 << 20);
   }, 30_000);
+});
+
+describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#373)', () => {
+  it.each([
+    ['fence de crases', '&quot;a&quot;\n```js\n&lt;script&gt; &amp;\n```\n&quot;b&quot;', '"a"\n```js\n&lt;script&gt; &amp;\n```\n"b"'],
+    ['fence de tis', '&quot;a\n~~~\n&lt;script&gt;\n~~~\nb&quot;', '"a\n~~~\n&lt;script&gt;\n~~~\nb"'],
+    ['fence com 3 espaços de recuo', '   ```\n&lt;\n   ```\n&amp;', '   ```\n&lt;\n   ```\n&'],
+    ['fence com CRLF', '```\r\n&lt;\r\n```\r\n&amp;', '```\r\n&lt;\r\n```\r\n&'],
+    ['fence fecha com mais crases', '```\n&lt;\n`````  \n&amp;', '```\n&lt;\n`````  \n&'],
+    ['fence de 4 não fecha com 3', '````\n&lt;\n```\n&amp;\n````\n&quot;', '````\n&lt;\n```\n&amp;\n````\n"'],
+    ['fence de crases não fecha com tis', '```\n&lt;\n~~~\n&amp;\n```\n&quot;', '```\n&lt;\n~~~\n&amp;\n```\n"'],
+    ['linha com info não fecha a fence', '```\n&lt;\n```js\n&amp;\n```\n&quot;', '```\n&lt;\n```js\n&amp;\n```\n"'],
+    ['crase no info string: span, não fence (CommonMark)', '```js``` &amp;\n&quot;', '```js``` &\n"'],
+    ['span de 3 crases no início da linha, com 3 de recuo', '   ``` &lt; ``` &amp;\n&quot;', '   ``` &lt; ``` &\n"'], // o span começa nas crases, não no recuo
+    ['<pre>', 'a &quot;<pre>&lt;script&gt;\n&amp;</pre>&quot; b', 'a "<pre>&lt;script&gt;\n&amp;</pre>" b'],
+    ['<PRE> com atributo e fechamento com espaço', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&'],
+    ['<code>', '<code>&lt;b&gt;</code> &amp; <code >&quot;</code>', '<code>&lt;b&gt;</code> & <code >&quot;</code>'],
+    ['<code> só fecha em </code>', '<code>&lt;</pre>&amp;</code>&quot;', '<code>&lt;</pre>&amp;</code>"'],
+    ['span de crase', 'a `&lt;script&gt;` &quot;c&quot;', 'a `&lt;script&gt;` "c"'],
+    ['span de duas crases com crase dentro', '``a ` &lt; b`` &quot;', '``a ` &lt; b`` "'],
+    ['N crases só fecham com N', '`` &lt; ` &amp; ``` &quot; `` &amp;', '`` &lt; ` &amp; ``` &quot; `` &'],
+    ['@…@ do Textile', '@&lt;script&gt;@ &quot;ok&quot;', '@&lt;script&gt;@ "ok"'],
+    ['@…@ entre parênteses', '(@a &amp; b@) &amp;', '(@a &amp; b@) &'],
+    ['@…@ na linha depois de um @ sem par', '@a &amp;\n@&lt;b@ &amp;', '@a &\n@&lt;b@ &'], // a linha nova busca o fechamento de novo
+  ])('%s', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['fence de crases', '&quot;\n```\n&lt; &amp;\n``\n&quot;', '"\n```\n&lt; &amp;\n``\n&quot;'],
+    ['fence de tis', '&quot;\n~~~\n&lt;', '"\n~~~\n&lt;'],
+    ['<pre>', '&quot; <pre>&lt;\n&amp;</code>', '" <pre>&lt;\n&amp;</code>'],
+    ['<code>', '&quot; <code>&lt;', '" <code>&lt;'],
+  ])('%s sem fechamento vai até o fim do valor', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['crase sem par', '`&lt; sem par', '`< sem par'],
+    ['duas e uma crase sem par', '``&lt; ` &amp;', '``< ` &'],
+    ['três crases no meio da linha sem par', 'a ``` &lt;', 'a ``` <'],
+    ['e-mail', 'a@b.com &amp; c@d.com', 'a@b.com & c@d.com'],
+    ['e-mail com acento antes do @', 'andré@x.com &amp; josé@y.com', 'andré@x.com & josé@y.com'],
+    ['menções', '@victor e @ana &amp; @bia', '@victor e @ana & @bia'],
+    ['@ seguido de espaço', '@ &amp; @', '@ & @'],
+    ['@ fechando antes de letra', '@x@y &amp;', '@x@y &'],
+    ['@…@ não atravessa linha', '@a &amp;\nb@ &amp;', '@a &\nb@ &'],
+    ['<prefixo não é <pre', '<prefixo &amp; <codex &amp;', '<prefixo & <codex &'],
+    ['entidade de crase ou de < não abre código', '&#96;&lt;&#96; &lt;pre&gt;&amp;', '`<` <pre>&'],
+  ])('%s não é código: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    '&quot;a&quot; &amp; b',
+    '&lt;div&gt; &apos;x&apos; &#39;y&#39;',
+    '&aacute;&Eacute;&ccedil; &hellip; &#128512;',
+    'AT&T a && b &lt b &foo;',
+    '&#27;[2J &#8238; &zwj; &#x110000;',
+    '&amp;lt;b&amp;gt; &amp;amp;',
+    ...EOL_ENTITIES.map((entity) => `a${entity}b`),
+    '',
+  ])('sem código, igual ao decodeEntities: %j', (raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(decodeEntities(raw));
+  });
+
+  it('é linear: aberturas de crase sem par, de tamanhos crescentes', () => {
+    const runs: string[] = [];
+    let size = 0;
+    for (let n = 1; size < 1 << 20; n++) {
+      runs.push(`${'`'.repeat(n)}&amp;`);
+      size += n + 5;
+    }
+    const raw = runs.join('');
+    const start = performance.now();
+    const out = decodeEntitiesOutsideCode(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+    expect(out).toBe(raw.replaceAll('&amp;', '&'));
+  });
+
+  it.each([
+    ['@x@y', ' @x@y'.repeat(1 << 18)],
+    ['@ seguido de menções', `@a ${'@b '.repeat(1 << 19)}`],
+    ['<pre sem >', '<pre'.repeat(1 << 18)],
+    ['<pre e </pre sem >', '<pre </pre '.repeat(1 << 17)],
+    ['fence de 4 e linhas de 3', `\`\`\`\`\n${'```\n'.repeat(1 << 18)}`],
+    ['crase de 1 e sequências de 2', `\`a${'``a'.repeat(1 << 18)}`],
+    ['linhas ``` com crase no info string', '```a`\n'.repeat(1 << 17)],
+    ['@a@ que fecham numa linha só', '@a@ '.repeat(1 << 18)],
+    ['linhas com @ sem par e @x@', '@a @x@\n'.repeat(1 << 17)],
+  ])('é linear: 1 MiB de %s', (_name, raw) => {
+    const start = performance.now();
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+  });
+
+  it('é linear: 1 MiB de linhas ``` alternadas com texto', () => {
+    const raw = '```\n&lt;\n```\n&lt;\n'.repeat(1 << 16);
+    const start = performance.now();
+    const out = decodeEntitiesOutsideCode(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+    expect(out).toBe('```\n&lt;\n```\n<\n'.repeat(1 << 16));
+  });
 });
 
 describe('decodificação é opt-in: a fence não decodifica (#273)', () => {

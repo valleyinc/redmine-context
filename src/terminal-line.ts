@@ -12,6 +12,9 @@ const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])(?:[^\u00
 const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
 const SPACES = /\s+/g; // colapsa numa linha só
+const BUNDLE_FORMAT = /(?![\u200D\uFE0E\uFE0F])[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu; // o conjunto do fence.ts, menos ZWJ e seletores de emoji
+const BUNDLE_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])[^\u0007\u001B\u009C\n"]*(?:\u0007|\u001B\\|\u009C)?/g; // sem terminador, para no fim da linha ou no fim da string JSON
+const BUNDLE_CSI = /(?:\u001B\[|\u009B)[0-?]*[ !#-/]*[@-~]/g; // a CSI, sem tomar a aspa do JSON como intermediário
 const LOOSE_CONTROL = /(?![\n\t])\p{Cc}/gu; // controle solto, menos LF e tab, que são o layout do bundle
 const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias do UAX #14: CRLF, LF, VT, FF, CR, NEL, LS, PS
 
@@ -53,17 +56,25 @@ export function terminalLines(text: string): string[] {
 
 /**
  * Bundle inteiro limpo para um TTY (#389): tira invisíveis e sequências de terminal como o
- * {@link terminalLine}, mas mantém LF, tab e espaços, que são o layout do Markdown e do JSON. O
- * controle que sobra vira espaço (o `\r` solto voltaria à coluna 0 e sobrescreveria a linha).
+ * {@link terminalLine}, mas mantém LF, tab e espaços, que são o layout do Markdown e do JSON.
+ * CRLF vira LF; o controle que sobra (ESC, C1, `\r` solto) vira espaço, então nada fica ativo.
+ * A sequência sem terminador para no fim da linha ou na aspa: um `\u009D` cru no JSON não esconde o
+ * resto do bundle nem come a estrutura (no JSON a aspa crua só fecha string; no MD o #372 já deixou
+ * toda sequência visível). O corpo é uma classe simples: linear, sem pilha de backtracking em MiB.
  * A CLI só aplica no stdout de um TTY: em pipe e arquivo a saída segue byte a byte igual.
  *
  * @param text - Bundle (Markdown ou JSON) a caminho do terminal.
  * @returns O mesmo texto sem nada que o terminal interprete.
  * @example
- * terminalText('- a\u001b]52;c;ZXZpbA==\u0007b.pdf\n'); // '- ab.pdf\n'
+ * terminalBundle('- a\u001b]52;c;ZXZpbA==\u0007b.pdf\n'); // '- ab.pdf\n'
  */
-export function terminalText(text: string): string {
-  return text.replace(FORMAT, '').replace(STRING_SEQUENCE, '').replace(CSI, '').replace(LOOSE_CONTROL, ' ');
+export function terminalBundle(text: string): string {
+  return text
+    .replace(/\r\n/g, '\n')
+    .replace(BUNDLE_FORMAT, '')
+    .replace(BUNDLE_SEQUENCE, '')
+    .replace(BUNDLE_CSI, '')
+    .replace(LOOSE_CONTROL, ' ');
 }
 
 /** Mensagem de um erro desconhecido ({@link terminalLine} sobre a message, ou String do valor). */

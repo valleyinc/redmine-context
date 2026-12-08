@@ -120,7 +120,7 @@ async function resolveInstanceAndKey(
 
 /** Bundle para o stdout: limpo no TTY (#389), byte a byte igual em pipe e arquivo. */
 function ttySafe(content: string, deps: RunDeps): string {
-  return deps.isTTY === true ? core.terminalText(content) : content;
+  return deps.isTTY === true ? core.terminalBundle(content) : content;
 }
 
 /**

@@ -153,6 +153,7 @@ redmine-context issue 42            # usa a instância salva no login (ou --url/
 
 # 2b) last — quando você NÃO sabe o id: imprime o bundle da issue mais recente.
 #     --order updated (padrão) | created | priority   --count <n> (padrão 1, teto 5)
+#     Como no issue: no terminal as sequências de controle saem; em pipe, igual.
 redmine-context last
 redmine-context last --order priority --count 3
 

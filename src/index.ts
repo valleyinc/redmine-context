@@ -133,7 +133,7 @@ export {
 } from './bundle/index.js';
 
 // Texto externo seguro para o terminal: TUI, stderr e stdout TTY da CLI e log do MCP (#368, #389).
-export { terminalLine, terminalLines, terminalMessage, terminalText } from './terminal-line.js';
+export { terminalLine, terminalLines, terminalMessage, terminalBundle } from './terminal-line.js';
 
 // Semântica dos journal details (rótulos legíveis + ids resolvidos) — UMA fonte
 // de verdade para o bundle Markdown e para a tela de detalhe da TUI, que antes

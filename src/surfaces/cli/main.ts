@@ -50,7 +50,8 @@ Comando issue:
 
 Comando last:
   Imprime o bundle completo das issues mais recentes, sem precisar do id.
-  Considera apenas issues abertas.
+  Considera apenas issues abertas. Como no issue, no terminal as sequências de
+  controle saem; em pipe ou arquivo o bundle sai igual.
 
   --order <ordem>   updated (padrão) | created | priority
                     updated  = mexida mais recente

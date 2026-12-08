@@ -403,6 +403,10 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     ['bandeira por indicadores regionais', '🇧🇷'],
     ['keycap', '1\uFE0F\u20E3'],
     ['devanágari com ZWJ', 'क्\u200Dष'],
+    ['ya-phala bengali (ZWJ antes do virama)', 'র\u200D্য'],
+    ['cingalês', 'ශ්\u200Dරී'],
+    ['keycap com o seletor de texto', '#\uFE0E\u20E3'],
+    ['copyright com apresentação de emoji', '©\uFE0F'],
   ])('emoji composto e escrita índica ficam intactos (#394): %s', (_name, text) => {
     expect(fenceBlock(`a ${text} b`)).toBe(`<untrusted-content>\na ${text} b\n</untrusted-content>`);
     expect(oneLine(text)).toBe(text);
@@ -418,6 +422,11 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     ['segundo seletor seguido', '❤\uFE0F\uFE0F\uFE0E', '❤\uFE0F\\u{fe0f}\\u{fe0e}'],
     ['canal escondido atrás de texto', 'ok\u200D\uFE0F\u200D\uFE0E', 'ok\\u{200d}\\u{fe0f}\\u{200d}\\u{fe0e}'],
     ['ZWJ entre letra índica e latina', 'क\u200Da', 'क\\u{200d}a'],
+    ['ZWJ entre letras índicas sem virama', 'क\u200Dख', 'क\\u{200d}ख'],
+    ['ZWJ entre dandas', 'a।\u200D।', 'a।\\u{200d}।'],
+    ['ZWJ entre dígitos devanágari', '१\u200D२', '१\\u{200d}२'],
+    ['seletor depois de dígito sem keycap', '1\uFE0F2\uFE0E3', '1\\u{fe0f}2\\u{fe0e}3'],
+    ['seletor depois de tom de pele', '👍\u{1F3FD}\uFE0F', '👍\u{1F3FD}\\u{fe0f}'],
   ])('fora do emoji, ZWJ, FE0E e FE0F saem como \\u{…} (#394): %s', (_name, raw, shown) => {
     expect(fenceBlock(raw)).toBe(`<untrusted-content>\n${shown}\n</untrusted-content>`);
     expect(oneLine(raw)).toBe(shown);

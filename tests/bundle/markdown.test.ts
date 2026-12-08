@@ -431,6 +431,7 @@ describe('buildMarkdownBundle: nota de topo e blocos de assunto e descrição (#
     expect(ptBR['bundle.untrustedNote']).toContain('␇');
     expect(ptBR['bundle.untrustedNote']).toContain('\\u{…}');
     expect(ptBR['bundle.untrustedNote']).toMatch(/invisíve/);
+    expect(ptBR['bundle.untrustedNote']).toMatch(/emoji/); // diz que o ZWJ e os seletores do emoji ficam crus
   });
 
   it('a nota sai mesmo na issue mínima', () => {

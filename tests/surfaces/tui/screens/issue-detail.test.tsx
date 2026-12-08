@@ -32,6 +32,7 @@ vi.mock('../../../../src/surfaces/tui/hooks/use-issue-detail.js', async (importO
 });
 
 import type { Attachment, Issue } from '../../../../src/index.js';
+import { dateFormats, formatDateTime } from '../../../../src/i18n/dates.js';
 import * as useIssueDetailModule from '../../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import type { IssueDetailState } from '../../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
@@ -181,8 +182,10 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
     expect(frame).toContain('Alta');
     expect(frame).toContain('Ana Autora');
     expect(frame).toContain('Bruno Responsável');
-    expect(frame).toContain('2024-01-01');
-    expect(frame).toContain('2024-01-10');
+    // Datas no formato do idioma e no fuso local (#392), não o ISO cru.
+    expect(frame).toContain(formatDateTime(dateFormats(), RICH_ISSUE.created_on));
+    expect(frame).toContain(formatDateTime(dateFormats(), RICH_ISSUE.updated_on));
+    expect(frame).not.toContain('2024-01-01T');
   });
 
   it('mostra o início da descrição e o histórico de journals com autor/data e notas', () => {

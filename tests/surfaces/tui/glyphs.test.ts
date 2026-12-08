@@ -87,6 +87,11 @@ describe('TUI: ASCII_GLYPHS (fallback sem mojibake)', () => {
   it('a máscara ASCII cabe em 1 coluna (não infla campos de senha)', () => {
     expect(ASCII_GLYPHS.maskBullet).toHaveLength(1);
   });
+
+  it('o fio horizontal é "─" no Unicode e "-" no ASCII, 1 coluna cada (divisor do seletor, #392)', () => {
+    expect(resolveGlyphs(true).horizontalRule).toBe('─');
+    expect(resolveGlyphs(false).horizontalRule).toBe('-');
+  });
 });
 
 describe('TUI: UNICODE_GLYPHS e ASCII_GLYPHS têm as mesmas chaves', () => {

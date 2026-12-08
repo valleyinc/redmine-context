@@ -405,6 +405,7 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['<pre e </pre sem >', '<pre </pre '.repeat(1 << 17)],
     ['fence de 4 e linhas de 3', `\`\`\`\`\n${'```\n'.repeat(1 << 18)}`],
     ['crase de 1 e sequências de 2', `\`a${'``a'.repeat(1 << 18)}`],
+    ['linhas ``` com crase no info string', '```a`\n'.repeat(1 << 17)],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
     const start = performance.now();
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);

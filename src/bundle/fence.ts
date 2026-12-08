@@ -327,6 +327,8 @@ const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
 const HTML_CODE_CLOSE = { pre: /<\/pre\s*>/gi, code: /<\/code\s*>/gi } as const;
 const BACKTICKS = /`+/g;
+/** Primeira crase ou fim de linha: a busca para na linha da fence. */
+const BACKTICK_OR_EOL = /[`\n\r]/g;
 const SPACE = /\s/;
 const ALNUM = /[\p{L}\p{N}]/u;
 
@@ -340,6 +342,12 @@ function fenceEnd(text: string, from: number, fence: string): number {
     }
   }
   return text.length;
+}
+
+/** Fence de crases com crase no info string (```` ```js``` ````) é span, não fence (CommonMark). */
+function backtickInInfo(text: string, from: number): boolean {
+  BACKTICK_OR_EOL.lastIndex = from;
+  return BACKTICK_OR_EOL.exec(text)?.[0] === '`';
 }
 
 /** Posição da última sequência de crases de cada tamanho: uma varredura, montada na primeira crase. */
@@ -382,6 +390,7 @@ function textileCodeEnd(text: string, at: number, lineEnd: number): number {
  * que podem ser Textile ou Markdown: vale a regra dos dois, e errar para "não decodificar" é seguro
  * (a entidade sai crua e a detecção dobrada da fence ainda a pega). Os delimitadores ficam no código:
  * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
+ *   com crase no info string, as crases são span (CommonMark), não fence;
  * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
  * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
  * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
@@ -403,15 +412,16 @@ export function decodeEntitiesOutsideCode(text: string): string {
     const [token, fence, tag] = match;
     const at = match.index;
     let end = -1;
-    if (fence !== undefined) {
+    if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
       end = fenceEnd(text, at + token.length, fence);
     } else if (tag !== undefined) {
       const close = HTML_CODE_CLOSE[tag.toLowerCase() as keyof typeof HTML_CODE_CLOSE];
       close.lastIndex = at + token.length;
       end = close.exec(text) === null ? text.length : close.lastIndex;
-    } else if (token[0] === '`') {
+    } else if (fence !== undefined || token[0] === '`') {
+      const run = fence ?? token; // a fence recusada acima vira span a partir das crases, sem o recuo
       lastRunAt ??= lastBacktickRunByLength(text);
-      end = backtickSpanEnd(text, at, token.length, lastRunAt);
+      end = backtickSpanEnd(text, at + token.length - run.length, run.length, lastRunAt);
     } else if (!ALNUM.test(text[at - 1] ?? '') && !SPACE.test(text[at + 1] ?? ' ')) {
       if (at > lineEnd) {
         const nextBreak = text.indexOf('\n', at);

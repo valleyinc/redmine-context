@@ -31,6 +31,7 @@ import {
 } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { OnboardingApiKeyScreen } from '../../../../../src/surfaces/tui/screens/onboarding/api-key.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
+import { HOSTILE_FILENAME } from '../../../../fixtures/hostile-server-text.js';
 import { press, typeText } from '../../helpers/keys.js';
 
 /** Enter (retorno de carro). */
@@ -202,5 +203,17 @@ describe('TUI: OnboardingApiKeyScreen', () => {
     });
     expect(lastFrame()).toContain('stack:onboarding-api-key');
     expect(lastFrame()).not.toContain(PASTED_KEY);
+  });
+
+  it('onApiKeySubmit rejeitada: a mensagem da causa chega limpa ao terminal, sem OSC (#395)', async () => {
+    const onApiKeySubmit = vi.fn(() => Promise.reject(new Error(`falhou ${HOSTILE_FILENAME}`)));
+    const { lastFrame, stdin } = render(<ApiKeyHarness onApiKeySubmit={onApiKeySubmit} />);
+    await typeText(stdin, PASTED_KEY);
+    await vi.waitFor(() => expect(lastFrame()).toContain('•'.repeat(PASTED_KEY.length)));
+    await press(stdin, ENTER);
+    await vi.waitFor(() => {
+      expect(lastFrame()).toContain('falhou ab.pdf');
+    });
+    expect(lastFrame()).not.toContain(']52;');
   });
 });

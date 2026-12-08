@@ -11,6 +11,7 @@ const FORMAT = /(?!\u200D)\p{Cf}/gu; // bidi, Tags, zero-width; sai primeiro e o
 const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])(?:[^\u0007\u001B\u009C]|\u001B(?!\\))*(?:\u0007|\u001B\\|\u009C)?/g; // OSC, DCS, PM, APC, SOS
 const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
+const FILLER = /[\u115F\u1160\u17B4\u17B5\u2800\u3164\uFFA0]/g; // preenchedores em branco que não são \s nem Cf (#395)
 const SPACES = /\s+/g; // colapsa numa linha só
 const BUNDLE_FORMAT = /(?![\u200D\uFE0E\uFE0F])[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu; // Cf e Default_Ignorable; ZWJ e seletores ficam: inertes no terminal (o canal escondido é do MD, #394)
 const LOOSE_CONTROL = /(?![\n\t])\p{Cc}/gu; // todo controle, menos LF e tab (o layout do bundle): ESC e C1 inclusive
@@ -18,6 +19,9 @@ const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias
 
 /**
  * Remove invisíveis e sequências de terminal, troca controle por espaço e colapsa os espaços.
+ * Os preenchedores que desenham em branco sem ser espaço (Hangul, vogal khmer muda, braille vazio)
+ * também viram espaço: repetidos, forjariam alinhamento, como um falso `[Fechada]` na coluna do status.
+ * O coreano moderno (sílabas em NFC ou NFD) não usa nenhum deles; só o jamo arcaico que usa preenchedor sai diferente.
  * Os invisíveis saem primeiro: entre o ESC e o resto, desmontariam a sequência e a deixariam visível.
  * A sequência vai do introdutor até BEL ou ST (um ESC dentro dela não a encerra); sem terminador, até o fim.
  *
@@ -32,6 +36,7 @@ export function terminalLine(text: string): string {
     .replace(STRING_SEQUENCE, '')
     .replace(CSI, '')
     .replace(CONTROL, ' ')
+    .replace(FILLER, ' ')
     .replace(SPACES, ' ')
     .trim();
 }

@@ -24,6 +24,7 @@
 import { Box, Text } from 'ink';
 import { useEffect, useState } from 'react';
 
+import { terminalMessage } from '../../../../index.js';
 import { Spinner } from '../../components/spinner.js';
 import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
@@ -77,7 +78,7 @@ export function OnboardingValidatingScreen() {
         // `../../hooks/use-onboarding-callbacks.ts`) já converte qualquer
         // falha num `OnboardingLoginOutcome` resolvido, mas um callback
         // injetado incorretamente (ex.: em teste) pode rejeitar a promise.
-        setNetworkError(cause instanceof Error ? cause.message : String(cause));
+        setNetworkError(terminalMessage(cause)); // a causa pode trazer texto do servidor (#395)
       });
     return () => {
       cancelled = true;

@@ -23,6 +23,7 @@
 import { Box, Text } from 'ink';
 import { useState } from 'react';
 
+import { terminalMessage } from '../../../../index.js';
 import { Spinner } from '../../components/spinner.js';
 import { TextInput } from '../../components/text-input.js';
 import { glyphs } from '../../glyphs.js';
@@ -69,7 +70,7 @@ export function OnboardingApiKeyScreen() {
         // falha num `OnboardingLoginOutcome` resolvido; isso só protege
         // contra um callback injetado incorretamente (ex.: em teste).
         setStatus('error');
-        setErrorMessage(cause instanceof Error ? cause.message : String(cause));
+        setErrorMessage(terminalMessage(cause)); // a causa pode trazer texto do servidor (#395)
       },
     );
   }

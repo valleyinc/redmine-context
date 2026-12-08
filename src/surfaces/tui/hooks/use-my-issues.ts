@@ -111,13 +111,15 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 
 /**
  * Converte um payload bruto de issue em {@link MyIssue}; `undefined` se
- * `subject`/`status.name` faltarem ou tiverem um shape inesperado — a linha
- * é simplesmente omitida da lista em vez de quebrar a tela inteira.
+ * `subject`/`status.name` faltarem ou tiverem um shape inesperado, ou se o
+ * `id` não for inteiro seguro (servidor hostil: um id string com OSC sairia
+ * cru no `#id`, #395) — a linha é simplesmente omitida da lista em vez de
+ * quebrar a tela inteira.
  */
 function toMyIssue(raw: RedmineIssuePayload): MyIssue | undefined {
   const subject = raw.subject;
   const statusName = asRecord(raw.status)?.name;
-  if (typeof subject !== 'string' || typeof statusName !== 'string') {
+  if (!Number.isSafeInteger(raw.id) || typeof subject !== 'string' || typeof statusName !== 'string') {
     return undefined;
   }
   return { id: raw.id, subject: terminalLine(subject), statusName: terminalLine(statusName) }; // OSC do Redmine não chega ao terminal (#389)

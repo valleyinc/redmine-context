@@ -28,6 +28,7 @@ import {
 } from '../../../../../src/surfaces/tui/screens/onboarding/onboarding-context.js';
 import { OnboardingValidatingScreen } from '../../../../../src/surfaces/tui/screens/onboarding/validating.js';
 import { ThemeProvider } from '../../../../../src/surfaces/tui/theme.js';
+import { HOSTILE_FILENAME } from '../../../../fixtures/hostile-server-text.js';
 
 const USER = { id: 42, login: 'alice', name: 'Alice Liddell' };
 const PASSWORD = 'hunter2-super-secret';
@@ -160,6 +161,16 @@ describe('TUI: OnboardingValidatingScreen', () => {
     expect(lastFrame()).toContain('NODE_EXTRA_CA_CERTS');
     expect(lastFrame()).not.toContain('stack:onboarding-success');
     expect(lastFrame()).not.toContain('    at '); // sem stack trace
+  });
+
+  it('pendingLogin rejeitada: a mensagem da causa chega limpa ao terminal, sem OSC (#395)', async () => {
+    const rejected = Promise.reject(new Error(`falhou ${HOSTILE_FILENAME}`));
+    rejected.catch(() => undefined); // tratada já na criação: a tela só a observa depois de montar
+    const { lastFrame } = render(<ValidatingHarness outcome={rejected} />);
+    await vi.waitFor(() => {
+      expect(lastFrame()).toContain('falhou ab.pdf');
+    });
+    expect(lastFrame()).not.toContain(']52;');
   });
 
   it('re-auth (M2-13, #36): sucesso volta à tela de origem e retoma a operação (retry), sem passar pela splash', async () => {

@@ -16,6 +16,10 @@
  * Contrato do {@link terminalView}: string, número, booleano, `null`, `undefined`, array, objeto
  * literal e `Map`. Qualquer outra coisa (Set, Date, instância de classe, função) e ciclo lançam
  * `TypeError`, em vez de virar `{}` em silêncio.
+ *
+ * Limpa os VALORES, nunca as chaves (de `Map` e de objeto): chave é de consulta e a tela nunca a
+ * desenha (#395). Limpar a chave quebraria a consulta pela chave crua (`lookups.status.get(id)`) e
+ * podia juntar duas chaves numa só. Quem precisar exibir uma chave a passa pelo `terminalLine`.
  */
 import { terminalLine, terminalLines, type Issue } from '../../index.js';
 

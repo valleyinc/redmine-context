@@ -228,6 +228,15 @@ describe('#392 — cabeçalho da home', () => {
     cleanup();
   });
 
+  it('#399: busca vazia ensina o f em uma frase curta', async () => {
+    const { lastFrame, stdin, cleanup } = renderHome(100);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    expect(flat(lastFrame())).toContain('Digite para buscar. f filtra com a busca fechada.');
+    expect(flat(lastFrame())).not.toContain('o filtro de status é');
+    cleanup();
+  });
+
   it.each([40, 50, 60])('#399: %i colunas: rodapé da busca só quebra entre pares', async (width) => {
     const { lastFrame, stdin, cleanup } = renderHome(width);
     await press(stdin, '/');

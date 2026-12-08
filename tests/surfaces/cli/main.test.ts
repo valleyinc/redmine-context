@@ -28,7 +28,7 @@ import * as core from '../../../src/index.js';
 import type { CoreEvent, IssueBundleResult } from '../../../src/index.js';
 import { run } from '../../../src/surfaces/cli/main.js';
 import { runTui } from '../../../src/surfaces/tui/index.js';
-import { HOSTILE_FILENAME } from '../../fixtures/hostile-server-text.js';
+import { HOSTILE_FILENAME, HOSTILE_LINK } from '../../fixtures/hostile-server-text.js';
 
 /** Captura stdout/stderr e injeta prompts controláveis. */
 function harness(overrides: Record<string, unknown> = {}) {
@@ -594,5 +594,67 @@ describe('CLI: comando login', () => {
 
     expect(code).toBe(2);
     expect(h.stderr()).toContain('REST desabilitada');
+  });
+});
+
+describe('CLI: bundle no stdout de um TTY sem sequência de terminal (#389)', () => {
+  const HOSTILE_BUNDLE = `# Issue 42\n\n- ${HOSTILE_FILENAME}\n    ${HOSTILE_LINK}\n{"s":"x\u009d8;;https://evil.example\u009cy"}\n`;
+  const CLEAN_BUNDLE = '# Issue 42\n\n- a ]52;c;ZXZpbA== b.pdf\n     ]8;;https://evil.example \\link ]8;; \\\n{"s":"x 8;;https://evil.example y"}\n';
+
+  function lastStream(content: string) {
+    return (async function* () {
+      yield { kind: 'result', value: { issueIds: [42], order: 'updated', format: 'md', content } };
+    })() as AsyncIterable<CoreEvent<core.LastIssuesResult>>;
+  }
+
+  it('issue: stdout TTY recebe o bundle limpo, com quebras e indentação', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(bundleStream(HOSTILE_BUNDLE));
+    const h = harness({ isTTY: true });
+
+    expect(await run(['issue', '42', '--url', 'https://redmine.example'], h.deps)).toBe(0);
+    expect(h.stdout()).toBe(CLEAN_BUNDLE);
+  });
+
+  it('issue: fora de TTY (pipe ou arquivo) o bundle sai byte a byte igual', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(bundleStream(HOSTILE_BUNDLE));
+    const h = harness({ isTTY: false });
+
+    await run(['issue', '42', '--url', 'https://redmine.example'], h.deps);
+    expect(h.stdout()).toBe(HOSTILE_BUNDLE);
+  });
+
+  it('issue --out grava o bundle cru mesmo com stdout TTY: o arquivo não é o terminal', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(bundleStream(HOSTILE_BUNDLE));
+    const dir = await mkdtemp(join(tmpdir(), 'rc-389-'));
+    const h = harness({ isTTY: true });
+
+    await run(['issue', '42', '--url', 'https://redmine.example', '--out', dir], h.deps);
+    expect(await readFile(join(dir, '42.md'), 'utf8')).toBe(HOSTILE_BUNDLE);
+  });
+
+  it('issue --json: stdout TTY troca o C1 cru do JSON por espaço sem esconder nada', async () => {
+    const raw = JSON.stringify({ subject: 'Bug\u009D52;c;ZXZpbA==', notes: ['nota depois'] }, null, 2);
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchIssueBundle).mockReturnValue(bundleStream(raw, 'json'));
+    const h = harness({ isTTY: true });
+
+    await run(['issue', '42', '--json', '--url', 'https://redmine.example'], h.deps);
+    expect(JSON.parse(h.stdout())).toEqual({ subject: 'Bug 52;c;ZXZpbA==', notes: ['nota depois'] });
+  });
+
+  it('last: stdout TTY limpo, fora de TTY igual', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    vi.mocked(core.fetchLastIssues).mockReturnValue(lastStream(HOSTILE_BUNDLE));
+    const tty = harness({ isTTY: true });
+    await run(['last', '--url', 'https://redmine.example'], tty.deps);
+    expect(tty.stdout()).toBe(CLEAN_BUNDLE);
+
+    vi.mocked(core.fetchLastIssues).mockReturnValue(lastStream(HOSTILE_BUNDLE));
+    const pipe = harness();
+    await run(['last', '--url', 'https://redmine.example'], pipe.deps);
+    expect(pipe.stdout()).toBe(HOSTILE_BUNDLE);
   });
 });

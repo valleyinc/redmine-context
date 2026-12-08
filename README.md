@@ -146,11 +146,14 @@ redmine-context login --url https://redmine.example
 #    (descrição + histórico + custom fields + anexos + relações + pai/filhos).
 redmine-context issue 42            # usa a instância salva no login (ou --url/REDMINE_URL)
 #    --json grava/emite o bundle JSON canônico; --out <dir> grava em arquivo.
+#    No terminal (stdout TTY) os caracteres de controle do texto do Redmine viram
+#    espaço e nenhuma sequência fica ativa; em pipe ou arquivo o bundle sai igual.
 #    --extract liga o OCR dos anexos de imagem e embute o texto no bundle
 #    (requer tesseract; ver Extração de mídia abaixo).
 
 # 2b) last — quando você NÃO sabe o id: imprime o bundle da issue mais recente.
 #     --order updated (padrão) | created | priority   --count <n> (padrão 1, teto 5)
+#     Como no issue: no terminal os controles viram espaço; em pipe, igual.
 redmine-context last
 redmine-context last --order priority --count 3
 

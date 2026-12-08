@@ -12,6 +12,8 @@ const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])(?:[^\u00
 const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
 const SPACES = /\s+/g; // colapsa numa linha só
+const BUNDLE_FORMAT = /(?![\u200D\uFE0E\uFE0F])[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu; // o conjunto do fence.ts, menos ZWJ e seletores de emoji
+const LOOSE_CONTROL = /(?![\n\t])\p{Cc}/gu; // todo controle, menos LF e tab (o layout do bundle): ESC e C1 inclusive
 const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias do UAX #14: CRLF, LF, VT, FF, CR, NEL, LS, PS
 
 /**
@@ -48,6 +50,24 @@ export function terminalLine(text: string): string {
  */
 export function terminalLines(text: string): string[] {
   return text.split(LINE_BREAK).map(terminalLine);
+}
+
+/**
+ * Bundle inteiro inerte para um TTY (#389): todo controle vira espaço, menos LF e tab, que são o
+ * layout do Markdown e do JSON; CRLF vira LF; invisíveis saem (o ZWJ e os seletores de emoji ficam).
+ * Sem ESC nem C1 nenhuma sequência ativa, e o corpo dela fica como texto (`]52;c;…`): a mesma
+ * postura do MD no #372, mostrar a evidência. Diferente do {@link terminalLine}, não apaga a
+ * sequência: num bundle, apagar até o terminador esconderia texto do leitor (e o JSON exibido
+ * quebraria). Troca caractere por caractere: linear, e o JSON segue válido.
+ * A CLI só aplica no stdout de um TTY: em pipe e arquivo a saída segue byte a byte igual.
+ *
+ * @param text - Bundle (Markdown ou JSON) a caminho do terminal.
+ * @returns O mesmo texto sem nada que o terminal interprete.
+ * @example
+ * terminalBundle('- a\u001b]52;c;ZXZpbA==\u0007b.pdf\n'); // '- a ]52;c;ZXZpbA== b.pdf\n'
+ */
+export function terminalBundle(text: string): string {
+  return text.replace(/\r\n/g, '\n').replace(BUNDLE_FORMAT, '').replace(LOOSE_CONTROL, ' ');
 }
 
 /** Mensagem de um erro desconhecido ({@link terminalLine} sobre a message, ou String do valor). */

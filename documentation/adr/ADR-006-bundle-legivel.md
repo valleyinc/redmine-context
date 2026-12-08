@@ -165,8 +165,11 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
      seguido, saem como `\u{…}`: uma fileira deles atrás de texto era canal escondido de ~1,6
      bit por caractere. Lookbehinds de até 2 code points: linear. Risco residual aceito: a
      escolha entre nada, FE0E e FE0F depois de cada emoji, e ZWJ ou nada entre pictográficos,
-     ainda carregam 1 a 2 bits por emoji, e ZWJ ou nada depois de um virama, 1 bit; o LLM não lê isso como texto, então serve a marca
-     d'água, não a injeção. Trocas aceitas: o ZWJ índico no fim da palavra (meia-forma isolada
+     ainda carregam até ~2,3 bits por pictográfico (seletor e ZWJ se somam; ©, ™ e os
+     indicadores regionais também são portadores), e ZWJ ou nada antes e depois de um virama,
+     2 bits por virama (o virama e a letra vizinha não precisam ser da mesma escrita); medido
+     com todas as sequências de até 4 invisíveis, sem fileira ilimitada nem invisível cru junto
+     de texto latino. O LLM não lê isso como texto, então serve a marca d'água, não a injeção. Trocas aceitas: o ZWJ índico no fim da palavra (meia-forma isolada
      `ক্ষ্‍`, chillu legada do malaiala) e o ZWJ das escritas árabe e khmer saem como
      `\u{200d}`, como o ZWNJ já saía; as bandeiras de subdivisão (🏴 + Tags) saem com os Tags em
      `\u{…}`, pela regra dos Tags. O ZWNJ (U+200C), legítimo em persa e nas escritas índicas, sai como `\u{200c}`.

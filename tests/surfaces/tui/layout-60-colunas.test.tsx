@@ -218,6 +218,57 @@ describe('#392 — cabeçalho da home', () => {
     },
   );
 
+  it('#399: rodapé da busca aberta sem a dica repetida do filtro', async () => {
+    const { lastFrame, stdin, cleanup } = renderHome(100);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    expect(flat(lastFrame())).toContain('Esc fecha a busca, ↑/↓ navega, Enter abre.');
+    expect(flat(lastFrame())).not.toContain('O filtro é');
+    cleanup();
+  });
+
+  it.each([40, 50, 60])('#399: %i colunas: rodapé da busca só quebra entre pares', async (width) => {
+    const { lastFrame, stdin, cleanup } = renderHome(width);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    const rendered = lines(lastFrame());
+    const start = rendered.findIndex((line) => line.includes('fecha a busca,'));
+    const footer = rendered.slice(start).filter((line) => line.trim() !== '');
+    for (const pair of ['Esc fecha a busca,', '↑/↓ navega,', 'Enter abre.']) {
+      expect(footer.some((line) => line.includes(pair))).toBe(true);
+    }
+    for (const line of footer) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
+    if (width === 40) expect(footer[1]?.trim()).toBe('Enter abre.');
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('#399: erro de rede da lista oferece "r tenta de novo." colado no erro', () => {
+    vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({
+      state: { status: 'error-network', message: 'falhou' },
+      retry: vi.fn(),
+    });
+    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: { status: 'idle' }, clear: vi.fn() });
+    vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue(STATUS_OPTIONS);
+    const { lastFrame, cleanup } = renderAtWidth(
+      <ThemeProvider>
+        <TerminalHeightProvider height={HEIGHT}>
+          <NavigationProvider value={navMock()}>
+            <HomeSelectionProvider>
+              <HomeScreen />
+            </HomeSelectionProvider>
+          </NavigationProvider>
+        </TerminalHeightProvider>
+      </ThemeProvider>,
+      60,
+    );
+    const rendered = lines(lastFrame()).map((line) => line.trim());
+    const hint = rendered.indexOf('r tenta de novo.');
+    expect(hint).toBeGreaterThan(0);
+    expect(rendered[hint - 1]).toContain('falhou'); // sem linha em branco entre o erro e a dica
+    cleanup();
+  });
+
   it('o divisor do seletor de status vem do glyph horizontalRule (─ × 18)', async () => {
     const { lastFrame, stdin, cleanup } = renderHome(60);
     await press(stdin, 'f');

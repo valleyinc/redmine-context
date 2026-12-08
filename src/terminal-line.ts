@@ -12,6 +12,7 @@ const STRING_SEQUENCE = /(?:\u001B[\]P^_X]|[\u0090\u0098\u009D-\u009F])(?:[^\u00
 const CSI = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/g; // CSI inteira, de 7 e de 8 bits
 const CONTROL = /\p{Cc}/gu; // o controle que sobrou (ESC solto, BEL, quebras) vira espaço
 const SPACES = /\s+/g; // colapsa numa linha só
+const LOOSE_CONTROL = /(?![\n\t])\p{Cc}/gu; // controle solto, menos LF e tab, que são o layout do bundle
 const LINE_BREAK = /\r\n|[\n\v\f\r\u0085\u2028\u2029]/; // quebras obrigatórias do UAX #14: CRLF, LF, VT, FF, CR, NEL, LS, PS
 
 /**
@@ -48,6 +49,21 @@ export function terminalLine(text: string): string {
  */
 export function terminalLines(text: string): string[] {
   return text.split(LINE_BREAK).map(terminalLine);
+}
+
+/**
+ * Bundle inteiro limpo para um TTY (#389): tira invisíveis e sequências de terminal como o
+ * {@link terminalLine}, mas mantém LF, tab e espaços, que são o layout do Markdown e do JSON. O
+ * controle que sobra vira espaço (o `\r` solto voltaria à coluna 0 e sobrescreveria a linha).
+ * A CLI só aplica no stdout de um TTY: em pipe e arquivo a saída segue byte a byte igual.
+ *
+ * @param text - Bundle (Markdown ou JSON) a caminho do terminal.
+ * @returns O mesmo texto sem nada que o terminal interprete.
+ * @example
+ * terminalText('- a\u001b]52;c;ZXZpbA==\u0007b.pdf\n'); // '- ab.pdf\n'
+ */
+export function terminalText(text: string): string {
+  return text.replace(FORMAT, '').replace(STRING_SEQUENCE, '').replace(CSI, '').replace(LOOSE_CONTROL, ' ');
 }
 
 /** Mensagem de um erro desconhecido ({@link terminalLine} sobre a message, ou String do valor). */

@@ -146,6 +146,8 @@ redmine-context login --url https://redmine.example
 #    (descrição + histórico + custom fields + anexos + relações + pai/filhos).
 redmine-context issue 42            # usa a instância salva no login (ou --url/REDMINE_URL)
 #    --json grava/emite o bundle JSON canônico; --out <dir> grava em arquivo.
+#    No terminal (stdout TTY) as sequências de controle do texto do Redmine saem;
+#    em pipe ou arquivo o bundle sai byte a byte igual.
 #    --extract liga o OCR dos anexos de imagem e embute o texto no bundle
 #    (requer tesseract; ver Extração de mídia abaixo).
 

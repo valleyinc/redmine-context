@@ -118,6 +118,11 @@ async function resolveInstanceAndKey(
   return { baseUrl, apiKey, insecure };
 }
 
+/** Bundle para o stdout: limpo no TTY (#389), byte a byte igual em pipe e arquivo. */
+function ttySafe(content: string, deps: RunDeps): string {
+  return deps.isTTY === true ? core.terminalText(content) : content;
+}
+
 /**
  * Comando `issue <id>`: resolve credencial pela cascata, empacota e emite o
  * bundle (stdout ou `--out <dir>`), com progresso em stderr.
@@ -172,7 +177,7 @@ export async function runIssue(parsed: ParsedArgs, deps: RunDeps): Promise<numbe
       await writeFile(filePath, content, 'utf8');
       deps.stderr(`Bundle gravado em ${filePath}\n`);
     } else {
-      deps.stdout(content);
+      deps.stdout(ttySafe(content, deps));
     }
     return 0;
   } catch (error) {
@@ -254,7 +259,7 @@ export async function runLast(parsed: ParsedArgs, deps: RunDeps): Promise<number
       deps.stderr('Operação não produziu um bundle.\n');
       return EXIT.GENERIC;
     }
-    deps.stdout(content);
+    deps.stdout(ttySafe(content, deps));
     return 0;
   } catch (error) {
     deps.stderr(`${core.terminalMessage(error)}\n`);

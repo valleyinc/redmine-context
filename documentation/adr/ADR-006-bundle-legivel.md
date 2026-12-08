@@ -168,7 +168,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    1 MiB de `\` não vira quadrático), e um `replace` com dicionário pré-montado; 1 MiB hostil
    (BEL, ESC, C1, RLO, Tags, seletores) leva dezenas de ms, 32 MiB alguns segundos, na mesma
    ordem da neutralização. O JSON segue cru: é dado estruturado, o consumidor decide como
-   mostrar, e mudar o valor quebraria o contrato da 1.x. Trocas aceitas: o texto cresce até 8
+   mostrar, e mudar o valor quebraria o contrato da 1.x. No terminal quem limpa é a CLI (#389):
+   com o stdout num TTY, `issue` e `last` passam o bundle (MD ou JSON) pelo `terminalText`, que
+   tira a sequência inteira (inclusive o C1 cru do JSON) e mantém LF, tab e indentação; em pipe,
+   arquivo e `--out` a saída segue byte a byte igual. Trocas aceitas: o texto cresce até 8
    vezes no pior caso (um Cf como o RLO vira os 8 caracteres de `\u{202e}`), e por isso uma
    seção acima de ~64 MiB só de invisíveis estoura o limite de string do V8 (`RangeError`, sem
    bundle; o teto de tamanho do texto extraído é da #369); um hífen suave ou BOM legítimo

@@ -38,7 +38,8 @@ Uso:
 
 Comando issue:
   Busca a issue, normaliza e imprime o bundle em stdout (Markdown por padrão).
-  O progresso da operação é enviado para stderr.
+  O progresso da operação é enviado para stderr. No terminal, as sequências de
+  controle do texto do Redmine saem; em pipe ou arquivo o bundle sai igual.
 
   --json            Emite o bundle JSON canônico em vez de Markdown.
   --extract         Extrai o texto (OCR) dos anexos de imagem e o embute no

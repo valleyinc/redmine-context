@@ -25,7 +25,7 @@ function listSourceFiles(dir: string): string[] {
 
 /** O código sem comentários de bloco (inclusive `{/* … *\/}` do JSX) e de linha. */
 function withoutComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1'); // ingênuo: /* ou // dentro de string confundem a remoção
 }
 
 describe('TUI: microcopy sem "Pressione"', () => {
@@ -35,7 +35,7 @@ describe('TUI: microcopy sem "Pressione"', () => {
     expect(files.length).toBeGreaterThan(10);
   });
 
-  it('nenhum texto de tela começa uma dica com "Pressione"', () => {
+  it("nenhum código fora de comentário contém 'pressione'", () => {
     const offenders = files
       .filter((file) => /pressione/i.test(withoutComments(readFileSync(file, 'utf8'))))
       .map((file) => relative(TUI_DIR, file));

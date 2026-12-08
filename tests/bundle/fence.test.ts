@@ -424,6 +424,8 @@ describe('controle e formato crus saem visíveis e inertes no MD (#372)', () => 
     ['ZWJ entre letra índica e latina', 'क\u200Da', 'क\\u{200d}a'],
     ['ZWJ entre letras índicas sem virama', 'क\u200Dख', 'क\\u{200d}ख'],
     ['ZWJ entre dandas', 'a।\u200D।', 'a।\\u{200d}।'],
+    ['ZWJ entre dois viramas', 'क्\u200D्', 'क्\\u{200d}्'],
+    ['tom de pele e FE0F juntos antes do ZWJ', '👩\u{1F3FD}\uFE0F\u200D👩', '👩\u{1F3FD}\\u{fe0f}\\u{200d}👩'],
     ['ZWJ entre dígitos devanágari', '१\u200D२', '१\\u{200d}२'],
     ['seletor depois de dígito sem keycap', '1\uFE0F2\uFE0E3', '1\\u{fe0f}2\\u{fe0e}3'],
     ['seletor depois de tom de pele', '👍\u{1F3FD}\uFE0F', '👍\u{1F3FD}\\u{fe0f}'],

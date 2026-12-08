@@ -75,8 +75,11 @@ import { useLoadedIssue } from './loaded-issue-context.js';
  * ela (`TerminalHeightProvider` em `../app.tsx`). Contar a menos faz o viewport
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
+ *
+ * Conta: breadcrumb 2, `paddingY` 2, título 1, margem 1, meta 4, margem 1 e
+ * rodapé 2. O indicador do `ScrollView` fica dentro da altura dele (#399).
  */
-const CONTENT_OVERHEAD_ROWS = 14;
+const CONTENT_OVERHEAD_ROWS = 13;
 /** Piso da viewport (terminais muito baixos). */
 const CONTENT_MIN_HEIGHT = 6;
 

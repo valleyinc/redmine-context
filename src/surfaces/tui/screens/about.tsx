@@ -63,8 +63,8 @@ export function AboutScreen() {
               <Text color={theme.accent}>{shortcut.key}</Text>
             </Box>
             <Box flexDirection="column">
-              {wrapLine(shortcut.description, descriptionWidth).map((line) => (
-                <Text key={line}>{line}</Text>
+              {wrapLine(shortcut.description, descriptionWidth).map((line, index) => (
+                <Text key={index}>{line}</Text>
               ))}
             </Box>
           </Box>

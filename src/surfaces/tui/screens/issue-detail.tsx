@@ -76,12 +76,12 @@ import { useLoadedIssue } from './loaded-issue-context.js';
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
  *
- * Conta: breadcrumb 2, `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a
+ * Conta: breadcrumb 3 (texto, borda e margem), `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a
  * margem do rodapé 1. As linhas do rodapé entram à parte, pela largura
  * (`shortcutFooterRows`): em terminal estreito ele quebra em 2 (#399). O
  * indicador do `ScrollView` fica dentro da altura dele (#399).
  */
-const CONTENT_OVERHEAD_ROWS = 12;
+const CONTENT_OVERHEAD_ROWS = 13;
 /** Piso da viewport (terminais muito baixos). */
 const CONTENT_MIN_HEIGHT = 6;
 

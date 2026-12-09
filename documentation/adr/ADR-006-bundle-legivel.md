@@ -92,12 +92,13 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    (letras do nome, barras, traços e espaço já encontrados). Riscos aceitos: sósia fora do mapa,
    entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e
    sequências de terminal que não são CSI (OSC `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganavam quem lê no terminal e
-   desde o #372 saem inertes, com o ESC visível. Também é risco
-   aceito a entidade partida por algo que some numa leitura, nas duas direções: `&lt` + `ESC[` +
-   `;untrusted-content` ou `&l` + ZWSP + `t;` (o `;` ou a letra completam a entidade depois que o
-   meio some) e a entidade decodificada servindo de parâmetro de CSI (`\u009b&#x3e;m…`). Nenhum
-   leitor real compõe as duas coisas: o terminal não decodifica entidades e o renderizador HTML
-   não interpreta ANSI nem junta texto em volta de um controle (#358).
+   desde o #372 saem inertes, com o ESC visível. Tratada (#358): a entidade partida por algo que
+   some numa leitura, nas duas direções. Cada leitura decodifica as entidades DEPOIS de tirar CSIs,
+   invisíveis e marcas, na visão dobrada: `&lt` + `ESC[` + `;untrusted-content` e `&l` + ZWSP +
+   `t;` viram `<`. E, quando as entidades decodificadas trazem ESC/C1, as leituras rodam também
+   sobre o texto já decodificado: `\u009b&#x3e;m…` (a entidade como parâmetro de CSI) e `&#27;[`
+   (a entidade como introdutor). A troca cai no `&`: a entidade inteira some; partida, trocar o `&`
+   basta. Nenhum leitor real compõe as duas coisas, mas a matriz e o oráculo cobrem as duas ordens.
    *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
    como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
    decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda

@@ -20,6 +20,7 @@ const ENTITY = new RegExp(`&(?:(${Object.keys(NAMED).join('|')})|#(x[0-9a-f]+|\\
 const CSI_FULL = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
 const CSI_INTRO = /\u001B\[|\u009B/y;
 const HAS_CSI = /[\u001B\u009B]/;
+const CSI_ENTITY = /&#(?:x0*(?:1b|9b)|0*(?:27|155))/i; // entidade que PODE ser ESC/C1 (o prefixo basta: é só um atalho)
 const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
 const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
@@ -61,6 +62,12 @@ interface Unit {
   length: number;
 }
 
+/** Visão de um texto e, POR CARACTERE dela, a posição de origem no original (`text.length === origin.length`). */
+interface View {
+  text: string;
+  origin: number[];
+}
+
 /** Entidade em `at`, ou null. Fora do Unicode, fica crua. */
 function entityAt(text: string, at: number): Unit | null {
   ENTITY.lastIndex = at;
@@ -73,26 +80,11 @@ function entityAt(text: string, at: number): Unit | null {
   return { value: String.fromCodePoint(cp), length: raw.length };
 }
 
-/** Sequência de terminal em `at` segundo a leitura `csi`, ou null: some da visão. */
-function sequenceAt(csi: RegExp, text: string, at: number): Unit | null {
-  csi.lastIndex = at;
-  const m = csi.exec(text);
-  return m ? { value: '', length: m[0].length } : null;
-}
-
 /** Code point em `at` (par de surrogates vale um). */
 function codePointAt(text: string, at: number): Unit {
   const pair = (text.charCodeAt(at) & 0xfc00) === 0xd800 && (text.charCodeAt(at + 1) & 0xfc00) === 0xdc00;
   const length = pair ? 2 : 1;
   return { value: text.slice(at, at + length), length };
-}
-
-/** Unidade em `at`: entidade, sequência de terminal (leitura `csi`; null = crua) ou code point. */
-function unitAt(text: string, at: number, csi: RegExp | null): Unit {
-  const head = text[at];
-  if (head === '&') return entityAt(text, at) ?? codePointAt(text, at);
-  if (csi && (head === '\u001B' || head === '\u009B')) return sequenceAt(csi, text, at) ?? codePointAt(text, at);
-  return codePointAt(text, at);
 }
 
 /** Troca cada sósia pelo ASCII que ele imita. */
@@ -109,11 +101,12 @@ function foldUnit(value: string, raw: boolean): string {
 }
 
 /**
- * Visão dobrada do texto e, POR CARACTERE da visão, o início da unidade de
- * origem (`view.length === origin.length`). ASCII imprimível passa direto; o
- * resto é memoizado por chamada (o Map morre com ela).
+ * Visão dobrada de `text` na leitura `csi` (null = crua, controle invisível vira espaço), com a
+ * origem de cada caractere: `at[i]` quando `text` já vem decodificado, senão `i`. ASCII imprimível
+ * passa direto; o resto é memoizado por chamada. Entidade inteira (com `;`) já é unidade aqui: nada
+ * que a leitura tire cabe dentro dela, então dá o mesmo que na visão. O `&` que sobra é do {@link decode}.
  */
-function fold(text: string, csi: RegExp | null): { view: string; origin: number[] } {
+function fold(text: string, csi: RegExp | null, at: number[] | null): View {
   let view = '';
   const origin: number[] = [];
   const memo = new Map<string, string>();
@@ -121,27 +114,60 @@ function fold(text: string, csi: RegExp | null): { view: string; origin: number[
     const code = text.charCodeAt(i);
     if (code >= 0x20 && code < 0x7f && code !== 0x26) {
       view += text[i];
-      origin.push(i++);
+      origin.push(at?.[i] ?? i);
+      i++;
       continue;
     }
-    const unit = unitAt(text, i, csi);
+    if (csi && (code === 0x1b || code === 0x9b)) {
+      csi.lastIndex = i;
+      const sequence = csi.exec(text);
+      if (sequence) { // a leitura some com a sequência de terminal
+        i += sequence[0].length;
+        continue;
+      }
+    }
+    const entity = code === 0x26 && at === null ? entityAt(text, i) : null;
+    const unit = entity !== null && text[i + entity.length - 1] === ';' ? entity : codePointAt(text, i); // entidade inteira
     let folded = memo.get(unit.value);
     if (folded === undefined) {
       folded = foldUnit(unit.value, csi === null);
       memo.set(unit.value, folded);
     }
     view += folded;
-    for (let k = 0; k < folded.length; k++) origin.push(i);
+    for (let k = 0; k < folded.length; k++) origin.push(at?.[i] ?? i);
     i += unit.length;
   }
-  return { view, origin };
+  return { text: view, origin };
 }
 
-/** Anota em `glyphs` (início da unidade no original → glifo) os delimitadores que a leitura `csi` acha. */
-function markDelimiters(text: string, csi: RegExp | null, glyphs: Map<number, string>): void {
-  const { view, origin } = fold(text, csi);
+/**
+ * Decodifica UM nível de entidades; o valor herda a origem do `&`. Na visão dobrada (`raw`
+ * definido: o valor é dobrado como na leitura), `&l` + ZWSP + `t;` e `&lt` + `ESC[` + `;` já são
+ * `&lt;`. No texto cru (`raw` undefined: o valor fica cru), `&#x3e;` vira parâmetro da CSI que a
+ * leitura seguinte lê (#358). Linear: o corpo de uma entidade não tem `&`, nenhuma leitura se sobrepõe.
+ */
+function decode(text: string, at: number[] | null, raw?: boolean): View {
+  let view = '';
+  const origin: number[] = [];
+  const memo = new Map<string, string>();
+  for (let i = 0; i < text.length; ) {
+    const entity = text[i] === '&' ? entityAt(text, i) : null;
+    let value = text[i] ?? '';
+    if (entity !== null) {
+      value = raw === undefined ? entity.value : (memo.get(entity.value) ?? foldUnit(entity.value, raw));
+      memo.set(entity.value, value);
+    }
+    view += value;
+    for (let k = 0; k < value.length; k++) origin.push(at?.[i] ?? i);
+    i += entity?.length ?? 1;
+  }
+  return { text: view, origin };
+}
+
+/** Anota em `glyphs` (posição no original → glifo) os delimitadores das tags da visão. */
+function markDelimiters({ text, origin }: View, glyphs: Map<number, string>): void {
   const atView = new Map<number, string>(); // posição na visão → glifo
-  for (const m of view.matchAll(FENCE_TAG)) {
+  for (const m of text.matchAll(FENCE_TAG)) {
     atView.set(m.index, '\u2039');
     if (m[0].endsWith('>')) atView.set(m.index + m[0].length - 1, '\u203A');
   }
@@ -164,12 +190,27 @@ function brokenSequences(text: string, ordered: Array<[number, string]>): Array<
   return [...broken].map((at) => [at, '\u241B']);
 }
 
-/** Uma passada: detecta nas leituras e troca os delimitadores (e o ESC/C1 dos CSIs atingidos). */
+/** Anota os delimitadores das leituras de `text`; com `at`, `text` já vem decodificado e não decodifica de novo. */
+function markReadings(text: string, at: number[] | null, glyphs: Map<number, string>): void {
+  for (const csi of [CSI_FULL, CSI_INTRO, null]) {
+    if ((csi === CSI_INTRO && !HAS_CSI.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
+    const view = fold(text, csi, at);
+    markDelimiters(at || !view.text.includes('&') ? view : decode(view.text, view.origin, csi === null), glyphs);
+  }
+}
+
+/**
+ * Uma passada: detecta nas leituras e troca os delimitadores (e o ESC/C1 dos CSIs atingidos).
+ * Cada leitura decodifica as entidades DEPOIS de tirar CSIs e invisíveis; se as entidades
+ * decodificadas trazem ESC/C1, as leituras rodam também sobre o texto decodificado (#358).
+ */
 function swapDelimiters(text: string): string {
-  const glyphs = new Map<number, string>(); // início da unidade no original → glifo
-  markDelimiters(text, CSI_FULL, glyphs);
-  if (HAS_CSI.test(text)) markDelimiters(text, CSI_INTRO, glyphs);
-  if (HAS_INVISIBLE.test(text)) markDelimiters(text, null, glyphs);
+  const glyphs = new Map<number, string>(); // posição no original → glifo
+  markReadings(text, null, glyphs);
+  if (text.includes('&') && (HAS_CSI.test(text) || CSI_ENTITY.test(text))) {
+    const decoded = decode(text, null);
+    if (HAS_CSI.test(decoded.text)) markReadings(decoded.text, decoded.origin, glyphs);
+  }
   if (glyphs.size === 0) return text;
   const ordered = [...glyphs].sort(([a], [b]) => a - b);
   const swaps = [...ordered, ...brokenSequences(text, ordered)].sort(([a], [b]) => a - b);
@@ -178,7 +219,7 @@ function swapDelimiters(text: string): string {
   for (const [at, glyph] of swaps) {
     if (at < cursor) continue; // unidade já trocada
     out += text.slice(cursor, at) + glyph;
-    cursor = at + unitAt(text, at, null).length;
+    cursor = at + (entityAt(text, at) ?? codePointAt(text, at)).length; // entidade partida: trocar o & basta
   }
   return out + text.slice(cursor);
 }

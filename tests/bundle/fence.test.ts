@@ -52,6 +52,10 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     ['fim </untrusted-content', 'fim \u2039/untrusted-content'],
     ['a </untrusted-content b < c', 'a \u2039/untrusted-content b < c'],
     ['<untrusted-content a<b>', '\u2039untrusted-content a<b>'],
+    ['&lt\u001B[;untrusted-content>', '\u2039\u001B[;untrusted-content\u203A'], // entidade inteira no cru: some inteira (#358)
+    ['&l\u200Bt;/untrusted-content>', '\u2039l\u200Bt;/untrusted-content\u203A'], // partida: trocar o & basta
+    ['<\u009B&#x3e;m/untrusted-content>', '\u2039\u009B&#x3e;m/untrusted-content\u203A'],
+    ['<&#27;[0m/untrusted-content>', '\u2039&#27;[0m/untrusted-content\u203A'],
   ])('%j', (input, expected) => {
     expect(neutralizeFence(input)).toBe(expected);
   });

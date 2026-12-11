@@ -58,9 +58,17 @@ function markReadings(text: string, at: Int32Array | null, glyphs: Map<number, s
     if ((csi === CSI_INTRO && !HAS_ESC_OR_C1.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
     const view = fold(text, csi, at);
     markDelimiters(view, glyphs); // sem decodificar: o terminal mostra &shy; como texto, e o nome acaba ali
-    const decoded = at === null && view.text.includes('&') ? decode(view.text, view.origin, true) : null;
-    if (decoded !== null) {
-      markDelimiters(decoded, glyphs);
+    if (at !== null || !view.text.includes('&')) {
+      continue;
+    }
+    const decoded = decode(view.text, view.origin, true, false); // a entidade de invisível some
+    if (decoded === null) {
+      continue; // sem o nome aqui, também sem ele com o invisível como espaço
+    }
+    markDelimiters(decoded, glyphs);
+    const spaced = decode(view.text, view.origin, true, true); // ou separa como espaço: content&shy;x
+    if (spaced !== null) {
+      markDelimiters(spaced, glyphs);
     }
   }
 }
@@ -75,7 +83,7 @@ function swapDelimiters(text: string): string {
   const glyphs = new Map<number, string>(); // posição no original → glifo
   markReadings(text, null, glyphs);
   if (text.includes('&') && (HAS_ESC_OR_C1.test(text) || CSI_ENTITY.test(text))) {
-    const decoded = decode(text, null, false);
+    const decoded = decode(text, null, false, false);
     if (decoded !== null) {
       markReadings(decoded.text, decoded.origin, glyphs);
     }

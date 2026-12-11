@@ -154,13 +154,15 @@ export function fold(text: string, csi: RegExp | null, at: Int32Array | null): V
 
 /**
  * Decodifica UM nível de entidades; o valor herda a origem do `&`. Na visão dobrada (`foldValues`:
- * o valor é dobrado como na leitura), `&l` + ZWSP + `t;` e `&lt` + `ESC[` + `;` já são `&lt;`. No
+ * o valor é dobrado; a entidade de invisível some ou, com `invisibleAsSpace`, vira espaço, e quem
+ * chama lê as duas: `untru&shy;sted` só casa sem ela, `content&shy;x` só com o espaço), `&l` + ZWSP +
+ * `t;` e `&lt` + `ESC[` + `;` já são `&lt;`. No
  * texto cru (o valor fica cru), `&#x3e;` vira parâmetro da CSI que a leitura seguinte lê (#358).
  * Devolve null, sem montar a origem, quando não há o que ler: o decodificado sem o nome da tag (na
  * visão dobrada, onde a FENCE_TAG roda) ou sem ESC/C1 (no texto cru, para as leituras de terminal).
  * Linear: o corpo de uma entidade não tem `&`, nenhuma leitura se sobrepõe.
  */
-export function decode(text: string, at: Int32Array | null, foldValues: boolean): View | null {
+export function decode(text: string, at: Int32Array | null, foldValues: boolean, invisibleAsSpace: boolean): View | null {
   const parts: string[] = [];
   const entities: Array<{ amp: number; end: number; valueLength: number }> = [];
   const memo = new Map<string, string>();
@@ -172,7 +174,7 @@ export function decode(text: string, at: Int32Array | null, foldValues: boolean)
     }
     let value = foldValues ? memo.get(entity.value) : entity.value;
     if (value === undefined) {
-      value = foldUnit(entity.value, false);
+      value = foldUnit(entity.value, invisibleAsSpace);
       memo.set(entity.value, value);
     }
     parts.push(text.slice(from, i), value);

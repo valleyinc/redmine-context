@@ -174,9 +174,8 @@ const TERMINAL_READINGS: ReadonlyArray<(text: string) => string> = [
   (text) => text,
 ];
 
-/** Um nível de entidades, depois da NFKD: o `＆` (U+FF06) e o `﹠` (U+FE60) viram `&`. */
 function decodeOnce(text: string): string {
-  return text.normalize('NFKD').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (raw, body: string) => {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (raw, body: string) => {
     if (!body.startsWith('#')) return ORACLE_NAMED.get(body.toLowerCase()) ?? raw;
     const cp = Number(body.slice(1).replace(/^x/i, '0x'));
     return cp <= 0x10ffff ? String.fromCodePoint(cp) : raw;
@@ -213,8 +212,8 @@ export function countFenceTags(text: string): number {
       most,
       countInReading(seen), // o terminal não decodifica: &shy; depois do nome é só texto, e o nome acaba ali
       countInReading(read(decoded)), // a entidade decodificada vira parâmetro de CSI (\u009B&#x3e;m)
-      countInReading(decodeOnce(seen)), // a leitura tira o meio e a entidade se completa (&lt + ESC[ + ;)
-      countInReading(decodeOnce(seen.replace(HIDDEN, ''))), // idem com invisível no meio (&l + ZWSP + t;)
+      countInReading(decodeOnce(seen.normalize('NFKD'))), // a leitura tira o meio e a entidade se completa (&lt + ESC[ + ;); NFKD: ＆ e ﹠ viram &
+      countInReading(decodeOnce(seen.normalize('NFKD').replace(HIDDEN, ''))), // idem com invisível no meio (&l + ZWSP + t;)
     );
   }
   return most;

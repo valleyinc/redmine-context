@@ -103,8 +103,8 @@ function foldUnit(value: string, raw: boolean): string {
 /**
  * Visão dobrada de `text` na leitura `csi` (null = crua, controle invisível vira espaço), com a
  * origem de cada caractere: `at[i]` quando `text` já vem decodificado, senão `i`. ASCII imprimível
- * passa direto; o resto é memoizado por chamada. Entidade inteira (com `;`) já é unidade aqui: nada
- * que a leitura tire cabe dentro dela, então dá o mesmo que na visão. O `&` que sobra é do {@link decode}.
+ * passa direto; o resto é memoizado por chamada. Não decodifica: a entidade fica como texto, como o
+ * terminal a mostra; quem decodifica é o {@link decode}, sobre a visão.
  */
 function fold(text: string, csi: RegExp | null, at: number[] | null): View {
   let view = '';
@@ -112,7 +112,7 @@ function fold(text: string, csi: RegExp | null, at: number[] | null): View {
   const memo = new Map<string, string>();
   for (let i = 0; i < text.length; ) {
     const code = text.charCodeAt(i);
-    if (code >= 0x20 && code < 0x7f && code !== 0x26) {
+    if (code >= 0x20 && code < 0x7f) {
       view += text[i];
       origin.push(at?.[i] ?? i);
       i++;
@@ -126,8 +126,7 @@ function fold(text: string, csi: RegExp | null, at: number[] | null): View {
         continue;
       }
     }
-    const entity = code === 0x26 && at === null ? entityAt(text, i) : null;
-    const unit = entity !== null && text[i + entity.length - 1] === ';' ? entity : codePointAt(text, i); // entidade inteira
+    const unit = codePointAt(text, i);
     let folded = memo.get(unit.value);
     if (folded === undefined) {
       folded = foldUnit(unit.value, csi === null);
@@ -195,13 +194,14 @@ function markReadings(text: string, at: number[] | null, glyphs: Map<number, str
   for (const csi of [CSI_FULL, CSI_INTRO, null]) {
     if ((csi === CSI_INTRO && !HAS_CSI.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
     const view = fold(text, csi, at);
-    markDelimiters(at || !view.text.includes('&') ? view : decode(view.text, view.origin, csi === null), glyphs);
+    markDelimiters(view, glyphs); // sem decodificar: o terminal mostra `&shy;` como texto, e o nome acaba ali
+    if (at === null && view.text.includes('&')) markDelimiters(decode(view.text, view.origin, csi === null), glyphs);
   }
 }
 
 /**
  * Uma passada: detecta nas leituras e troca os delimitadores (e o ESC/C1 dos CSIs atingidos).
- * Cada leitura decodifica as entidades DEPOIS de tirar CSIs e invisíveis; se as entidades
+ * Cada leitura vale como está (o terminal não decodifica) e decodificada DEPOIS de tirar CSIs e invisíveis; se as entidades
  * decodificadas trazem ESC/C1, as leituras rodam também sobre o texto decodificado (#358).
  */
 function swapDelimiters(text: string): string {

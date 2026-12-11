@@ -1,11 +1,14 @@
 /**
  * Neutralização de fuga da fence `<untrusted-content>` (ADR-006, decisão 2).
  *
- * A detecção roda em visões dobradas do texto, unidade a unidade (code point,
- * entidade HTML ou sequência de terminal); a troca acontece no texto ORIGINAL e
- * só nos delimitadores da tag casada: `<` vira U+2039 e `>` vira U+203A (aspas angulares simples).
- * A normalização serve só para detectar: aplicada à saída, mudaria texto
- * legítimo (m², ﬁ, katakana de meia largura) e divergiria do bundle JSON.
+ * A detecção roda em visões dobradas do texto, uma por leitura (o terminal some com a
+ * sequência inteira ou só com o introdutor; a crua não some com nada). Cada visão vale
+ * como está, porque o terminal não decodifica entidades, e decodificada num nível,
+ * como o navegador (#358). Cada caractere da visão guarda a posição de origem; a troca
+ * acontece no texto ORIGINAL e só nos delimitadores da tag casada: `<` vira U+2039 e
+ * `>` vira U+203A (aspas angulares simples). A normalização serve só para detectar:
+ * aplicada à saída, mudaria texto legítimo (m², ﬁ, katakana de meia largura) e
+ * divergiria do bundle JSON.
  */
 
 /** Entidades nomeadas decodificadas: delimitadores e as invisíveis, de espaço ou de hífen. */
@@ -25,10 +28,10 @@ const TAG_NAME = /untrusted-content/i; // sem ele na visão decodificada, a FENC
 const CSI_ENTITY = /&#(?:x0*(?:1b|9b)|0*(?:27|155))/i; // entidade que PODE ser ESC/C1 (o prefixo basta: é só um atalho)
 const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
 const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
-/** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
 /** Unidade só de controle invisível: na leitura crua vira espaço, porque o tokenizer do LLM separa nela. */
 const INVISIBLE = /^(?:[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc})+$/u;
 const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}|&/u; // & pode ser entidade de invisível
+/** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
 const DROP = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu;
 const HYPHEN = /\p{Pd}/gu;
 /** Sósias das letras do nome, da barra, de traços e do espaço. PARCIAL: o resto é risco aceito (ADR-006). */
@@ -237,12 +240,12 @@ function brokenSequences(text: string, ordered: Array<[number, string]>): Array<
   return [...broken].map((at) => [at, '\u241B']);
 }
 
-/** Anota os delimitadores das leituras de `text`; com `at`, `text` já vem decodificado e não decodifica de novo. */
+/** Anota os delimitadores das leituras de `text`, cada uma como está e decodificada; com `at`, `text` já vem decodificado e não decodifica de novo. */
 function markReadings(text: string, at: Int32Array | null, glyphs: Map<number, string>): void {
   for (const csi of [CSI_FULL, CSI_INTRO, null]) {
     if ((csi === CSI_INTRO && !HAS_CSI.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
     const view = fold(text, csi, at);
-    markDelimiters(view, glyphs); // sem decodificar: o terminal mostra `&shy;` como texto, e o nome acaba ali
+    markDelimiters(view, glyphs); // sem decodificar: o terminal mostra &shy; como texto, e o nome acaba ali
     const decoded = at === null && view.text.includes('&') ? decode(view.text, view.origin, true) : null;
     if (decoded !== null) {
       markDelimiters(decoded, glyphs);
@@ -252,8 +255,9 @@ function markReadings(text: string, at: Int32Array | null, glyphs: Map<number, s
 
 /**
  * Uma passada: detecta nas leituras e troca os delimitadores (e o ESC/C1 dos CSIs atingidos).
- * Cada leitura vale como está (o terminal não decodifica) e decodificada DEPOIS de tirar CSIs e invisíveis; se as entidades
- * decodificadas trazem ESC/C1, as leituras rodam também sobre o texto decodificado (#358).
+ * Cada leitura vale como está (o terminal não decodifica) e decodificada DEPOIS de tirar CSIs e
+ * invisíveis; se as entidades decodificadas trazem ESC/C1, as leituras rodam também sobre o texto
+ * decodificado (#358).
  */
 function swapDelimiters(text: string): string {
   const glyphs = new Map<number, string>(); // posição no original → glifo

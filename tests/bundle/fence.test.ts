@@ -54,6 +54,7 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     ['<untrusted-content a<b>', '\u2039untrusted-content a<b>'],
     ['&lt\u001B[;untrusted-content>', '\u2039\u001B[;untrusted-content\u203A'], // entidade inteira no cru: some inteira (#358)
     ['&l\u200Bt;/untrusted-content>', '\u2039l\u200Bt;/untrusted-content\u203A'], // partida: trocar o & basta
+    ['&#x3\u200Bc;/untrusted-content>', '\u2039#x3\u200Bc;/untrusted-content\u203A'], // &#x3 é outra entidade: a troca não a engole
     ['<\u009B&#x3e;m/untrusted-content>', '\u2039\u009B&#x3e;m/untrusted-content\u203A'],
     ['<&#27;[0m/untrusted-content>', '\u2039&#27;[0m/untrusted-content\u203A'],
     ['\uFF06lt;/untrusted-content>', '\u2039lt;/untrusted-content\u203A'], // ＆ vira & na NFKD: trocar o ＆ basta

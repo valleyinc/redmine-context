@@ -219,7 +219,9 @@ function swapDelimiters(text: string): string {
   for (const [at, glyph] of swaps) {
     if (at < cursor) continue; // unidade já trocada
     out += text.slice(cursor, at) + glyph;
-    cursor = at + (entityAt(text, at) ?? codePointAt(text, at)).length; // entidade partida: trocar o & basta
+    const entity = entityAt(text, at); // a de < ou > some inteira (&lt sem ; também); outra (o &#x3 de &#x3 + ZWSP + c;) troca só o &
+    const value = entity === null ? '' : foldUnit(entity.value, false);
+    cursor = at + (entity !== null && (value === '<' || value === '>') ? entity.length : codePointAt(text, at).length);
   }
   return out + text.slice(cursor);
 }

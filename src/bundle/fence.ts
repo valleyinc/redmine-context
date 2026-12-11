@@ -20,6 +20,8 @@ const ENTITY = new RegExp(`&(?:(${Object.keys(NAMED).join('|')})|#(x[0-9a-f]+|\\
 const CSI_FULL = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
 const CSI_INTRO = /\u001B\[|\u009B/y;
 const HAS_CSI = /[\u001B\u009B]/;
+const PRINTABLE_RUN = /[ -~]*/y; // trecho de ASCII imprimível: passa pela dobra como está
+const TAG_NAME = /untrusted-content/i; // sem ele na visão decodificada, a FENCE_TAG não casa
 const CSI_ENTITY = /&#(?:x0*(?:1b|9b)|0*(?:27|155))/i; // entidade que PODE ser ESC/C1 (o prefixo basta: é só um atalho)
 const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
 const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
@@ -65,7 +67,7 @@ interface Unit {
 /** Visão de um texto e, POR CARACTERE dela, a posição de origem no original (`text.length === origin.length`). */
 interface View {
   text: string;
-  origin: number[];
+  origin: Int32Array;
 }
 
 /** Entidade em `at`, ou null. Fora do Unicode, fica crua. */
@@ -100,25 +102,48 @@ function foldUnit(value: string, raw: boolean): string {
   return unmask(unmask(value).normalize('NFKD').replace(DROP, '').replace(HYPHEN, '-'));
 }
 
+/** Copia para `origin`, a partir de `length`, a origem dos caracteres [from, to) de um texto: `at` deles, ou a posição. */
+function copyOrigin(origin: Int32Array, length: number, at: Int32Array | null, from: number, to: number): void {
+  for (let k = from; k < to; k++) {
+    origin[length + k - from] = at === null ? k : (at[k] ?? k);
+  }
+}
+
+/** `origin` com espaço para `needed` posições: dobra quando falta (a NFKD expande algumas unidades). */
+function withRoom(origin: Int32Array, needed: number): Int32Array {
+  if (needed <= origin.length) {
+    return origin;
+  }
+  const grown = new Int32Array(Math.max(needed, origin.length * 2));
+  grown.set(origin);
+  return grown;
+}
+
 /**
  * Visão dobrada de `text` na leitura `csi` (null = crua, controle invisível vira espaço), com a
- * origem de cada caractere: `at[i]` quando `text` já vem decodificado, senão `i`. ASCII imprimível
- * passa direto; o resto é memoizado por chamada. Não decodifica: a entidade fica como texto, como o
- * terminal a mostra; quem decodifica é o {@link decode}, sobre a visão.
+ * origem de cada caractere: `at[i]` quando `text` já vem decodificado, senão `i`. Trechos de ASCII
+ * imprimível passam direto; o resto é memoizado por chamada. Não decodifica: a entidade fica como
+ * texto, como o terminal a mostra; quem decodifica é o {@link decode}, sobre a visão.
  */
-function fold(text: string, csi: RegExp | null, at: number[] | null): View {
-  let view = '';
-  const origin: number[] = [];
-  const memo = new Map<string, string>();
+function fold(text: string, csi: RegExp | null, at: Int32Array | null): View {
+  const parts: string[] = [];
+  let origin: Int32Array = new Int32Array(text.length);
+  let length = 0;
+  const memo = new Map<number, string>(); // code point → dobra
   for (let i = 0; i < text.length; ) {
-    const code = text.charCodeAt(i);
-    if (code >= 0x20 && code < 0x7f) {
-      view += text[i];
-      origin.push(at?.[i] ?? i);
-      i++;
+    PRINTABLE_RUN.lastIndex = i;
+    PRINTABLE_RUN.test(text);
+    const end = PRINTABLE_RUN.lastIndex;
+    if (end > i) {
+      parts.push(text.slice(i, end));
+      origin = withRoom(origin, length + end - i);
+      copyOrigin(origin, length, at, i, end);
+      length += end - i;
+      i = end;
       continue;
     }
-    if (csi && (code === 0x1b || code === 0x9b)) {
+    const code = text.charCodeAt(i);
+    if (csi !== null && (code === 0x1b || code === 0x9b)) {
       csi.lastIndex = i;
       const sequence = csi.exec(text);
       if (sequence) { // a leitura some com a sequência de terminal
@@ -126,54 +151,77 @@ function fold(text: string, csi: RegExp | null, at: number[] | null): View {
         continue;
       }
     }
-    const unit = codePointAt(text, i);
-    let folded = memo.get(unit.value);
+    const cp = text.codePointAt(i) ?? 0; // par de surrogates vale um; o solto fica como está
+    let folded = memo.get(cp);
     if (folded === undefined) {
-      folded = foldUnit(unit.value, csi === null);
-      memo.set(unit.value, folded);
+      folded = foldUnit(String.fromCodePoint(cp), csi === null);
+      memo.set(cp, folded);
     }
-    view += folded;
-    for (let k = 0; k < folded.length; k++) origin.push(at?.[i] ?? i);
-    i += unit.length;
+    parts.push(folded);
+    origin = withRoom(origin, length + folded.length);
+    for (let k = 0; k < folded.length; k++) {
+      origin[length++] = at === null ? i : (at[i] ?? i);
+    }
+    i += cp > 0xffff ? 2 : 1;
   }
-  return { text: view, origin };
+  return { text: parts.join(''), origin: origin.subarray(0, length) };
 }
 
 /**
- * Decodifica UM nível de entidades; o valor herda a origem do `&`. Na visão dobrada (`raw`
- * definido: o valor é dobrado como na leitura), `&l` + ZWSP + `t;` e `&lt` + `ESC[` + `;` já são
- * `&lt;`. No texto cru (`raw` undefined: o valor fica cru), `&#x3e;` vira parâmetro da CSI que a
- * leitura seguinte lê (#358). Linear: o corpo de uma entidade não tem `&`, nenhuma leitura se sobrepõe.
+ * Decodifica UM nível de entidades; o valor herda a origem do `&`. Na visão dobrada (`foldValues`:
+ * o valor é dobrado como na leitura), `&l` + ZWSP + `t;` e `&lt` + `ESC[` + `;` já são `&lt;`. No
+ * texto cru (o valor fica cru), `&#x3e;` vira parâmetro da CSI que a leitura seguinte lê (#358).
+ * Devolve null, sem montar a origem, quando não há o que ler: o decodificado sem o nome da tag (na
+ * visão dobrada, onde a FENCE_TAG roda) ou sem ESC/C1 (no texto cru, para as leituras de terminal).
+ * Linear: o corpo de uma entidade não tem `&`, nenhuma leitura se sobrepõe.
  */
-function decode(text: string, at: number[] | null, raw?: boolean): View {
-  let view = '';
-  const origin: number[] = [];
+function decode(text: string, at: Int32Array | null, foldValues: boolean): View | null {
+  const parts: string[] = [];
+  const entities: Array<{ amp: number; end: number; valueLength: number }> = [];
   const memo = new Map<string, string>();
-  for (let i = 0; i < text.length; ) {
-    const entity = text[i] === '&' ? entityAt(text, i) : null;
-    let value = text[i] ?? '';
-    if (entity !== null) {
-      value = raw === undefined ? entity.value : (memo.get(entity.value) ?? foldUnit(entity.value, raw));
+  let from = 0;
+  for (let i = text.indexOf('&'); i !== -1; i = text.indexOf('&', i + 1)) {
+    const entity = entityAt(text, i);
+    if (entity === null) {
+      continue;
+    }
+    let value = foldValues ? memo.get(entity.value) : entity.value;
+    if (value === undefined) {
+      value = foldUnit(entity.value, false);
       memo.set(entity.value, value);
     }
-    view += value;
-    for (let k = 0; k < value.length; k++) origin.push(at?.[i] ?? i);
-    i += entity?.length ?? 1;
+    parts.push(text.slice(from, i), value);
+    from = i + entity.length;
+    entities.push({ amp: i, end: from, valueLength: value.length });
   }
-  return { text: view, origin };
+  parts.push(text.slice(from));
+  const decoded = parts.join('');
+  if (!(foldValues ? TAG_NAME : HAS_CSI).test(decoded)) {
+    return null;
+  }
+  const origin = new Int32Array(decoded.length);
+  let length = 0;
+  from = 0;
+  for (const { amp, end, valueLength } of entities) {
+    copyOrigin(origin, length, at, from, amp);
+    length += amp - from;
+    for (let k = 0; k < valueLength; k++) {
+      origin[length++] = at === null ? amp : (at[amp] ?? amp);
+    }
+    from = end;
+  }
+  copyOrigin(origin, length, at, from, text.length);
+  return { text: decoded, origin };
 }
 
 /** Anota em `glyphs` (posição no original → glifo) os delimitadores das tags da visão. */
 function markDelimiters({ text, origin }: View, glyphs: Map<number, string>): void {
-  const atView = new Map<number, string>(); // posição na visão → glifo
   for (const m of text.matchAll(FENCE_TAG)) {
-    atView.set(m.index, '\u2039');
-    if (m[0].endsWith('>')) atView.set(m.index + m[0].length - 1, '\u203A');
-  }
-  if (atView.size === 0) return;
-  for (const [pos, at] of origin.entries()) {
-    const glyph = atView.get(pos);
-    if (glyph !== undefined) glyphs.set(at, glyph);
+    glyphs.set(origin[m.index] ?? m.index, '\u2039');
+    if (m[0].endsWith('>')) {
+      const close = m.index + m[0].length - 1;
+      glyphs.set(origin[close] ?? close, '\u203A');
+    }
   }
 }
 
@@ -190,12 +238,15 @@ function brokenSequences(text: string, ordered: Array<[number, string]>): Array<
 }
 
 /** Anota os delimitadores das leituras de `text`; com `at`, `text` já vem decodificado e não decodifica de novo. */
-function markReadings(text: string, at: number[] | null, glyphs: Map<number, string>): void {
+function markReadings(text: string, at: Int32Array | null, glyphs: Map<number, string>): void {
   for (const csi of [CSI_FULL, CSI_INTRO, null]) {
     if ((csi === CSI_INTRO && !HAS_CSI.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
     const view = fold(text, csi, at);
     markDelimiters(view, glyphs); // sem decodificar: o terminal mostra `&shy;` como texto, e o nome acaba ali
-    if (at === null && view.text.includes('&')) markDelimiters(decode(view.text, view.origin, csi === null), glyphs);
+    const decoded = at === null && view.text.includes('&') ? decode(view.text, view.origin, true) : null;
+    if (decoded !== null) {
+      markDelimiters(decoded, glyphs);
+    }
   }
 }
 
@@ -208,8 +259,10 @@ function swapDelimiters(text: string): string {
   const glyphs = new Map<number, string>(); // posição no original → glifo
   markReadings(text, null, glyphs);
   if (text.includes('&') && (HAS_CSI.test(text) || CSI_ENTITY.test(text))) {
-    const decoded = decode(text, null);
-    if (HAS_CSI.test(decoded.text)) markReadings(decoded.text, decoded.origin, glyphs);
+    const decoded = decode(text, null, false);
+    if (decoded !== null) {
+      markReadings(decoded.text, decoded.origin, glyphs);
+    }
   }
   if (glyphs.size === 0) return text;
   const ordered = [...glyphs].sort(([a], [b]) => a - b);

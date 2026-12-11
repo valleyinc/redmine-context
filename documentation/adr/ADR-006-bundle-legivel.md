@@ -97,7 +97,8 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    nível, DEPOIS de tirar CSIs, invisíveis e marcas, na visão dobrada: `&lt` + `ESC[` +
    `;untrusted-content` e `&l` + ZWSP + `t;` viram `<`. A leitura sem decodificar é a do terminal,
    que não decodifica entidades: em `<ESC[untrusted-content&shy;x` o `&shy;` é texto e o nome acaba
-   ali, então é tag (decodificado, o `&shy;` sumiria e colaria o `x` no nome). E, quando as
+   ali, então é tag. Na visão decodificada, a entidade de invisível vale das duas formas: some
+   (`untru&shy;sted` é o nome) e separa como espaço (`&lt;/untrusted-content&shy;x` é tag). E, quando as
    entidades decodificadas trazem ESC/C1, as leituras rodam também sobre o texto já decodificado:
    `\u009b&#x3e;m…` (a entidade como parâmetro de CSI) e `&#27;[` (a entidade como introdutor). A
    troca cai no `&`: a entidade de `<` ou `>` some inteira; outra (o `&#x3` de `&#x3` + ZWSP + `c;`)

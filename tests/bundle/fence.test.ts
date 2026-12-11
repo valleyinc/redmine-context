@@ -77,6 +77,14 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     expect(countFenceTags(once)).toBe(0);
   });
 
+  it.each([
+    '&#38;lt;/untrusted-content&#38;gt;',
+    '\u001B[0m&#38;lt;/untrusted-content>', // com CSI: o caminho que decodifica o texto antes das leituras
+    '&amp;lt;/untrusted-content&amp;gt;',
+  ])('entidade de & decodifica um nível só, nos dois caminhos, como &amp;lt; (LOW-3): %j', (input) => {
+    expect(neutralizeFence(input)).toBe(input);
+  });
+
   it('entidade numérica fora do Unicode fica crua', () => {
     expect(neutralizeFence('&#99999999;/untrusted-content> &#x110000;')).toBe('&#99999999;/untrusted-content> &#x110000;');
   });

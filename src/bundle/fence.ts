@@ -48,7 +48,7 @@ for (const [ascii, lookalikes] of Object.entries({
   for (const c of lookalikes) LOOKALIKES.set(c, ascii);
 }
 /** Só estes produzem `<` na visão dobrada: atalho para o texto comum. */
-const MAY_OPEN = /[<&\u226E\uFE64\uFF1C]/;
+const MAY_OPEN = /[<&\u226E\uFE64\uFF1C\uFF06\uFE60]/; // ＆ e ﹠ viram & na NFKD
 /**
  * Regex do D4 sem o `\s*\/?\s*` (quadrático numa sequência de espaços), aceitando
  * barras repetidas e `\` (a forma `<\/` do JSON), `[^<>]` (um `<` interno abre o

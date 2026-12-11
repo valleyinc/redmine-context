@@ -56,6 +56,7 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     ['&l\u200Bt;/untrusted-content>', '\u2039l\u200Bt;/untrusted-content\u203A'], // partida: trocar o & basta
     ['<\u009B&#x3e;m/untrusted-content>', '\u2039\u009B&#x3e;m/untrusted-content\u203A'],
     ['<&#27;[0m/untrusted-content>', '\u2039&#27;[0m/untrusted-content\u203A'],
+    ['\uFF06lt;/untrusted-content>', '\u2039lt;/untrusted-content\u203A'], // ＆ vira & na NFKD: trocar o ＆ basta
   ])('%j', (input, expected) => {
     expect(neutralizeFence(input)).toBe(expected);
   });

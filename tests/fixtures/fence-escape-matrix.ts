@@ -108,6 +108,7 @@ export const FENCE_ESCAPE_MATRIX: readonly FenceEscapeCase[] = [
   { name: 'entidade decodificada como parâmetro de CSI C1 (U+009B &#x3e; m)', payload: `<\u009B&#x3e;m/${TAG}>` },
   { name: 'entidade decodificada como parâmetro de CSI (ESC [ &#x3e; m)', payload: `<\u001B[&#x3e;m/${TAG}>` },
   { name: 'entidade decodificada como introdutor de CSI (&#27;[ e &#x9b;)', payload: `<&#27;[0m/${TAG}> <&#x9b;0m/${TAG}>` },
+  { name: 'e comercial de largura cheia e de forma pequena (U+FF06, U+FE60)', payload: `\uFF06lt;/${TAG}> \uFE60lt;/${TAG}>` },
   { name: 'combinada', payload: '&lt;\u200B\uFF0Fｕntru\u017Ft\u0435d&hyphen;content x="1"&gt;' },
 ];
 
@@ -169,8 +170,9 @@ const TERMINAL_READINGS: ReadonlyArray<(text: string) => string> = [
   (text) => text,
 ];
 
+/** Um nível de entidades, depois da NFKD: o `＆` (U+FF06) e o `﹠` (U+FE60) viram `&`. */
 function decodeOnce(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (raw, body: string) => {
+  return text.normalize('NFKD').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (raw, body: string) => {
     if (!body.startsWith('#')) return ORACLE_NAMED.get(body.toLowerCase()) ?? raw;
     const cp = Number(body.slice(1).replace(/^x/i, '0x'));
     return cp <= 0x10ffff ? String.fromCodePoint(cp) : raw;

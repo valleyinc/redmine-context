@@ -93,12 +93,21 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e
    sequências de terminal que não são CSI (OSC `ESC]…BEL`/`ESC]…ESC\`, `ESC(B` e afins), que só enganavam quem lê no terminal e
    desde o #372 saem inertes, com o ESC visível. Tratada (#358): a entidade partida por algo que
-   some numa leitura, nas duas direções. Cada leitura decodifica as entidades DEPOIS de tirar CSIs,
-   invisíveis e marcas, na visão dobrada: `&lt` + `ESC[` + `;untrusted-content` e `&l` + ZWSP +
-   `t;` viram `<`. E, quando as entidades decodificadas trazem ESC/C1, as leituras rodam também
-   sobre o texto já decodificado: `\u009b&#x3e;m…` (a entidade como parâmetro de CSI) e `&#27;[`
-   (a entidade como introdutor). A troca cai no `&`: a entidade inteira some; partida, trocar o `&`
-   basta. Nenhum leitor real compõe as duas coisas, mas a matriz e o oráculo cobrem as duas ordens.
+   some numa leitura, nas duas direções. Cada leitura vale como está e também decodificada num
+   nível, DEPOIS de tirar CSIs, invisíveis e marcas, na visão dobrada: `&lt` + `ESC[` +
+   `;untrusted-content` e `&l` + ZWSP + `t;` viram `<`. A leitura sem decodificar é a do terminal,
+   que não decodifica entidades: em `<ESC[untrusted-content&shy;x` o `&shy;` é texto e o nome acaba
+   ali, então é tag (decodificado, o `&shy;` sumiria e colaria o `x` no nome). E, quando as
+   entidades decodificadas trazem ESC/C1, as leituras rodam também sobre o texto já decodificado:
+   `\u009b&#x3e;m…` (a entidade como parâmetro de CSI) e `&#27;[` (a entidade como introdutor). A
+   troca cai no `&`: a entidade de `<` ou `>` some inteira; outra (o `&#x3` de `&#x3` + ZWSP + `c;`)
+   fica, e só o `&` é trocado. Nenhum leitor real compõe as duas coisas, mas a matriz e o oráculo
+   cobrem as duas ordens. A decodificação da fence é de UM nível em todos os caminhos:
+   `&#38;lt;` (a entidade de `&`) vira `&lt;` e para, como `&amp;lt;` (LOW-3 da revisão do #358;
+   antes, um caminho decodificava dois níveis). O `＆` (U+FF06) e o `﹠` (U+FE60) viram `&` na
+   NFKD e entram no atalho do texto comum. Risco aceito ([#406](https://github.com/valleyinc/redmine-context/issues/406), L1/L2 da revisão): composições de três etapas, como a
+   entidade de ESC partida por um invisível (`&#2` + ZWSP + `7;[0m`: tirar o invisível, decodificar
+   e ler como terminal), e sósia ou acento colado ao fim do nome; a matriz cobre duas etapas.
    *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
    como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
    decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda

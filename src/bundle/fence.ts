@@ -19,7 +19,8 @@ const CSI_INTRO = /\u001B\[|\u009B/y;
 const CSI_ENTITY = /&#(?:x0*(?:1b|9b)|0*(?:27|155))/i; // entidade que PODE ser ESC/C1 (o prefixo basta: é só um atalho)
 const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
 const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
-const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}|&/u; // & pode ser entidade de invisível
+/** Controle invisível: sem ele, a leitura crua é igual à do terminal (a decodificação das duas também) e não roda. */
+const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/u;
 /** Só estes produzem `<` na visão dobrada: atalho para o texto comum. */
 const MAY_OPEN = /[<&\u226E\uFE64\uFF1C\uFF06\uFE60]/; // ＆ e ﹠ viram & na NFKD
 /**
@@ -109,7 +110,7 @@ function swapDelimiters(text: string): string {
 export function neutralizeFence(text: string): string {
   if (!MAY_OPEN.test(text)) return text;
   const out = swapDelimiters(text);
-  if (out === text || !HAS_INVISIBLE.test(text) || swapDelimiters(out) === out) return out;
+  if (out === text || (!HAS_INVISIBLE.test(text) && !text.includes('&')) || swapDelimiters(out) === out) return out; // & pode ser entidade de invisível
   return swapDelimiters(text.replace(ESC_OR_C1, '\u241B'));
 }
 

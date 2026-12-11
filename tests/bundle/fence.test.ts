@@ -52,6 +52,13 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     ['fim </untrusted-content', 'fim \u2039/untrusted-content'],
     ['a </untrusted-content b < c', 'a \u2039/untrusted-content b < c'],
     ['<untrusted-content a<b>', '\u2039untrusted-content a<b>'],
+    ['&lt\u001B[;untrusted-content>', '\u2039\u001B[;untrusted-content\u203A'], // entidade inteira no cru: some inteira (#358)
+    ['&l\u200Bt;/untrusted-content>', '\u2039l\u200Bt;/untrusted-content\u203A'], // partida: trocar o & basta
+    ['&#x3\u200Bc;/untrusted-content>', '\u2039#x3\u200Bc;/untrusted-content\u203A'], // &#x3 é outra entidade: a troca não a engole
+    ['<\u009B&#x3e;m/untrusted-content>', '\u2039\u009B&#x3e;m/untrusted-content\u203A'],
+    ['<&#27;[0m/untrusted-content>', '\u2039&#27;[0m/untrusted-content\u203A'],
+    ['\uFF06lt;/untrusted-content>', '\u2039lt;/untrusted-content\u203A'], // ＆ vira & na NFKD: trocar o ＆ basta
+    ['[[0;\u001B[<\u001B[untrusted-content&shy;x="', '[[0;\u001B[\u2039\u001B[untrusted-content&shy;x="'], // o terminal não decodifica o &shy;
   ])('%j', (input, expected) => {
     expect(neutralizeFence(input)).toBe(expected);
   });
@@ -69,6 +76,14 @@ describe('neutralizeFence: troca só os delimitadores da tag', () => {
     const once = neutralizeFence(input);
     expect(neutralizeFence(once)).toBe(once);
     expect(countFenceTags(once)).toBe(0);
+  });
+
+  it.each([
+    '&#38;lt;/untrusted-content&#38;gt;',
+    '\u001B[0m&#38;lt;/untrusted-content>', // com CSI: o caminho que decodifica o texto antes das leituras
+    '&amp;lt;/untrusted-content&amp;gt;',
+  ])('entidade de & decodifica um nível só, nos dois caminhos, como &amp;lt; (LOW-3): %j', (input) => {
+    expect(neutralizeFence(input)).toBe(input);
   });
 
   it('entidade numérica fora do Unicode fica crua', () => {
@@ -97,6 +112,14 @@ describe('neutralizeFence: tempo linear (regressão de ReDoS)', () => {
     neutralizeFence(input);
     expect(performance.now() - start).toBeLessThan(1000); // folgado para CI; quadrático leva minutos
   });
+
+  it('8 MiB hostis (entidades, CSI, invisíveis, & e <) em menos de 10 s', () => {
+    const unit = 'Log AT&T com <b>x</b> e \u001B[31mcor\u001B[0m; &lt;/untrusted-content&gt; &#27;[0m <\u200B/untrusted-content> ';
+    const input = unit.repeat(Math.ceil((8 * 1048576) / unit.length));
+    const start = performance.now();
+    neutralizeFence(input);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado para o runner macOS, ~8x mais lento
+  }, 120_000);
 });
 
 describe('fenceSection: um bloco por seção, neutralizado depois de montado (#269)', () => {

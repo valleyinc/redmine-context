@@ -15,9 +15,10 @@ const NAMED = {
 } as const;
 /** Entidade nomeada ou numérica; `;` opcional, como os navegadores aceitam. Linear: uma varredura por `&`. */
 const ENTITY = new RegExp(`&(?:(${Object.keys(NAMED).join('|')})|#(x[0-9a-f]+|\\d+));?`, 'iy');
-export const HAS_CSI = /[\u001B\u009B]/; // ESC ou C1: introdutor de sequência de terminal
+export const HAS_ESC_OR_C1 = /[\u001B\u009B]/; // introdutor de sequência de terminal; a CSI inteira não é conferida
+export const ESC_OR_C1 = /[\u001B\u009B]/g;
 const PRINTABLE_RUN = /[ -~]*/y; // trecho de ASCII imprimível: passa pela dobra como está
-const TAG_NAME = /untrusted-content/i; // sem ele na visão decodificada, a FENCE_TAG não casa
+export const TAG_NAME = /untrusted-content/i; // fonte única do nome: sem ele na visão decodificada, a FENCE_TAG não casa
 /** Unidade só de controle invisível: na leitura crua vira espaço, porque o tokenizer do LLM separa nela. */
 const INVISIBLE = /^(?:[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc})+$/u;
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
@@ -180,7 +181,7 @@ export function decode(text: string, at: Int32Array | null, foldValues: boolean)
   }
   parts.push(text.slice(from));
   const decoded = parts.join('');
-  if (!(foldValues ? TAG_NAME : HAS_CSI).test(decoded)) {
+  if (!(foldValues ? TAG_NAME : HAS_ESC_OR_C1).test(decoded)) {
     return null;
   }
   const origin = new Int32Array(decoded.length);

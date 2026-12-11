@@ -11,14 +11,13 @@
  * divergiria do bundle JSON.
  */
 
-import { codePointAt, decode, entityAt, fold, foldUnit, HAS_CSI, type View } from './fence-fold.js';
+import { codePointAt, decode, entityAt, ESC_OR_C1, fold, foldUnit, HAS_ESC_OR_C1, TAG_NAME, type View } from './fence-fold.js';
 
 /** Leituras: some a CSI inteira (o terminal), só o introdutor, ou nada (crua, null: controle invisível vira espaço). */
 const CSI_FULL = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/y;
 const CSI_INTRO = /\u001B\[|\u009B/y;
 const CSI_ENTITY = /&#(?:x0*(?:1b|9b)|0*(?:27|155))/i; // entidade que PODE ser ESC/C1 (o prefixo basta: é só um atalho)
 const CSI_SPANS = new RegExp(CSI_FULL.source, 'g');
-const ESC_OR_C1 = new RegExp(HAS_CSI.source, 'g');
 /** Controle invisível: sem ele, a leitura crua é igual à do terminal (a decodificação das duas também) e não roda. */
 const HAS_INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/u;
 /** Só estes produzem `<` na visão dobrada: atalho para o texto comum. */
@@ -28,7 +27,7 @@ const MAY_OPEN = /[<&\u226E\uFE64\uFF1C\uFF06\uFE60]/; // ＆ e ﹠ viram & na N
  * barras repetidas e `\` (a forma `<\/` do JSON), `[^<>]` (um `<` interno abre o
  * próximo casamento) e `>` opcional (um prefixo solto engole a tag real seguinte).
  */
-const FENCE_TAG = /<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?/gi;
+const FENCE_TAG = new RegExp(String.raw`<\s*(?:[/\\]\s*)*${TAG_NAME.source}\b[^<>]*>?`, 'gi');
 
 /** Anota em `glyphs` (posição no original → glifo) os delimitadores das tags da visão. */
 function markDelimiters({ text, origin }: View, glyphs: Map<number, string>): void {
@@ -56,7 +55,7 @@ function brokenSequences(text: string, ordered: Array<[number, string]>): Array<
 /** Anota os delimitadores das leituras de `text`, cada uma como está e decodificada; com `at`, `text` já vem decodificado e não decodifica de novo. */
 function markReadings(text: string, at: Int32Array | null, glyphs: Map<number, string>): void {
   for (const csi of [CSI_FULL, CSI_INTRO, null]) {
-    if ((csi === CSI_INTRO && !HAS_CSI.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
+    if ((csi === CSI_INTRO && !HAS_ESC_OR_C1.test(text)) || (csi === null && !HAS_INVISIBLE.test(text))) continue;
     const view = fold(text, csi, at);
     markDelimiters(view, glyphs); // sem decodificar: o terminal mostra &shy; como texto, e o nome acaba ali
     const decoded = at === null && view.text.includes('&') ? decode(view.text, view.origin, true) : null;
@@ -75,7 +74,7 @@ function markReadings(text: string, at: Int32Array | null, glyphs: Map<number, s
 function swapDelimiters(text: string): string {
   const glyphs = new Map<number, string>(); // posição no original → glifo
   markReadings(text, null, glyphs);
-  if (text.includes('&') && (HAS_CSI.test(text) || CSI_ENTITY.test(text))) {
+  if (text.includes('&') && (HAS_ESC_OR_C1.test(text) || CSI_ENTITY.test(text))) {
     const decoded = decode(text, null, false);
     if (decoded !== null) {
       markReadings(decoded.text, decoded.origin, glyphs);

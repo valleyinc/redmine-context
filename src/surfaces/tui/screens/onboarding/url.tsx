@@ -121,7 +121,9 @@ export function OnboardingUrlScreen() {
         URL do Redmine
       </Text>
       <Box marginTop={1}>
-        <Text color={theme.muted}>{symbols.pointer} </Text>
+        <Box flexShrink={0}>
+          <Text color={theme.muted}>{symbols.pointer} </Text>
+        </Box>
         <TextInput value={url} onChange={setUrl} onSubmit={handleSubmit} placeholder={URL_PLACEHOLDER} />
       </Box>
       {feedback !== undefined ? (

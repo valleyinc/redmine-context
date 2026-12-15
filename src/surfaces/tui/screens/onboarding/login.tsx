@@ -57,9 +57,11 @@ export function OnboardingLoginScreen() {
       </Text>
       <Box marginTop={1} flexDirection="column">
         <Box>
-          <Text color={field === 'username' ? theme.primary : theme.muted}>
-            {field === 'username' ? symbols.pointer : ' '} Usuário:{' '}
-          </Text>
+          <Box flexShrink={0}>
+            <Text color={field === 'username' ? theme.primary : theme.muted}>
+              {field === 'username' ? symbols.pointer : ' '} Usuário:{' '}
+            </Text>
+          </Box>
           <TextInput
             value={username}
             onChange={setUsername}
@@ -68,9 +70,11 @@ export function OnboardingLoginScreen() {
           />
         </Box>
         <Box>
-          <Text color={field === 'password' ? theme.primary : theme.muted}>
-            {field === 'password' ? symbols.pointer : ' '} Senha:{' '}
-          </Text>
+          <Box flexShrink={0}>
+            <Text color={field === 'password' ? theme.primary : theme.muted}>
+              {field === 'password' ? symbols.pointer : ' '} Senha:{' '}
+            </Text>
+          </Box>
           <TextInput
             value={password}
             onChange={setPassword}

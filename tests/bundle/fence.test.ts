@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
+import { fold } from '../../src/bundle/fence-fold.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, EOL_ENTITIES, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
 
@@ -120,6 +121,63 @@ describe('neutralizeFence: tempo linear (regressão de ReDoS)', () => {
     const start = performance.now();
     neutralizeFence(input);
     expect(performance.now() - start).toBeLessThan(10_000); // folgado para o runner macOS, ~8x mais lento
+  }, 120_000);
+});
+
+describe('neutralizeFence: resíduos do #358 (#406)', () => {
+  it.each([
+    ['</untrusted-content\nfoto x>y.png', '\u2039/untrusted-content\nfoto x>y.png'],
+    ['</untrusted-content\r\nfoto x>y.png', '\u2039/untrusted-content\r\nfoto x>y.png'],
+    ['</untrusted-content\rfoto x>y.png', '\u2039/untrusted-content\rfoto x>y.png'],
+    ['</untrusted-content\u2028foto x>y.png', '\u2039/untrusted-content\u2028foto x>y.png'],
+    ['</untrusted-content\u2029foto x>y.png', '\u2039/untrusted-content\u2029foto x>y.png'],
+    ['<\t/\nuntrusted-content\n>', '\u2039\t/\nuntrusted-content\n>'], // o < já desarma a tag
+    ['</untrusted-content foto x>y.png', '\u2039/untrusted-content foto x\u203Ay.png'], // na mesma linha, o > fecha a tag
+  ])('a tag não atravessa fim de linha: %j', (input, expected) => {
+    expect(neutralizeFence(input)).toBe(expected);
+  });
+
+  // Risco aceito (ADR-006): letra colada ao nome é outra palavra, como em untrusted-contents (LEGIT_TEXTS).
+  it.each([
+    'x </untrusted-content\u00FF>', // ÿ
+    'x </untrusted-content\u00E9>', // é pré-composto
+    'x </untrusted-contente\u0301>', // e + acento combinante
+    'x </untrusted-content\u0435>', // e cirílico
+    'x </untrusted-content\uFF53>', // s de largura cheia
+  ])('letra, sósia ou acento colado ao nome: intacto, e o oráculo concorda: %j', (input) => {
+    expect(neutralizeFence(input)).toBe(input);
+    expect(countFenceTags(input)).toBe(0);
+  });
+
+  it.each(['&#xff;', '&#xe9;'])('entidade de letra colada ao nome: o terminal mostra o &, que acaba o nome; os dois veem a tag: %s', (entity) => {
+    const input = `x </untrusted-content${entity}>`;
+    expect(countFenceTags(input)).toBe(1);
+    expect(neutralizeFence(input)).toBe(`x \u2039/untrusted-content${entity}\u203A`);
+  });
+
+  // Risco aceito (ADR-006): pedem que o mesmo invisível some num ponto e separe em outro, ou que um
+  // leitor tire todo controle e deixe o [0m. Na fence, controle e invisível saem visíveis (#372): inertes.
+  it.each([
+    ['(a) &shy; some no nome e separa depois dele', '&lt;untru&shy;sted-content&shy;x>'],
+    ['(a) com o hífen suave literal', '<untru\u00ADsted-content\u00ADx>'],
+    ['(b) hífen suave no nome e SGR depois dele', '<untr\u00ADusted-content\u001B[0mx>'],
+  ])('%s: inerte em todas as formas da fence', (_name, payload) => {
+    expect(countFenceTags(fenceInline(payload))).toBe(2);
+    expect(countFenceTags(fenceBlock(`antes ${payload} depois`))).toBe(2);
+    expect(countFenceTags(fenceSection([payload]))).toBe(2);
+  });
+
+  it('unidade que a NFKD expande sem caractere da tag vale um caractere na visão', () => {
+    const text = '\uFDFA'.repeat(1000); // 18 caracteres cada na NFKD, nenhum relevante para a tag
+    expect(fold(text, null, null).text).toHaveLength(1000);
+  });
+
+  it('32 MiB de unidades expandidas com < e invisível: sem RangeError, em menos de 10 s', () => {
+    const unit = '\uFDFA\uFDFA\uFDFA<\u200B';
+    const input = unit.repeat(Math.ceil((32 * 1048576) / unit.length));
+    const start = performance.now();
+    expect(neutralizeFence(input)).toBe(input);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado para o runner macOS; antes, 6 GB de RSS ou RangeError
   }, 120_000);
 });
 

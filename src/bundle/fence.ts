@@ -26,8 +26,10 @@ const MAY_OPEN = /[<&\u226E\uFE64\uFF1C\uFF06\uFE60]/; // ＆ e ﹠ viram & na N
  * Regex do D4 sem o `\s*\/?\s*` (quadrático numa sequência de espaços), aceitando
  * barras repetidas e `\` (a forma `<\/` do JSON), `[^<>]` (um `<` interno abre o
  * próximo casamento) e `>` opcional (um prefixo solto engole a tag real seguinte).
+ * Depois do nome, não atravessa fim de linha: o `>` de outra linha não é da tag (#406).
+ * VT, FF e NEL não chegam à visão: a dobra os tira, ou a leitura crua os faz espaço.
  */
-const FENCE_TAG = new RegExp(String.raw`<\s*(?:[/\\]\s*)*${TAG_NAME.source}\b[^<>]*>?`, 'gi');
+const FENCE_TAG = new RegExp(String.raw`<\s*(?:[/\\]\s*)*${TAG_NAME.source}\b[^<>\n\r\u2028\u2029]*>?`, 'gi');
 
 /** Anota em `glyphs` (posição no original → glifo) os delimitadores das tags da visão. */
 function markDelimiters({ text, origin }: View, glyphs: Map<number, string>): void {

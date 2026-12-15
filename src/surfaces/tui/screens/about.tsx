@@ -30,7 +30,7 @@ const SHORTCUTS: Array<{ key: string; description: string }> = [
   { key: 'b / Esc', description: 'volta para a tela anterior' },
   { key: 'q', description: 'sai da TUI' },
 ];
-/** Coluna das teclas: a maior, "b / Esc" (7), mais 2 de respiro (#399). */
+/** Coluna das teclas: "b / Esc", a mais larga (7), mais 2 de respiro; "Ctrl+O" e "Ctrl+T" têm 6 (#399). */
 const KEY_COL = 9;
 /** Colunas fora da descrição: moldura da aplicação 2, `paddingX` da tela 2 e a coluna das teclas. */
 const DESCRIPTION_WIDTH_OVERHEAD = 4 + KEY_COL;

@@ -374,7 +374,7 @@ export function IssueDetailScreen() {
   }, [state]);
 
   useInput((input, key) => {
-    // Ctrl, e não maiúscula: com Caps Lock o `E`/`T` chegava igual ao Shift e disparava por engano (#407).
+    // Ctrl, e não maiúscula: a maiúscula disparava com Caps Lock (#407).
     if (key.ctrl && input === 'o' && state.status === 'loaded') {
       push('export');
       return;

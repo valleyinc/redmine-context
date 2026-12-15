@@ -143,7 +143,7 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    a mostra (#373, `decodeEntitiesOutsideCode`): fence de crases ou tis, `<pre>`/`<code>`, span de
    crases, `@...@` do Textile e bloco indentado de 4 colunas depois de linha em branco, heading,
    linha de fence ou `---` (#404). Código é a união de três leituras: Textile e CommonMark com as
-   quebras do Redmine (CRLF, CR, LS e PS) e CommonMark com as quebras que o bloco mostra (NEL, VT e FF
+   quebras do Redmine (CRLF e CR; LS e PS só no CommonMark) e CommonMark com as quebras que o bloco mostra (NEL, VT e FF
    viram linha). Assim o recuo não esconde um `<pre>` do Textile, e um NEL não fecha uma fence que
    o Redmine mostra aberta. Na dúvida, não decodifica; isso é deliberadamente assimétrico: o recuo
    e a continuação recuada de item de lista ficam literais mesmo no Textile, que os mostra

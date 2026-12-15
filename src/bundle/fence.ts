@@ -246,8 +246,10 @@ const CODE_START = /^ {0,3}(`{3,}|~{3,})|^( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|c
 const INDENTED_AFTER = /^(?:[ \t]*| {0,3}(?:#{1,6}(?:[ \t].*)?|`{3,}.*|~{3,}.*|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}))$/my;
 /** Primeira linha que não continua o bloco indentado: nem recuada em 4 colunas, nem em branco. */
 const INDENTED_CLOSE = /^(?! {0,3}\t| {4}|[ \t]*$)/gm;
-/** CRLF e CR: as quebras que o Redmine vê. LS e PS também, como o `^` com `m` já os via (e sem eles o recuo volta ao `\n` anterior: quadrático). */
-const CR_BREAK = /\r\n?|[\u2028\u2029]/g;
+/** CRLF e CR: as quebras que o Redmine vê (o redcloth3 normaliza as duas; LS e PS ele não quebra). */
+const CR_BREAK = /\r\n?/g;
+/** LS e PS: o `^` com `m` já os vê como quebra; sem trocar, o recuo volta ao `\n` anterior (quadrático). */
+const LINE_SEPARATOR = /[\u2028\u2029]/g;
 /** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
@@ -399,7 +401,8 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * e um relato de XSS com `&lt;script&gt;` não pode chegar como `<script>`. Na descrição e nas notas,
  * que podem ser Textile ou Markdown: código é a UNIÃO das leituras (#404), e errar para "não
  * decodificar" é seguro (a entidade sai crua e a detecção dobrada da fence ainda a pega):
- * - Textile e CommonMark com as quebras do Redmine (CRLF, CR, LS e PS; NEL, VT e FF não quebram linha);
+ * - Textile e CommonMark com as quebras do Redmine (CRLF e CR; o `@…@` do Textile atravessa LS e PS,
+ *   o bloco indentado do CommonMark as trata como quebra; NEL, VT e FF não quebram linha);
  * - CommonMark com as quebras que o bloco vai mostrar ({@link unifyBreaks}: o NEL antes da fence abre a linha dela).
  * Os delimitadores ficam no código:
  * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
@@ -418,9 +421,10 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * @returns O texto com as quebras unificadas, as entidades decodificadas fora de código e o código igual.
  */
 export function decodeEntitiesOutsideCode(raw: string): string {
-  const redmine = raw.replace(CR_BREAK, '\n');
-  const text = unifyBreaks(redmine); // as quebras que sobram trocam 1 por 1: os índices batem
-  const code = unionRanges(unionRanges(codeRanges(redmine, false), codeRanges(redmine, true)), codeRanges(text, true));
+  const textile = raw.replace(CR_BREAK, '\n');
+  const commonMark = textile.replace(LINE_SEPARATOR, '\n');
+  const text = unifyBreaks(commonMark); // as quebras que sobram trocam 1 por 1: os índices batem
+  const code = unionRanges(unionRanges(codeRanges(textile, false), codeRanges(commonMark, true)), codeRanges(text, true));
   const chunks: string[] = [];
   let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
   let cursor = 0; // início do trecho fora de código ainda não decodificado

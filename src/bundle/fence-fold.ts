@@ -24,6 +24,8 @@ const INVISIBLE = /^(?:[\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{C
 /** O que some na dobra: marcas (pós-NFKD), formato, controle (exceto \t\n\r) e ignoráveis. */
 const DROP = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]|(?![\t\n\r])\p{Cc}/gu;
 const HYPHEN = /\p{Pd}/gu;
+/** Trecho de 2+ caracteres que nem a FENCE_TAG nem uma entidade leem: na dobra, vale um caractere (#406). */
+const IRRELEVANT_RUN = /[^<>/\\&#;\w-]{2,}/gu;
 /** Sósias das letras do nome, da barra, de traços e do espaço. PARCIAL: o resto é risco aceito (ADR-006). */
 const LOOKALIKES = new Map<string, string>();
 for (const [ascii, lookalikes] of Object.entries({
@@ -81,10 +83,21 @@ function unmask(value: string): string {
   return out;
 }
 
-/** Dobra de uma unidade: sósias → NFKD → sem DROP → hífens → sósias de novo (a NFKD desmonta U+203E em espaço + marca). */
+/** Um trecho irrelevante vale o seu primeiro caractere visível, ou um espaço se só tem espaço. */
+function firstOf(run: string): string {
+  const visible = run.trim();
+  return visible === '' ? ' ' : String.fromCodePoint(visible.codePointAt(0) ?? 0x20);
+}
+
+/**
+ * Dobra de uma unidade: sósias → NFKD → sem DROP → hífens → sósias de novo (a NFKD desmonta U+203E em
+ * espaço + marca). Cada {@link IRRELEVANT_RUN} da expansão vira um caractere: a tag não o lê por dentro,
+ * e a visão não cresce com a NFKD (U+FDFA vira 18; U+3316, キロメ-トル, vira キ-ト) (#406).
+ */
 export function foldUnit(value: string, raw: boolean): string {
   if (raw && INVISIBLE.test(value)) return ' ';
-  return unmask(unmask(value).normalize('NFKD').replace(DROP, '').replace(HYPHEN, '-'));
+  const folded = unmask(unmask(value).normalize('NFKD').replace(DROP, '').replace(HYPHEN, '-'));
+  return folded.length <= 2 ? folded : folded.replace(IRRELEVANT_RUN, firstOf); // até 2, não vale cortar
 }
 
 /** Copia para `origin`, a partir de `length`, a origem dos caracteres [from, to) de um texto: `at` deles, ou a posição. */

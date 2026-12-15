@@ -51,8 +51,8 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    em `\n`: um `\r` solto viraria uma linha sem `> ` no CommonMark e no `splitlines()`. O
    prefixo `> ` é nosso e entra DEPOIS da neutralização: `fenceSection` recebe `BlockLine`
    (texto puro ou `[prefixo, texto]`), neutraliza os textos unidos uma vez (I4) e recoloca os
-   prefixos; a tag sem `>` (`[^<>]*>?`) atravessaria a quebra e comeria o sinal da linha
-   seguinte. Journal sem nota e sem alteração fica com o placeholder fora, sem bloco vazio.
+   prefixos: no meio do texto, o `>` da citação cortaria a tag partida entre duas linhas, que
+   o leitor da citação vê unida. Journal sem nota e sem alteração fica com o placeholder fora, sem bloco vazio.
    Fora de bloco, nomes de ref e datas inválidas (cabeçalho do journal e Metadados) passam por
    `oneLine` (`flatten` + neutralização): uma linha, sem tag, sem forjar journal nem fence. Riscos
    aceitos: um rótulo da instância que comece com `>` imita uma linha da nota, e o rótulo sai cru
@@ -82,12 +82,13 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    que não estão no mapa (`˂ ᐸ ⟨ 〈 ‹`) passam intactos; o teste os caracteriza. Nenhum leitor os
    trata como `<`, e o próprio `‹` é o glifo que a neutralização usa.
    *Implementação (M7-02, `src/bundle/fence.ts`):* regex efetiva
-   `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>]*>?` sobre visões só de detecção (NFKD sem
+   `<\s*(?:[/\\]\s*)*untrusted-content\b[^<>\n\r\u2028\u2029]*>?` sobre visões só de detecção (NFKD sem
    `\p{M}`, sem Cc/Cf exceto `\t\n\r`, hífens `\p{Pd}` como `-`, mapa de sósias). Sequências ANSI
    têm três leituras (a CSI inteira some, só o introdutor some, nada some) e vale o que qualquer
    uma achar; na leitura crua um controle invisível vira espaço, porque o tokenizer do LLM separa
    nele. Troca dentro de uma CSI troca também o ESC/C1 dela por `␛`.
-   Desvios do texto acima: `>` opcional, `[^<>]`, barras repetidas e `\`, NFKD no lugar de NFKC.
+   Desvios do texto acima: `>` opcional, `[^<>]` sem fim de linha (#406), barras repetidas e `\`,
+   NFKD no lugar de NFKC.
    O texto não muda; a fuga aparece com `‹ ›` no lugar de `< >`. O mapa de sósias é PARCIAL
    (letras do nome, barras, traços e espaço já encontrados). Riscos aceitos: sósia fora do mapa,
    entidade em três níveis (`&amp;amp;lt;`; a de dois níveis é tratada pela M7-05.1, abaixo) e
@@ -106,9 +107,34 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    cobrem as duas ordens. A decodificação da fence é de UM nível em todos os caminhos:
    `&#38;lt;` (a entidade de `&`) vira `&lt;` e para, como `&amp;lt;` (LOW-3 da revisão do #358;
    antes, um caminho decodificava dois níveis). O `＆` (U+FF06) e o `﹠` (U+FE60) viram `&` na
-   NFKD e entram no atalho do texto comum. Risco aceito ([#406](https://github.com/valleyinc/redmine-context/issues/406), L1/L2 da revisão): composições de três etapas, como a
-   entidade de ESC partida por um invisível (`&#2` + ZWSP + `7;[0m`: tirar o invisível, decodificar
-   e ler como terminal), e sósia ou acento colado ao fim do nome; a matriz cobre duas etapas.
+   NFKD e entram no atalho do texto comum. Riscos aceitos, confirmados na
+   [#406](https://github.com/valleyinc/redmine-context/issues/406):
+   - Composições de três etapas (L1/L2 da revisão do #358), como a entidade de ESC partida por um
+     invisível (`&#2` + ZWSP + `7;[0m`: tirar o invisível, decodificar e ler como terminal). Nenhum
+     leitor real faz as três; a matriz cobre duas etapas.
+   - Letra, sósia ou acento colado ao fim do nome (`untrusted-contenté`, `untrusted-contentе` com e
+     cirílico, `untrusted-contentｓ`): é outra palavra, como `untrusted-contents`, que já passa
+     intacto (`LEGIT_TEXTS`). O oráculo e o detector concordam. Entidade de letra (`&#xe9;`) é outra
+     coisa: o terminal mostra o `&`, que acaba o nome, e os dois veem a tag.
+   - O mesmo invisível sumindo no nome e separando depois dele (`<untru&shy;sted-content&shy;x>`).
+     Nenhuma visão única o pega, nem o oráculo: só um leitor que tratasse o mesmo invisível de dois
+     jeitos veria a tag. Literal, o invisível ainda sai visível na fence (#372); como entidade, fica
+     o texto `&shy;`.
+   - O leitor que tira todo controle mas deixa o corpo da CSI (hífen suave no nome e `ESC[0m`
+     depois dele). A `neutralizeFence` sozinha não o pega, mas na fence o controle e o invisível
+     literais saem visíveis (#372), e esse leitor não recebe o que teria de tirar. Uma leitura a
+     mais custava 25% no pior caso de 8 MiB. Por isso a saída da `neutralizeFence` só é segura
+     depois do `visibleControls`, como fazem `fenceSection`, `fenceInline`, `fenceBlock` e
+     `oneLine`; um ponto de chamada novo precisa fazer o mesmo.
+   - VT, FF, NEL e FS/GS/RS depois do nome: a dobra os tira ou a leitura crua os faz espaço, então
+     a tag passa por eles e o `>` de depois também é trocado. Só cosmético; na fence, todo fim de
+     linha já vira `\n` antes da neutralização.
+   Tratados na #406: depois do nome, a tag não atravessa LF, CR, LS e PS, então o `>` de outra
+   linha fica como está. E cada trecho de dois ou mais caracteres que nem a tag nem uma entidade
+   leem, na expansão da NFKD, vale um caractere na visão: U+FDFA (18 caracteres) vira 1, e U+3316
+   (`キロメ-トル`) vira `キ-ト`. Com 16 MiB de U+FDFA hostil, o pico de memória caiu de 2,3 GB para
+   0,8 GB, e o tempo de 4,0 s para 1,4 s. A expansão feita só de caracteres relevantes (`㎯` vira
+   `rad∕s2`, 6 vezes) segue; o teto de tamanho é da #369.
    *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
    como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
    decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda

@@ -13,7 +13,7 @@ import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useListNavigation, type UseListNavigationOptions } from '../../../../src/surfaces/tui/hooks/use-list-navigation.js';
-import { press } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -63,6 +63,14 @@ describe('TUI: useListNavigation', () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toBe('1');
     });
+  });
+
+  it('Ctrl+J e Ctrl+K não movem a seleção: só a letra solta é atalho (#407)', async () => {
+    const { lastFrame, stdin } = render(<ListHarness itemCount={3} />);
+    await press(stdin, CTRL_J_CSI_U);
+    expect(lastFrame()).toBe('0');
+    await press(stdin, ctrl('k'));
+    expect(lastFrame()).toBe('0');
   });
 
   it('seta para cima retrocede a seleção', async () => {

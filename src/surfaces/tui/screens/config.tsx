@@ -74,7 +74,8 @@ export function ConfigScreen() {
     })();
   };
 
-  useInput((input) => {
+  useInput((input, key) => {
+    if (key.ctrl) return; // Ctrl+L chega como "l": sem isto, fazia logout sem confirmação (#407).
     if (logoutState === 'done' || logoutState === 'error') {
       // Qualquer tecla confirma e volta ao início — pilha zerada (resetTo).
       resetTo('welcome');

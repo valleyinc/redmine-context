@@ -37,7 +37,7 @@
  * IRMÃS dentro de um `<Box>` em linha; ver o JSDoc de `../truncate.ts`).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text, useInput, type Key } from 'ink';
 
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
@@ -81,7 +81,7 @@ const LIST_OVERHEAD_ROWS = 9;
 const LIST_MIN_HEIGHT = 5;
 
 const HEADER_TITLE = 'Minhas issues';
-const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Shift+T jobs`; // os 2 espaços iniciais separam da contagem
+const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Ctrl+T jobs`; // os 2 espaços iniciais separam da contagem
 /** Rodapé da home: cada par tecla + verbo é uma unidade; a linha só quebra entre pares (#392). */
 const FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
   [`${glyphs.arrowUp}/${glyphs.arrowDown}`, 'navega,'],
@@ -89,7 +89,7 @@ const FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
   ['Enter', 'abre,'],
   ['/', 'busca,'],
   ['f', 'filtro,'],
-  ['Shift+T', 'jobs,'],
+  ['Ctrl+T', 'jobs,'],
   ['Esc', 'volta.'],
 ];
 /** Rodapé com a busca aberta: o filtro já é explicado na dica acima da lista (#399). */
@@ -310,9 +310,9 @@ export function HomeScreen() {
   filterRef.current = statusFilter;
   const searchItemsRef = useRef<readonly SearchListItem[]>([]);
   searchItemsRef.current = search.state.status === 'loaded' ? search.state.items : [];
-  const handleRetryInput = useCallback((input: string) => {
+  const handleRetryInput = useCallback((input: string, key: Key) => {
     // M2-07 (#30): "r" digitado como texto de busca não deve disparar retry.
-    if (isSearchingRef.current) return;
+    if (isSearchingRef.current || key.ctrl) return;
     if (
       input === 'r' &&
       (statusRef.current === 'error-network' ||
@@ -328,8 +328,8 @@ export function HomeScreen() {
   // "/" abre a busca; "f" abre o seletor de status. Ambos só FORA de campo de
   // texto: com a busca aberta toda letra pertence à query (buscar "workflow"
   // exige digitar "f") — ver ../hooks/use-typing-guard.ts.
-  const handleSearchControlInput = useCallback((input: string) => {
-    if (isPickingStatusRef.current) return;
+  const handleSearchControlInput = useCallback((input: string, key: Key) => {
+    if (isPickingStatusRef.current || key.ctrl) return;
     if (input === '/' && !isTyping()) {
       setIsSearching(true);
       return;
@@ -346,7 +346,7 @@ export function HomeScreen() {
 
   // Navegação do seletor de status.
   const handleStatusPickerInput = useCallback(
-    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean }) => {
+    (input: string, key: Key) => {
       if (!isPickingStatusRef.current) return;
       const total = optionsRef.current.length;
       // A ref avança JUNTO com o estado: sincronizá-la só no render faz o
@@ -358,11 +358,11 @@ export function HomeScreen() {
         statusIndexRef.current = next;
         setStatusIndex(next);
       };
-      if (key.upArrow || input === 'k') {
+      if (key.upArrow || (input === 'k' && !key.ctrl)) {
         move(-1);
         return;
       }
-      if (key.downArrow || input === 'j') {
+      if (key.downArrow || (input === 'j' && !key.ctrl)) {
         move(1);
         return;
       }
@@ -402,11 +402,11 @@ export function HomeScreen() {
   );
   useInput(handleSearchResultsInput);
 
-  // #34 (M2-11): Shift+T abre o painel de jobs da sessão (`./jobs.js`) — só fora
-  // da busca (mesma guarda de "/"/"f" acima: dentro do campo, "T" é texto da
-  // query, não um atalho). Maiúscula: a letra solta disparava por engano (#392).
-  const handleJobsShortcut = useCallback((input: string) => {
-    if (input === 'T' && !isTyping()) {
+  // #34 (M2-11): Ctrl+T abre o painel de jobs da sessão (`./jobs.js`) — só fora
+  // da busca (mesma guarda de "/"/"f" acima) e do seletor de status. Ctrl, e não
+  // maiúscula: com Caps Lock o `T` chegava igual ao Shift e disparava por engano (#392, #407).
+  const handleJobsShortcut = useCallback((input: string, key: Key) => {
+    if (key.ctrl && input === 't' && !isTyping() && !isPickingStatusRef.current) {
       pushRef.current('jobs');
     }
   }, []);

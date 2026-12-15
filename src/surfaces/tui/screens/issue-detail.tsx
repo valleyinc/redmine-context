@@ -28,7 +28,7 @@
  * humanizado (`../format-file-size.js`) e badge de status
  * (`../attachment-status.js`); mesma rolagem, sem bloquear navegação.
  *
- * Shift+E (issue carregada) empilha a tela de exportação (#33, `./export.js`):
+ * Ctrl+O (issue carregada) empilha a tela de exportação (#33, `./export.js`):
  * a issue normalizada é espelhada em `./loaded-issue-context.js` para a
  * exportação REUSAR a issue em memória (ver JSDoc daquele módulo).
  *
@@ -317,8 +317,8 @@ function buildContentRows(
 function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
   const pairs: ShortcutPair[] = [];
   if (showRetry) pairs.push(['r', 'tenta de novo,']);
-  if (showExport) pairs.push(['Shift+E', 'exporta,']);
-  pairs.push(['Shift+T', 'jobs,'], ['b', 'volta.']);
+  if (showExport) pairs.push(['Ctrl+O', 'exporta,']);
+  pairs.push(['Ctrl+T', 'jobs,'], ['b', 'volta.']);
   return pairs;
 }
 
@@ -373,20 +373,22 @@ export function IssueDetailScreen() {
     }
   }, [state]);
 
-  useInput((input) => {
-    if (input === 'b') {
-      pop();
-      return;
-    }
-    if (input === 'E' && state.status === 'loaded') { // maiúscula: a letra solta disparava por engano (#392)
+  useInput((input, key) => {
+    // Ctrl, e não maiúscula: a maiúscula disparava com Caps Lock (#407).
+    if (key.ctrl && input === 'o' && state.status === 'loaded') {
       push('export');
       return;
     }
-    // #34 (M2-11): Shift+T abre o painel de jobs da sessão (`./jobs.js`) — em
+    // #34 (M2-11): Ctrl+T abre o painel de jobs da sessão (`./jobs.js`) — em
     // qualquer estado (loading/erro/loaded), sem restrição, ao contrário de
-    // Shift+E (exportar), que só faz sentido com a issue já carregada.
-    if (input === 'T') {
+    // Ctrl+O (exportar), que só faz sentido com a issue já carregada.
+    if (key.ctrl && input === 't') {
       push('jobs');
+      return;
+    }
+    if (key.ctrl) return;
+    if (input === 'b') {
+      pop();
       return;
     }
     if (input === 'r' && canRetry) {

@@ -301,12 +301,13 @@ de texto completa — mesma credencial e mesmo core da CLI/MCP:
 | Home | pós-login | suas issues com estados, seleção e retry |
 | Busca | `/` na Home | full-text + filtro de status (`f` com a busca fechada) |
 | Detalhe | `Enter` numa issue | metadados, descrição/journals roláveis, anexos |
-| Exportação | `Shift+E` no Detalhe | grava o bundle MD/JSON (destino com `~`) |
-| Jobs | `Shift+T` na Home ou no Detalhe | operações da sessão |
+| Exportação | `Ctrl+O` no Detalhe | grava o bundle MD/JSON (destino com `~`) |
+| Jobs | `Ctrl+T` na Home ou no Detalhe | operações da sessão |
 | Doctor / Config | `d` / `c` no Início | status do ambiente · logout |
 | Aparência | `a` no Início | escolher a **paleta de cores** (preview ao vivo) |
 
 Atalhos globais: `Esc` volta · `q` sai · `Ctrl+C` duas vezes sai · `?` atalhos.
+`Ctrl+O` (exportar) e `Ctrl+T` (jobs) dependem da configuração padrão do terminal: quem remapear essas teclas no emulador, ou acrescentá-las a `terminal.integrated.commandsToSkipShell` no VS Code, perde o atalho. `Ctrl+E` não é usado porque o terminal integrado do VS Code no Windows e no Linux o captura.
 Sessão expirada (401) reabre o login e retoma a operação automaticamente.
 Em `NO_COLOR`, `CI=true` ou saída não-TTY, a TUI cede lugar ao modo texto puro.
 

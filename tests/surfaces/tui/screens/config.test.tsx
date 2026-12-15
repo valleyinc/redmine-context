@@ -22,7 +22,7 @@ import * as core from '../../../../src/index.js';
 import { ConfigScreen } from '../../../../src/surfaces/tui/screens/config.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press, pressUntil } from '../helpers/keys.js';
+import { ctrl, press, pressUntil } from '../helpers/keys.js';
 import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 /** Segredo canário: se aparecer em qualquer frame, o teste falha (vazamento). */
@@ -98,6 +98,20 @@ describe('TUI: tela config', () => {
     await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
     expect(deleteMock).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+L não faz logout e Ctrl+B não volta: o Ink entrega a letra com key.ctrl (#407)', async () => {
+    const nav = navMock();
+    vi.stubEnv('REDMINE_URL', 'https://redmine.example');
+    vi.mocked(core.describeCredentialSource).mockResolvedValue('keyring');
+    const { lastFrame, stdin } = renderConfig(nav);
+    await vi.waitFor(() => {
+      expect(lastFrame()).toContain('https://redmine.example');
+    });
+    await press(stdin, ctrl('l'));
+    await press(stdin, ctrl('b'));
+    expect(deleteMock).not.toHaveBeenCalled();
+    expect(nav.pop).not.toHaveBeenCalled();
   });
 
   it('"l" remove a credencial da cascata inteira (keychain + arquivo)', async () => {

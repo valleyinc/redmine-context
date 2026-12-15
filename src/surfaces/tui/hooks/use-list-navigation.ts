@@ -10,6 +10,9 @@
  * Esc (voltar) e Ctrl+C (sair) NÃO são tratados aqui — são atalhos globais
  * do roteador (`../app.tsx`, `use-exit-guard.ts`), fora do escopo de uma
  * lista específica.
+ *
+ * `j`/`k` ignoram Ctrl: o Ink entrega Ctrl+letra com o mesmo `input` da letra
+ * solta, e toda tela da TUI segue a mesma regra (#407).
  */
 import { useInput } from 'ink';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
@@ -92,7 +95,7 @@ export function useListNavigation(
         return;
       }
 
-      if (key.upArrow || (input === 'k' && !key.ctrl)) { // Ctrl+letra chega com o input da letra solta (#407).
+      if (key.upArrow || (input === 'k' && !key.ctrl)) {
         setSelectedIndex((current) => (current - 1 + itemCount) % itemCount);
         return;
       }

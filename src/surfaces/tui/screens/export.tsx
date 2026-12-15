@@ -192,7 +192,7 @@ export function ExportScreen() {
       setField(otherField);
       return;
     }
-    if (key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
+    if (key.ctrl) return;
     // "b" não interrompe uma exportação em andamento — evita voltar no meio
     // de uma gravação em disco — nem dispara enquanto o campo "Destino" está
     // capturando teclado: o Ink entrega a tecla aos dois handlers, então um

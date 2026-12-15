@@ -86,7 +86,7 @@ export function ScrollView({ lines, height, isActive = true }: ScrollViewProps) 
         setOffset((current) => clampOffset(current - textRows, maxOffset));
         return;
       }
-      if (key.downArrow || (input === 'j' && !key.ctrl)) { // Ctrl+letra chega com o input da letra solta (#407).
+      if (key.downArrow || (input === 'j' && !key.ctrl)) {
         setOffset((current) => clampOffset(current + 1, maxOffset));
         return;
       }

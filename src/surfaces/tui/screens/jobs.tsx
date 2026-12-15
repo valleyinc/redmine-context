@@ -115,7 +115,7 @@ export function JobsScreen() {
       }
       return;
     }
-    if (key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
+    if (key.ctrl) return;
     if (input === 'b') {
       popRef.current();
     }

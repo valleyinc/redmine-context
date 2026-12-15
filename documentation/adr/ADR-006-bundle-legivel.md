@@ -141,11 +141,13 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida
    por janela. Na descrição e nas notas, a entidade dentro de código fica literal, como o Redmine
    a mostra (#373, `decodeEntitiesOutsideCode`): fence de crases ou tis, `<pre>`/`<code>`, span de
-   crases e `@...@` do Textile, com as regras dos dois formatos (na dúvida, não decodifica); fence
-   ou tag sem fechamento vai até o fim do valor, e a varredura é linear. Exceção deliberada: a
-   fuga `&lt;/untrusted-content&gt;` dentro do código sai neutralizada (`‹/untrusted-content›`).
-   Riscos aceitos: bloco indentado de 4 espaços, `bc.`/`pre.` do Textile e fence depois de NEL
-   ainda decodificam (#404). O controle,
+   crases, `@...@` do Textile e bloco indentado de 4 colunas depois de linha em branco (#404), com
+   as regras dos dois formatos (na dúvida, não decodifica: a continuação recuada de item de lista
+   também fica literal); fence ou tag sem fechamento vai até o fim do valor, a varredura roda sobre
+   as quebras unificadas que o bloco vê (NEL, LS, CR sozinho) e é linear. `bc.`/`pre.` não são
+   código: o redcloth3 do Redmine não tem esses blocos e mostra `bc. &lt;x&gt;` como `bc. <x>`.
+   Exceção deliberada: a fuga `&lt;/untrusted-content&gt;` dentro do código sai neutralizada
+   (`‹/untrusted-content›`). O controle,
    o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são tratados à parte (#372, abaixo).
    *Controle e formato crus no MD (#372, `visibleControls`):* o que chega cru da API, do anexo
    `.txt` ou do `unescapeXml` do OOXML não sai cru no Markdown, nem dentro do bloco nem fora dele

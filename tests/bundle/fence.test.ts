@@ -465,6 +465,7 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['recuo depois de - - -', 'a\n - - -\n    &lt;x&gt;\n&amp;', 'a\n - - -\n    &lt;x&gt;\n&'],
     ['fence logo depois do bloco', '    &lt;\n```\n&lt;\n```\n&amp;', '    &lt;\n```\n&lt;\n```\n&'],
     ['bloco até o fim, com linhas em branco no fim', 'a &amp;\n\n    &lt;x&gt;\n\n  \n', 'a &\n\n    &lt;x&gt;\n\n  \n'],
+    ['crases que abrem no bloco indentado e fecham fora: span na leitura sem recuo', 'a\n\n    ```\n&lt;y&gt;\n```', 'a\n\n    ```\n&lt;y&gt;\n```'],
     ['recuo recusado não engole a crase da linha', 'a\n    `&lt;` &amp;\n\t`&lt;`', 'a\n    `&lt;` &\n\t`&lt;`'],
   ])('%s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
@@ -474,7 +475,7 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['NEL antes da fence', 'a\u0085~~~\n&lt;x&gt;\n~~~\n&amp;', 'a\n~~~\n&lt;x&gt;\n~~~\n&amp;'], // para o Redmine, o 2º ~~~ abre
     ['LS e PS em volta da fence', 'a ``` &lt; ``` &amp;', 'a\n```\n&lt;\n```\n&'],
     ['CR sozinho', 'a\r```\r&lt;\r```\r&amp;', 'a\n```\n&lt;\n```\n&'],
-    ['VT e FF', 'a\u000B```\u000C&lt;\n```\n&amp;', 'a\n```\n&lt;\n```\n&amp;'], // para o Redmine, o 2º ``` abre
+    ['VT e FF', 'a\u000B~~~\u000C&lt;\n~~~\n&amp;', 'a\n~~~\n&lt;\n~~~\n&amp;'], // para o Redmine, o 2º ~~~ abre
     ['NEL abrindo a linha em branco do bloco indentado', 'a\u0085\u0085    &lt;x&gt;', 'a\n\n    &lt;x&gt;'],
   ])('%s: a varredura vê as quebras que o bloco vê', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
@@ -497,7 +498,6 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['recuo de 3', 'a\n\n   &lt;b&gt;', 'a\n\n   <b>'],
     ['linha só de espaço depois da linha em branco', 'a\n\n      \n&lt;b&gt;', 'a\n\n      \n<b>'],
     ['tab sem linha em branco antes', 'a\n\t&lt;x&gt;', 'a\n\t<x>'],
-    ['fence que abre no bloco indentado e fecha fora (o recuo ganha)', 'a\n\n    ```\n&lt;y&gt;\n```', 'a\n\n    ```\n<y>\n```'],
     ['bc. do Textile: o Redmine não tem o bloco e mostra decodificado', 'bc. &lt;script&gt;', 'bc. <script>'],
     ['pre. do Textile', 'pre. &lt;x&gt;', 'pre. <x>'],
     ['bc.. do Textile', 'bc.. &lt;a&gt;\n\n&lt;b&gt;', 'bc.. <a>\n\n<b>'],
@@ -513,10 +513,12 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['linha longa de espaço antes do recuo', `${' '.repeat(1 << 20)}\n    x`],
     ['texto e recuo alternados', 'a\n    x\n'.repeat(1 << 17)],
     ['heading e recuo alternados', '# h\n    x\n'.repeat(1 << 16)],
+    ['LS, recuo e texto alternados', '\u2028\u2028    x\u2028y'.repeat(1 << 17)],
+    ['PS e recuo recusado', `a\u2029${'    x\u2029'.repeat(1 << 17)}`],
     ['<pre> fechado em cada linha de bloco indentado', '\n    <pre> </pre>\n'.repeat(1 << 16)],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
     const start = performance.now();
-    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw.replace(/[\u2028\u2029]/g, '\n'));
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
   });
 

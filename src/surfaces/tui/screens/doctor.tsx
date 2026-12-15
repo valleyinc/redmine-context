@@ -145,7 +145,8 @@ export function DoctorScreen() {
   const theme: Theme = useTheme();
   const status = useDoctorStatus();
 
-  useInput((input) => {
+  useInput((input, key) => {
+    if (key.ctrl) return;
     if (input === 'b') {
       pop();
     }

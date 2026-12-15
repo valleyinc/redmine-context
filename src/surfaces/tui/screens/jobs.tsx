@@ -1,6 +1,6 @@
 /**
  * Painel de jobs da sessão (#34/M2-11) — empilhado a partir da home
- * (`./home.tsx`) ou do detalhe (`./issue-detail.tsx`) com Shift+T
+ * (`./home.tsx`) ou do detalhe (`./issue-detail.tsx`) com Ctrl+T
  * ("tarefas"), disponível em qualquer estado das duas telas.
  *
  * Lista as operações registradas em `../job-registry.tsx` (ver o JSDoc
@@ -108,15 +108,16 @@ export function JobsScreen() {
   selectedIndexRef.current = selectedIndex;
 
   useInput((input, key) => {
-    if (input === 'b') {
-      popRef.current();
-      return;
-    }
     if (key.ctrl && input === 'c') {
       const selectedJob = jobsRef.current[selectedIndexRef.current];
       if (selectedJob?.cancelable === true) {
         selectedJob.onCancel?.();
       }
+      return;
+    }
+    if (key.ctrl) return;
+    if (input === 'b') {
+      popRef.current();
     }
   });
 

@@ -25,7 +25,7 @@ import {
   ThemeProvider,
   type ThemeController,
 } from '../../../../src/surfaces/tui/theme.js';
-import { pressUntil } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, ctrl, press, pressUntil } from '../helpers/keys.js';
 
 const ESC = '';
 const ARROW_DOWN = `${ESC}[B`;
@@ -78,6 +78,19 @@ describe('AppearanceScreen (#190)', () => {
     // Preview aplica a paleta seguinte, sem chamar select (não persiste).
     expect(controller.preview).toHaveBeenCalledWith(PALETTES[1]!.id);
     expect(controller.select).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Ctrl+K', ctrl('k')],
+    ['Ctrl+J', CTRL_J_CSI_U],
+  ])('%s não muda a paleta destacada (#407)', async (_name, keys) => {
+    const controller = makeController();
+    const { stdin } = render(<Harness controller={controller} />);
+    // A seta prova que o handler já está assinado antes do Ctrl+letra.
+    await pressUntil(stdin, ARROW_DOWN, () => expect(controller.preview).toHaveBeenCalled());
+    const previews = vi.mocked(controller.preview).mock.calls.length;
+    await press(stdin, keys);
+    expect(controller.preview).toHaveBeenCalledTimes(previews);
   });
 
   it('Enter salva (select) a paleta destacada e volta (pop)', async () => {

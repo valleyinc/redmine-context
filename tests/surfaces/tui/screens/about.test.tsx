@@ -1,6 +1,6 @@
 /**
- * Testes da tela de atalhos (`?`): a lista ensina as teclas que a TUI aceita hoje (#392: exportar
- * e jobs pedem Shift+E e Shift+T; a letra solta não faz mais nada).
+ * Testes da tela de atalhos (`?`): a lista ensina as teclas que a TUI aceita hoje (#407: exportar
+ * e jobs pedem Ctrl+O e Ctrl+T; a letra solta, minúscula ou maiúscula, não faz mais nada).
  *
  * #399: as teclas ficam numa coluna de 9 e a continuação de uma descrição longa
  * recua até a coluna da descrição.
@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { AboutScreen } from '../../../../src/surfaces/tui/screens/about.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
+import { ctrl, press } from '../helpers/keys.js';
 import { renderAtWidth, stripAnsi } from '../render-at-width.js';
 
 function navMock(): NavigationValue {
@@ -27,7 +28,7 @@ function navMock(): NavigationValue {
 }
 
 describe('TUI: AboutScreen', () => {
-  it('lista Shift+E e Shift+T, sem o e/t soltos (#392)', () => {
+  it('lista Ctrl+O e Ctrl+T, sem Shift nem o e/t soltos (#392, #407)', () => {
     const { lastFrame } = render(
       <ThemeProvider>
         <NavigationProvider value={navMock()}>
@@ -36,14 +37,15 @@ describe('TUI: AboutScreen', () => {
       </ThemeProvider>,
     );
     const frame = lastFrame() ?? '';
-    expect(frame).toContain('Shift+E');
-    expect(frame).toContain('Shift+T');
+    expect(frame).toContain('Ctrl+O');
+    expect(frame).toContain('Ctrl+T');
+    expect(frame).not.toContain('Shift');
     expect(frame).not.toMatch(/^\s*t\s+abre o painel de jobs/m);
   });
 });
 
 describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
-  const KEYS = ['?', 'd', 'c', 'a', 'Shift+E', 'Shift+T', 'b / Esc', 'q'];
+  const KEYS = ['?', 'd', 'c', 'a', 'Ctrl+O', 'Ctrl+T', 'b / Esc', 'q'];
   const DESCRIPTION_COLUMN = 10; // paddingX 1 + coluna de tecla 9
 
   function renderAbout(width: number) {
@@ -70,14 +72,14 @@ describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
       expect(line![DESCRIPTION_COLUMN - 1]).toBe(' ');
       expect(line![DESCRIPTION_COLUMN]).toMatch(/\S/);
     }
-    expect(rendered).toContain(' Shift+T  abre o painel de jobs (na home e no detalhe)');
+    expect(rendered).toContain(' Ctrl+T   abre o painel de jobs (na home e no detalhe)');
     cleanup();
   });
 
   it('50 colunas: a continuação recua até a coluna da descrição', () => {
     const { lastFrame, cleanup } = renderAbout(50);
     const rendered = rows(lastFrame());
-    const start = rendered.findIndex((row) => row.startsWith(' Shift+T '));
+    const start = rendered.findIndex((row) => row.startsWith(' Ctrl+T '));
     expect(start).toBeGreaterThan(0);
     expect(rendered[start + 1]).toMatch(new RegExp(`^ {${DESCRIPTION_COLUMN}}\\S`));
     for (const row of rendered) expect(row.length).toBeLessThanOrEqual(50);
@@ -95,6 +97,21 @@ describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
       cleanup();
     },
   );
+
+  it('"b" volta e Ctrl+B não (#407)', async () => {
+    const nav = navMock();
+    const { stdin } = render(
+      <ThemeProvider>
+        <NavigationProvider value={nav}>
+          <AboutScreen />
+        </NavigationProvider>
+      </ThemeProvider>,
+    );
+    await press(stdin, ctrl('b'));
+    expect(nav.pop).not.toHaveBeenCalled();
+    await press(stdin, 'b');
+    expect(nav.pop).toHaveBeenCalledOnce();
+  });
 
   it('rodapé "b volta."', () => {
     const { lastFrame, cleanup } = renderAbout(60);

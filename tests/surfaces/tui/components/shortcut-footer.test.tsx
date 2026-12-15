@@ -69,14 +69,14 @@ describe('TUI: ShortcutFooter', () => {
 describe('TUI: shortcutFooterRows', () => {
   const DETAIL_PAIRS = [
     ['r', 'tenta de novo,'],
-    ['Shift+E', 'exporta,'],
-    ['Shift+T', 'jobs,'],
+    ['Ctrl+O', 'exporta,'],
+    ['Ctrl+T', 'jobs,'],
     ['b', 'volta.'],
-  ] as const; // 56 colunas numa linha
+  ] as const; // 54 colunas numa linha
 
   it('conta as linhas que o rodapé ocupa na largura dada', () => {
-    expect(shortcutFooterRows(DETAIL_PAIRS, 56)).toBe(1);
-    expect(shortcutFooterRows(DETAIL_PAIRS, 55)).toBe(2);
+    expect(shortcutFooterRows(DETAIL_PAIRS, 54)).toBe(1);
+    expect(shortcutFooterRows(DETAIL_PAIRS, 53)).toBe(2);
     expect(shortcutFooterRows(DETAIL_PAIRS, 46)).toBe(2);
     expect(shortcutFooterRows(DETAIL_PAIRS, 20)).toBe(4);
   });

@@ -12,7 +12,8 @@
  * teste falha (#350). Esperar o frame não basta — ele sai antes dos efeitos.
  *
  * Portas: {@link press} (sequências de teclado), {@link typeText} (campo de
- * texto) e {@link pressUntil} (commit vindo de promise).
+ * texto), {@link pressUntil} (commit vindo de promise) e {@link ctrl} (byte de
+ * Ctrl+letra).
  */
 import { act } from 'react';
 import { expect, vi } from 'vitest';
@@ -23,6 +24,25 @@ import { isTyping } from '../../../../src/surfaces/tui/hooks/use-typing-guard.js
 export interface KeyboardStdin {
   write(data: string): void;
 }
+
+/**
+ * Byte que o terminal manda para Ctrl+`letter` (Ctrl+O é 0x0f), o mesmo que o Ink
+ * decodifica em `key.ctrl` com `input === letter`. Caps Lock não muda o byte.
+ *
+ * @param letter - Letra minúscula de `a` a `z`.
+ * @returns O caractere de controle.
+ * @example
+ * await press(stdin, ctrl('o'));
+ */
+export function ctrl(letter: string): string {
+  return String.fromCharCode(letter.charCodeAt(0) - 96);
+}
+
+/**
+ * Ctrl+J no protocolo de teclado CSI-u (kitty, WezTerm, foot): `j` com `key.ctrl`.
+ * O byte clássico de Ctrl+J é o LF, que o Ink lê como Enter, então {@link ctrl} não serve.
+ */
+export const CTRL_J_CSI_U = '\u001B[106;5u';
 
 /**
  * Escreve `keys` e espera o React assentar: render e efeitos pós-commit

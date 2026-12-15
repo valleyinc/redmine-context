@@ -40,7 +40,7 @@ import { NavigationProvider, type NavigationValue } from '../../../../src/surfac
 import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home-selection.js';
 import { HomeScreen } from '../../../../src/surfaces/tui/screens/home.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press, typeText } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, ctrl, press, typeText } from '../helpers/keys.js';
 import { HOSTILE_FILENAME, HOSTILE_REASON } from '../../../fixtures/hostile-server-text.js';
 
 /** Enter (retorno de carro). */
@@ -147,6 +147,22 @@ describe('TUI: HomeScreen — erro de rede', () => {
     const { stdin } = renderHome();
     await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('Ctrl+T abre os jobs também no erro de rede (#407)', async () => {
+    mockState({ status: 'error-network', message: 'network unreachable' });
+    const nav = navMock();
+    const { stdin } = renderHome(nav);
+    await press(stdin, ctrl('t'));
+    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith('jobs'));
+  });
+
+  it('Ctrl+R não tenta de novo: só a letra solta é atalho (#407)', async () => {
+    const retry = vi.fn();
+    mockState({ status: 'error-network', message: 'network unreachable' }, retry);
+    const { stdin } = renderHome();
+    await press(stdin, ctrl('r'));
+    expect(retry).not.toHaveBeenCalled();
   });
 });
 
@@ -349,6 +365,47 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     );
   });
 
+  it('Ctrl+F não abre o seletor de status (#407)', async () => {
+    mockState({ status: 'loaded', issues: ISSUES });
+    mockSearchState();
+    const { lastFrame, stdin } = renderHome();
+    await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
+
+    await press(stdin, ctrl('f'));
+    expect(lastFrame()).not.toContain('Filtrar por status');
+  });
+
+  it.each([
+    ['Ctrl+K', ctrl('k')],
+    ['Ctrl+J', CTRL_J_CSI_U],
+  ])('%s no seletor não move o cursor: o Enter mantém "Abertas" (#407)', async (_name, keys) => {
+    mockState({ status: 'loaded', issues: ISSUES });
+    mockSearchState();
+    const { lastFrame, stdin } = renderHome();
+    await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
+
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    await press(stdin, keys);
+    await press(stdin, ENTER);
+
+    await vi.waitFor(() => expect(lastFrame()).not.toContain('Filtrar por status'));
+    expect(lastFrame()).toContain('[Abertas]');
+  });
+
+  it('Ctrl+T com o seletor de status aberto não abre os jobs', async () => {
+    mockState({ status: 'loaded', issues: ISSUES });
+    mockSearchState();
+    const nav = navMock();
+    const { lastFrame, stdin } = renderHome(nav);
+    await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
+
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    await press(stdin, ctrl('t'));
+    expect(nav.push).not.toHaveBeenCalledWith('jobs');
+  });
+
   // Regressão: o Ink entrega a tecla a TODOS os handlers, então o Enter que
   // aplica o filtro abria também a issue selecionada por baixo.
   it('Enter no seletor NÃO abre a issue selecionada', async () => {
@@ -544,22 +601,39 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
 });
 
 describe('TUI: HomeScreen — painel de jobs (#34)', () => {
-  it('Shift+T empilha "jobs" com a busca fechada', async () => {
+  it('Ctrl+T empilha "jobs" com a busca fechada (#407)', async () => {
     mockState({ status: 'loaded', issues: [] });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    await press(stdin, 'T');
+    await press(stdin, ctrl('t'));
     await vi.waitFor(() => {
       expect(nav.push).toHaveBeenCalledWith('jobs');
     });
   });
 
-  it('"t" minúsculo com a busca fechada não abre os jobs (#392)', async () => {
+  it.each(['t', 'T'])('"%s" sozinho não abre os jobs: com Caps Lock o T chega maiúsculo (#392, #407)', async (key) => {
     mockState({ status: 'loaded', issues: [] });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    await press(stdin, 't');
+    await press(stdin, key);
     expect(nav.push).not.toHaveBeenCalledWith('jobs');
+  });
+
+  it('Ctrl+T com a busca aberta não abre os jobs nem vira texto da query (#407)', async () => {
+    mockState({ status: 'loaded', issues: [] });
+    const spy = mockSearchState();
+    const nav = navMock();
+    const { lastFrame, stdin } = renderHome(nav);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
+
+    await typeText(stdin, ctrl('t'));
+    expect(nav.push).not.toHaveBeenCalledWith('jobs');
+    // A letra seguinte começa a query: o Ctrl+T não deixou um "t" antes dela.
+    await press(stdin, 'a');
+    await vi.waitFor(() => {
+      expect(spy).toHaveBeenLastCalledWith('a', 'open');
+    });
   });
 
   it('"T" digitado dentro da busca aberta vira texto da query, não navega', async () => {

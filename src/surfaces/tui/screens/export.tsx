@@ -1,6 +1,6 @@
 /**
  * Tela de exportação do bundle (#33) — aberta a partir do detalhe da issue
- * (Shift+E, ver `./issue-detail.tsx`), SOMENTE quando a issue já terminou de
+ * (Ctrl+O, ver `./issue-detail.tsx`), SOMENTE quando a issue já terminou de
  * carregar (`state.status === 'loaded'` naquela tela).
  *
  * Reusa a issue já normalizada em memória via `./loaded-issue-context.js`
@@ -187,11 +187,12 @@ export function ExportScreen() {
   const resetRef = useRef(reset);
   resetRef.current = reset;
 
-  const handleControlInput = useCallback((input: string, key: { tab: boolean }) => {
+  const handleControlInput = useCallback((input: string, key: { tab: boolean; ctrl: boolean }) => {
     if (key.tab && stateStatusRef.current === 'idle') {
       setField(otherField);
       return;
     }
+    if (key.ctrl) return;
     // "b" não interrompe uma exportação em andamento — evita voltar no meio
     // de uma gravação em disco — nem dispara enquanto o campo "Destino" está
     // capturando teclado: o Ink entrega a tecla aos dois handlers, então um

@@ -16,7 +16,7 @@ import { TOOL_NAME, TOOL_VERSION } from '../../../src/index.js';
 import { App, borderStyleFor } from '../../../src/surfaces/tui/app.js';
 import { SCREENS } from '../../../src/surfaces/tui/screen.js';
 import { symbols } from '../../../src/surfaces/tui/symbols.js';
-import { press } from './helpers/keys.js';
+import { ctrl, press } from './helpers/keys.js';
 
 // Reason (M2-12, #35): telas novas (doctor/config) mantêm um `setInterval`
 // (checagem de conectividade) ou promises pendentes entre testes; sem
@@ -79,6 +79,15 @@ describe('TUI: roteador de telas', () => {
   it('atalho global "q" encerra a TUI em qualquer tela', async () => {
     const { stdin } = render(<App />);
     await expect(press(stdin, 'q')).resolves.toBeUndefined();
+  });
+
+  it('Ctrl+Q não encerra: a TUI segue respondendo (#407)', async () => {
+    const { lastFrame, stdin } = render(<App />);
+    await press(stdin, ctrl('q'));
+    await press(stdin, '?');
+    await vi.waitFor(() => {
+      expect(lastFrame()).toContain('Atalhos');
+    });
   });
 });
 

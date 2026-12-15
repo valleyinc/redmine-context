@@ -60,7 +60,7 @@ const WIDTHS = [60, 80, 100] as const;
 const HEIGHT = 24;
 const ARROW_DOWN = `${String.fromCharCode(0x1b)}[B`;
 const LONG_STATUS = 'Aguardando validação do cliente';
-const HINTS = '/ busca · f filtro · Shift+T jobs';
+const HINTS = '/ busca · f filtro · Ctrl+T jobs';
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Todas' },
@@ -148,7 +148,7 @@ describe('#392 — cabeçalho da home', () => {
   it.each(WIDTHS)('%i colunas: título e contagem inteiros numa linha; dicas inteiras ou ausentes', (width) => {
     const { lastFrame, cleanup } = renderHome(width);
     const header = headerLine(lastFrame());
-    expect(header).toMatch(/^Minhas issues \[Abertas\] · 12 issues( {2}\/ busca · f filtro · Shift\+T jobs)?$/);
+    expect(header).toMatch(/^Minhas issues \[Abertas\] · 12 issues( {2}\/ busca · f filtro · Ctrl\+T jobs)?$/);
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
@@ -197,13 +197,13 @@ describe('#392 — cabeçalho da home', () => {
     cleanup();
   });
 
-  it('o rodapé lista o f filtro antes do Shift+T jobs', () => {
+  it('o rodapé lista o f filtro antes do Ctrl+T jobs', () => {
     const { lastFrame, cleanup } = renderHome(100);
-    expect(flat(lastFrame())).toContain('/ busca, f filtro, Shift+T jobs, Esc volta.');
+    expect(flat(lastFrame())).toContain('/ busca, f filtro, Ctrl+T jobs, Esc volta.');
     cleanup();
   });
 
-  it.each([50, 60, 80, 100])(
+  it.each([40, 50, 60, 80, 100])(
     '%i colunas: o rodapé só quebra entre atalhos, sem tecla longe do verbo nem linha começando em espaço',
     (width) => {
       const { lastFrame, cleanup } = renderHome(width);
@@ -211,7 +211,7 @@ describe('#392 — cabeçalho da home', () => {
       const start = rendered.findIndex((line) => line.includes('navega,'));
       const footer = rendered.slice(start).filter((line) => line.trim() !== '');
       expect(footer.at(-1)).toContain('Esc volta.');
-      for (const pair of ['↑/↓ navega,', '←/→ página,', 'Enter abre,', '/ busca,', 'f filtro,', 'Shift+T jobs,', 'Esc volta.']) {
+      for (const pair of ['↑/↓ navega,', '←/→ página,', 'Enter abre,', '/ busca,', 'f filtro,', 'Ctrl+T jobs,', 'Esc volta.']) {
         expect(footer.some((line) => line.includes(pair))).toBe(true);
       }
       for (const line of footer) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
@@ -369,38 +369,51 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
 
   it.each(WIDTHS)('%i colunas: rodapé carregado sem "Pressione"', (width) => {
     const { lastFrame, cleanup } = renderDetail(width);
-    expect(flat(lastFrame())).toContain('Shift+E exporta, Shift+T jobs, b volta.');
+    expect(flat(lastFrame())).toContain('Ctrl+O exporta, Ctrl+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('Pressione');
     cleanup();
   });
 
   it('rodapé com erro oferece o r sem repetir verbo', () => {
     const { lastFrame, cleanup } = renderDetail(60, { status: 'error-network', message: 'falhou' });
-    expect(flat(lastFrame())).toContain('r tenta de novo, Shift+T jobs, b volta.');
+    expect(flat(lastFrame())).toContain('r tenta de novo, Ctrl+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('Pressione');
     cleanup();
   });
 
-  it('rodapé carregando mostra só Shift+T e b', () => {
+  it('rodapé carregando mostra só Ctrl+T e b', () => {
     const { lastFrame, cleanup } = renderDetail(60, { status: 'loading' });
-    expect(flat(lastFrame())).toContain('Shift+T jobs, b volta.');
+    expect(flat(lastFrame())).toContain('Ctrl+T jobs, b volta.');
     expect(flat(lastFrame())).not.toContain('exporta');
     cleanup();
   });
 
-  it.each([40, 50])('#399: %i colunas: rodapé quebrado sai da viewport, o frame não passa da altura', (width) => {
+  // 38: o harness não tem a moldura da aplicação, então 38 aqui são os 36 úteis de um terminal de 40, onde o rodapé quebra (#407).
+  it.each([38, 50])('#399: %i colunas: rodapé quebrado sai da viewport, o frame não passa da altura', (width) => {
     const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n'); // a viewport rola
     const state: IssueDetailState = { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} };
     const { lastFrame, cleanup } = renderDetail(width, state);
-    expect(flat(lastFrame())).toContain('Shift+E exporta, Shift+T jobs, b volta.');
+    expect(flat(lastFrame())).toContain('Ctrl+O exporta, Ctrl+T jobs, b volta.');
     expect(lines(lastFrame())).toHaveLength(HEIGHT - 3); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3: texto, borda e margem)
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
 
+  it.each([40, 60, 100])('#407: terminal de %i colunas: rodapé carregado só quebra entre pares, sem linha começando em espaço', (width) => {
+    const { lastFrame, cleanup } = renderDetail(width - 2); // o harness não tem a moldura da aplicação (2 colunas)
+    const rendered = lines(lastFrame());
+    const footer = rendered.slice(rendered.findIndex((line) => line.includes('exporta,'))).filter((line) => line.trim() !== '');
+    expect(footer.at(-1)).toContain('b volta.');
+    for (const pair of ['Ctrl+O exporta,', 'Ctrl+T jobs,', 'b volta.']) {
+      expect(footer.some((line) => line.includes(pair))).toBe(true);
+    }
+    for (const line of footer) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
+    cleanup();
+  });
+
   it('#399: 40 colunas: rodapé de erro quebrado cabe na altura', () => {
     const { lastFrame, cleanup } = renderDetail(40, { status: 'error-network', message: 'falhou' });
-    expect(flat(lastFrame())).toContain('r tenta de novo, Shift+T jobs, b volta.');
+    expect(flat(lastFrame())).toContain('r tenta de novo, Ctrl+T jobs, b volta.');
     expectInsideTerminal(lastFrame(), 40, HEIGHT - 3);
     cleanup();
   });

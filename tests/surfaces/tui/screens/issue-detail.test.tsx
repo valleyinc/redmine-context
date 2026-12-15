@@ -40,7 +40,7 @@ import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home
 import { IssueDetailScreen } from '../../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider, useLoadedIssue } from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press } from '../helpers/keys.js';
+import { ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -217,27 +217,27 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
 });
 
 describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
-  it('Shift+E empilha a tela de exportação quando a issue está carregada', async () => {
+  it('Ctrl+O empilha a tela de exportação quando a issue está carregada (#407)', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 'E');
+    await press(stdin, ctrl('o'));
     expect(nav.push).toHaveBeenCalledWith('export');
   });
 
-  it('"e" minúsculo não exporta: a tecla solta disparava por engano (#392)', async () => {
+  it.each(['e', 'E', 'o', 'O'])('"%s" sozinho não exporta: com Caps Lock a maiúscula chega igual ao Shift (#392, #407)', async (key) => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 'e');
+    await press(stdin, key);
     expect(nav.push).not.toHaveBeenCalled();
   });
 
-  it('Shift+E não faz nada enquanto a issue ainda carrega', async () => {
+  it('Ctrl+O não faz nada enquanto a issue ainda carrega', async () => {
     const nav = navMock();
     mockState({ status: 'loading' });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 'E');
+    await press(stdin, ctrl('o'));
     expect(nav.push).not.toHaveBeenCalled();
   });
 
@@ -269,27 +269,27 @@ describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
 });
 
 describe('TUI: IssueDetailScreen — painel de jobs (#34)', () => {
-  it('Shift+T empilha "jobs" com a issue carregada', async () => {
+  it('Ctrl+T empilha "jobs" com a issue carregada (#407)', async () => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 'T');
+    await press(stdin, ctrl('t'));
     expect(nav.push).toHaveBeenCalledWith('jobs');
   });
 
-  it('"t" minúsculo não abre os jobs (#392)', async () => {
+  it.each(['t', 'T'])('"%s" sozinho não abre os jobs: com Caps Lock o T chega maiúsculo (#392, #407)', async (key) => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 't');
+    await press(stdin, key);
     expect(nav.push).not.toHaveBeenCalled();
   });
 
-  it('Shift+T empilha "jobs" mesmo enquanto a issue ainda carrega (sem a restrição de Shift+E)', async () => {
+  it('Ctrl+T empilha "jobs" mesmo enquanto a issue ainda carrega (sem a restrição do Ctrl+O)', async () => {
     const nav = navMock();
     mockState({ status: 'loading' });
     const { stdin } = renderDetail(nav);
-    await press(stdin, 'T');
+    await press(stdin, ctrl('t'));
     expect(nav.push).toHaveBeenCalledWith('jobs');
   });
 });

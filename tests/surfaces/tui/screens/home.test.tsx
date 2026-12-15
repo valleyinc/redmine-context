@@ -40,7 +40,7 @@ import { NavigationProvider, type NavigationValue } from '../../../../src/surfac
 import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home-selection.js';
 import { HomeScreen } from '../../../../src/surfaces/tui/screens/home.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press, typeText } from '../helpers/keys.js';
+import { ctrl, press, typeText } from '../helpers/keys.js';
 import { HOSTILE_FILENAME, HOSTILE_REASON } from '../../../fixtures/hostile-server-text.js';
 
 /** Enter (retorno de carro). */
@@ -544,21 +544,33 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
 });
 
 describe('TUI: HomeScreen — painel de jobs (#34)', () => {
-  it('Shift+T empilha "jobs" com a busca fechada', async () => {
+  it('Ctrl+T empilha "jobs" com a busca fechada (#407)', async () => {
     mockState({ status: 'loaded', issues: [] });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    await press(stdin, 'T');
+    await press(stdin, ctrl('t'));
     await vi.waitFor(() => {
       expect(nav.push).toHaveBeenCalledWith('jobs');
     });
   });
 
-  it('"t" minúsculo com a busca fechada não abre os jobs (#392)', async () => {
+  it.each(['t', 'T'])('"%s" sozinho não abre os jobs: com Caps Lock o T chega maiúsculo (#392, #407)', async (key) => {
     mockState({ status: 'loaded', issues: [] });
     const nav = navMock();
     const { stdin } = renderHome(nav);
-    await press(stdin, 't');
+    await press(stdin, key);
+    expect(nav.push).not.toHaveBeenCalledWith('jobs');
+  });
+
+  it('Ctrl+T com a busca aberta não abre os jobs: a guarda de digitação vale também para o Ctrl (#407)', async () => {
+    mockState({ status: 'loaded', issues: [] });
+    mockSearchState();
+    const nav = navMock();
+    const { lastFrame, stdin } = renderHome(nav);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('digite para buscar'));
+
+    await typeText(stdin, ctrl('t'));
     expect(nav.push).not.toHaveBeenCalledWith('jobs');
   });
 

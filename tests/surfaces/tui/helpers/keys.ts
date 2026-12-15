@@ -12,7 +12,8 @@
  * teste falha (#350). Esperar o frame não basta — ele sai antes dos efeitos.
  *
  * Portas: {@link press} (sequências de teclado), {@link typeText} (campo de
- * texto) e {@link pressUntil} (commit vindo de promise).
+ * texto), {@link pressUntil} (commit vindo de promise) e {@link ctrl} (byte de
+ * Ctrl+letra).
  */
 import { act } from 'react';
 import { expect, vi } from 'vitest';
@@ -22,6 +23,19 @@ import { isTyping } from '../../../../src/surfaces/tui/hooks/use-typing-guard.js
 /** O que os harnesses expõem de stdin (ink-testing-library e `renderAtWidth`). */
 export interface KeyboardStdin {
   write(data: string): void;
+}
+
+/**
+ * Byte que o terminal manda para Ctrl+`letter` (Ctrl+O é 0x0f), o mesmo que o Ink
+ * decodifica em `key.ctrl` com `input === letter`. Caps Lock não muda o byte.
+ *
+ * @param letter - Letra minúscula de `a` a `z`.
+ * @returns O caractere de controle.
+ * @example
+ * await press(stdin, ctrl('o'));
+ */
+export function ctrl(letter: string): string {
+  return String.fromCharCode(letter.charCodeAt(0) - 96);
 }
 
 /**

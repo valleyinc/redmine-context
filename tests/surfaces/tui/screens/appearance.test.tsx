@@ -25,7 +25,7 @@ import {
   ThemeProvider,
   type ThemeController,
 } from '../../../../src/surfaces/tui/theme.js';
-import { pressUntil } from '../helpers/keys.js';
+import { ctrl, press, pressUntil } from '../helpers/keys.js';
 
 const ESC = '';
 const ARROW_DOWN = `${ESC}[B`;
@@ -78,6 +78,16 @@ describe('AppearanceScreen (#190)', () => {
     // Preview aplica a paleta seguinte, sem chamar select (não persiste).
     expect(controller.preview).toHaveBeenCalledWith(PALETTES[1]!.id);
     expect(controller.select).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+K não muda a paleta destacada (#407)', async () => {
+    const controller = makeController();
+    const { stdin } = render(<Harness controller={controller} />);
+    // A seta prova que o handler já está assinado antes do Ctrl+K.
+    await pressUntil(stdin, ARROW_DOWN, () => expect(controller.preview).toHaveBeenCalled());
+    const previews = vi.mocked(controller.preview).mock.calls.length;
+    await press(stdin, ctrl('k'));
+    expect(controller.preview).toHaveBeenCalledTimes(previews);
   });
 
   it('Enter salva (select) a paleta destacada e volta (pop)', async () => {

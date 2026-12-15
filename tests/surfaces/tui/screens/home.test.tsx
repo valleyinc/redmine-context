@@ -148,6 +148,14 @@ describe('TUI: HomeScreen — erro de rede', () => {
     await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();
   });
+
+  it('Ctrl+R não tenta de novo: só a letra solta é atalho (#407)', async () => {
+    const retry = vi.fn();
+    mockState({ status: 'error-network', message: 'network unreachable' }, retry);
+    const { stdin } = renderHome();
+    await press(stdin, ctrl('r'));
+    expect(retry).not.toHaveBeenCalled();
+  });
 });
 
 describe('TUI: HomeScreen — 403', () => {
@@ -347,6 +355,31 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     expect(useMyIssuesModule.useMyIssues).toHaveBeenLastCalledWith(
       expect.objectContaining({ statusFilter: 'all' }),
     );
+  });
+
+  it('Ctrl+F não abre o seletor de status (#407)', async () => {
+    mockState({ status: 'loaded', issues: ISSUES });
+    mockSearchState();
+    const { lastFrame, stdin } = renderHome();
+    await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
+
+    await press(stdin, ctrl('f'));
+    expect(lastFrame()).not.toContain('Filtrar por status');
+  });
+
+  it('Ctrl+K no seletor não move o cursor: o Enter mantém "Abertas" (#407)', async () => {
+    mockState({ status: 'loaded', issues: ISSUES });
+    mockSearchState();
+    const { lastFrame, stdin } = renderHome();
+    await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
+
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    await press(stdin, ctrl('k'));
+    await press(stdin, ENTER);
+
+    await vi.waitFor(() => expect(lastFrame()).not.toContain('Filtrar por status'));
+    expect(lastFrame()).toContain('[Abertas]');
   });
 
   // Regressão: o Ink entrega a tecla a TODOS os handlers, então o Enter que

@@ -142,6 +142,14 @@ describe('TUI: IssueDetailScreen — erro de rede', () => {
     await press(stdin, 'r');
     expect(retry).toHaveBeenCalledOnce();
   });
+
+  it('Ctrl+R não tenta de novo: só a letra solta é atalho (#407)', async () => {
+    const retry = vi.fn();
+    mockState({ status: 'error-network', message: 'network unreachable' }, retry);
+    const { stdin } = renderDetail();
+    await press(stdin, ctrl('r'));
+    expect(retry).not.toHaveBeenCalled();
+  });
 });
 
 describe('TUI: IssueDetailScreen — 403', () => {
@@ -213,6 +221,14 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
     const { stdin } = renderDetail(nav);
     await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
+  });
+
+  it('Ctrl+B não volta (#407)', async () => {
+    const nav = navMock();
+    mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
+    const { stdin } = renderDetail(nav);
+    await press(stdin, ctrl('b'));
+    expect(nav.pop).not.toHaveBeenCalled();
   });
 });
 

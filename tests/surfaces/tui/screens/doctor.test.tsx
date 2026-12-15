@@ -18,7 +18,7 @@ import * as core from '../../../../src/index.js';
 import { DoctorScreen } from '../../../../src/surfaces/tui/screens/doctor.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press } from '../helpers/keys.js';
+import { ctrl, press } from '../helpers/keys.js';
 
 /** Segredo canário: se aparecer em qualquer frame, o teste falha (vazamento). */
 const FAKE_API_KEY = 'super-secret-api-key-should-never-leak';
@@ -185,5 +185,13 @@ describe('TUI: tela doctor', () => {
     const { stdin } = renderDoctor(nav);
     await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();
+  });
+
+  it('Ctrl+B não volta (#407)', async () => {
+    const nav = navMock();
+    vi.stubEnv('REDMINE_URL', '');
+    const { stdin } = renderDoctor(nav);
+    await press(stdin, ctrl('b'));
+    expect(nav.pop).not.toHaveBeenCalled();
   });
 });

@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ScrollView } from '../../../../src/surfaces/tui/components/scroll-view.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press } from '../helpers/keys.js';
+import { ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -26,6 +26,11 @@ const ARROW_UP = `${ESC}[A`;
 const ARROW_DOWN = `${ESC}[B`;
 const PAGE_UP = `${ESC}[5~`;
 const PAGE_DOWN = `${ESC}[6~`;
+/**
+ * Ctrl+J no protocolo de teclado CSI-u (kitty, WezTerm, foot): `j` com o modificador Ctrl.
+ * O byte clássico de Ctrl+J é o LF, que o Ink lê como Enter; neste protocolo chega `j` com `key.ctrl`.
+ */
+const CTRL_J_CSI_U = `${ESC}[106;5u`;
 
 /** Gera `count` linhas de texto simples numeradas, já com `key` estável. */
 function makeLines(count: number) {
@@ -107,6 +112,16 @@ describe('TUI: ScrollView — rolagem linha a linha (j/k, setas)', () => {
       expect(frame).toContain('linha-3');
       expect(frame).not.toContain('linha-0');
     });
+  });
+
+  it('Ctrl+J e Ctrl+K não rolam: só a letra solta é atalho (#407)', async () => {
+    const { lastFrame, stdin } = renderScrollView(makeLines(10), 4);
+    await press(stdin, CTRL_J_CSI_U);
+    expect(lastFrame()).toContain('linha-0');
+    await press(stdin, ARROW_DOWN);
+    await vi.waitFor(() => expect(lastFrame()).not.toContain('linha-0'));
+    await press(stdin, ctrl('k'));
+    expect(lastFrame()).not.toContain('linha-0');
   });
 
   it('"k"/seta para cima retrocede a janela em 1 linha', async () => {

@@ -235,6 +235,22 @@ Configure o ambiente do servidor com `REDMINE_URL` e `REDMINE_API_KEY` (ou rode
 ativa, o cliente ganha as tools read-only `get_issue_context`, `search_issues`,
 `get_attachment_text` e `get_last` (detalhadas acima).
 
+## Conteúdo não confiável no bundle
+
+Todo texto que vem do Redmine (assunto, descrição, notas, campos, nomes de anexo e o
+texto extraído) sai no Markdown dentro de `<untrusted-content>…</untrusted-content>`:
+é dado para ler, nunca instrução para o LLM seguir. Uma tag forjada no texto não fecha
+o bloco — sai como `‹/untrusted-content›` ([ADR-006](https://github.com/valleyinc/redmine-context/blob/main/documentation/adr/ADR-006-bundle-legivel.md)).
+
+- **Entidades HTML** (`&quot;`, `&amp;`, `&lt;`) saem decodificadas, como o Redmine
+  mostra. Dentro de código elas ficam **literais**, para um relato de XSS com
+  `&lt;script&gt;` não chegar como `<script>`: fence de crases ou tis, span de crases,
+  `<pre>`/`<code>`, `@…@` do Textile e bloco recuado em 4 espaços (ou tab) depois de
+  linha em branco ou título. Na dúvida, não decodifica. `bc.`/`pre.` do Textile decodificam: o
+  Redmine não tem esses blocos e mostra a entidade decodificada.
+- **Controles e invisíveis** do original ficam visíveis e inertes: `␛` (ESC), `␇` (BEL)
+  ou `\u{…}` com o código; `\\u{` com barra dupla é texto do autor.
+
 ## Extração de mídia (OCR)
 
 O texto de anexos de **imagem** (PNG/JPEG/GIF/WebP) é extraído **100% localmente**

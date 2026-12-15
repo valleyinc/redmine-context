@@ -88,7 +88,9 @@ export function OnboardingApiKeyScreen() {
         Colar api_key
       </Text>
       <Box marginTop={1}>
-        <Text color={theme.muted}>{symbols.pointer} api_key: </Text>
+        <Box flexShrink={0}>
+          <Text color={theme.muted}>{symbols.pointer} api_key: </Text>
+        </Box>
         <TextInput
           value={apiKey}
           onChange={setApiKey}

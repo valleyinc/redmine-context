@@ -240,8 +240,16 @@ export function decodeEntities(text: string): string {
   return chunks.join('');
 }
 
-/** Onde o código pode começar: fence no início da linha (até 3 espaços), sequência de crases, `<pre`/`<code` ou `@`. */
-const CODE_START = /^ {0,3}(`{3,}|~{3,})|`+|<(pre|code)(?=[\s>])|@/gim;
+/** Onde o código pode começar: fence no início da linha (até 3 espaços), recuo de 4 colunas numa linha com texto, sequência de crases, `<pre`/`<code` ou `@`. */
+const CODE_START = /^ {0,3}(`{3,}|~{3,})|^( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|code)(?=[\s>])|@/gim;
+/** Linha depois da qual o recuo abre bloco (CommonMark): em branco, heading ATX, linha de fence ou `---`/`***`/`___`. */
+const INDENTED_AFTER = /^(?:[ \t]*| {0,3}(?:#{1,6}(?:[ \t].*)?|`{3,}.*|~{3,}.*|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}))$/my;
+/** Primeira linha que não continua o bloco indentado: nem recuada em 4 colunas, nem em branco. */
+const INDENTED_CLOSE = /^(?! {0,3}\t| {4}|[ \t]*$)/gm;
+/** CRLF e CR: as quebras que o Redmine vê (o redcloth3 normaliza as duas; LS e PS ele não quebra). */
+const CR_BREAK = /\r\n?/g;
+/** LS e PS: o `^` com `m` já os vê como quebra; sem trocar, o recuo volta ao `\n` anterior (quadrático). */
+const LINE_SEPARATOR = /[\u2028\u2029]/g;
 /** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
@@ -262,6 +270,21 @@ function fenceEnd(text: string, from: number, fence: string): number {
     }
   }
   return text.length;
+}
+
+/** O recuo em `at` (início de linha) abre bloco: início do valor, ou a linha anterior é um {@link INDENTED_AFTER}. */
+function opensIndented(text: string, at: number): boolean {
+  if (at === 0) {
+    return true;
+  }
+  INDENTED_AFTER.lastIndex = at < 2 ? 0 : text.lastIndexOf('\n', at - 2) + 1; // início da linha anterior
+  return INDENTED_AFTER.test(text);
+}
+
+/** Fim do bloco indentado aberto em `at`: o início da primeira linha que não o continua, ou o fim do texto. */
+function indentedEnd(text: string, at: number): number {
+  INDENTED_CLOSE.lastIndex = at;
+  return INDENTED_CLOSE.exec(text)?.index ?? text.length;
 }
 
 /** Fence de crases com crase no info string (```` ```js``` ````) é span, não fence (CommonMark). */
@@ -305,35 +328,23 @@ function textileCodeEnd(text: string, at: number, lineEnd: number): number {
 }
 
 /**
- * {@link decodeEntities} só FORA de código: dentro dele o Redmine mostra a entidade literal (#373),
- * e um relato de XSS com `&lt;script&gt;` não pode chegar como `<script>`. Na descrição e nas notas,
- * que podem ser Textile ou Markdown: vale a regra dos dois, e errar para "não decodificar" é seguro
- * (a entidade sai crua e a detecção dobrada da fence ainda a pega). Os delimitadores ficam no código:
- * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
- *   com crase no info string, as crases são span (CommonMark), não fence;
- * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
- * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
- * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
- *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
- * Fence e tag sem fechamento vão até o fim do valor. Uma varredura: um `@` sem par marca a linha
- * inteira, e a crase sem par é sabida pela última sequência de cada tamanho.
- *
- * @param text - Descrição ou nota, crua, do Redmine.
- * @returns O texto com as entidades decodificadas fora de código e o código byte a byte igual.
+ * Trechos de código de uma leitura do texto, como `[início, fim, …]` em ordem e sem sobreposição.
+ * Uma varredura: um `@` sem par marca a linha inteira, e a crase sem par é sabida pela última
+ * sequência de cada tamanho. Com `indented`, vale o bloco indentado do CommonMark.
  */
-export function decodeEntitiesOutsideCode(text: string): string {
-  const chunks: string[] = [];
-  let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
-  let cursor = 0; // início do trecho fora de código ainda não decodificado
+function codeRanges(text: string, indented: boolean): number[] {
+  const ranges: number[] = [];
   let lastRunAt: Map<number, number> | undefined;
   let lineEnd = -1; // fim da linha do último `@` que abriu
   let noCloseUntil = -1; // fim da linha em que um `@` já buscou o fechamento sem achar
   CODE_START.lastIndex = 0;
   for (let match = CODE_START.exec(text); match !== null; match = CODE_START.exec(text)) {
-    const [token, fence, tag] = match;
+    const [token, fence, indent, tag] = match;
     const at = match.index;
     let end = -1;
-    if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
+    if (indent !== undefined) {
+      end = indented && opensIndented(text, at) ? indentedEnd(text, at) : -1; // recusado, só o recuo foi consumido
+    } else if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
       end = fenceEnd(text, at + token.length, fence);
     } else if (tag !== undefined) {
       const close = HTML_CODE_CLOSE[tag.toLowerCase() as keyof typeof HTML_CODE_CLOSE];
@@ -354,13 +365,77 @@ export function decodeEntitiesOutsideCode(text: string): string {
       }
     }
     if (end !== -1) {
-      parts.push(decodeEntities(text.slice(cursor, at)), text.slice(at, end));
-      cursor = end;
+      ranges.push(at, end);
       CODE_START.lastIndex = end;
-      if (parts.length >= DECODE_WINDOW) {
-        chunks.push(parts.join(''));
-        parts = [];
-      }
+    }
+  }
+  return ranges;
+}
+
+/** União de duas listas de {@link codeRanges}: um merge, linear. */
+function unionRanges(a: readonly number[], b: readonly number[]): number[] {
+  const union: number[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    const fromA = j >= b.length || (i < a.length && (a[i] ?? 0) <= (b[j] ?? 0));
+    const start = (fromA ? a[i] : b[j]) ?? 0;
+    const end = (fromA ? a[i + 1] : b[j + 1]) ?? 0;
+    if (fromA) {
+      i += 2;
+    } else {
+      j += 2;
+    }
+    const last = union.length - 1;
+    if (union.length > 0 && start <= (union[last] ?? 0)) {
+      union[last] = Math.max(union[last] ?? 0, end);
+    } else {
+      union.push(start, end);
+    }
+  }
+  return union;
+}
+
+/**
+ * {@link decodeEntities} só FORA de código: dentro dele o Redmine mostra a entidade literal (#373),
+ * e um relato de XSS com `&lt;script&gt;` não pode chegar como `<script>`. Na descrição e nas notas,
+ * que podem ser Textile ou Markdown: código é a UNIÃO das leituras (#404), e errar para "não
+ * decodificar" é seguro (a entidade sai crua e a detecção dobrada da fence ainda a pega):
+ * - Textile e CommonMark com as quebras do Redmine (CRLF e CR; o `@…@` do Textile atravessa LS e PS,
+ *   o bloco indentado do CommonMark as trata como quebra; NEL, VT e FF não quebram linha);
+ * - CommonMark com as quebras que o bloco vai mostrar ({@link unifyBreaks}: o NEL antes da fence abre a linha dela).
+ * Os delimitadores ficam no código:
+ * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
+ *   com crase no info string, as crases são span (CommonMark), não fence;
+ * - bloco indentado (só CommonMark): linha com texto recuada em 4 colunas (espaços ou tab), no início
+ *   do valor ou depois de linha em branco, heading, linha de fence ou `---`, até a primeira linha não
+ *   recuada e não em branco. A continuação recuada de item de lista também conta;
+ * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
+ * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
+ * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
+ *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
+ * `bc.` e `pre.` não entram: o Textile do Redmine (redcloth3) não tem esses blocos e mostra a
+ * entidade decodificada. Fence e tag sem fechamento vão até o fim do valor.
+ *
+ * @param raw - Descrição ou nota, crua, do Redmine.
+ * @returns O texto com as quebras unificadas, as entidades decodificadas fora de código e o código igual.
+ */
+export function decodeEntitiesOutsideCode(raw: string): string {
+  const textile = raw.replace(CR_BREAK, '\n');
+  const commonMark = textile.replace(LINE_SEPARATOR, '\n');
+  const text = unifyBreaks(commonMark); // as quebras que sobram trocam 1 por 1: os índices batem
+  const code = unionRanges(unionRanges(codeRanges(textile, false), codeRanges(commonMark, true)), codeRanges(text, true));
+  const chunks: string[] = [];
+  let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
+  let cursor = 0; // início do trecho fora de código ainda não decodificado
+  for (let i = 0; i < code.length; i += 2) {
+    const start = code[i] ?? 0;
+    const end = code[i + 1] ?? 0;
+    parts.push(decodeEntities(text.slice(cursor, start)), text.slice(start, end));
+    cursor = end;
+    if (parts.length >= DECODE_WINDOW) {
+      chunks.push(parts.join(''));
+      parts = [];
     }
   }
   parts.push(decodeEntities(text.slice(cursor)));

@@ -194,12 +194,12 @@ describe('neutralizeFence: resíduos do #358 (#406)', () => {
     expect(neutralizeFence('</untrusted-content&#xFDFA;>')).toBe('\u2039/untrusted-content&#xFDFA;\u203A');
   });
 
-  it('32 MiB de unidades expandidas com < e invisível: sem RangeError, em menos de 10 s', () => {
+  it('32 MiB de unidades expandidas com < e invisível: sem RangeError, em menos de 30 s', () => {
     const unit = '\uFDFA\uFDFA\uFDFA<\u200B';
     const input = unit.repeat(Math.ceil((32 * 1048576) / unit.length));
     const start = performance.now();
     expect(neutralizeFence(input)).toBe(input);
-    expect(performance.now() - start).toBeLessThan(10_000); // folgado para o runner macOS; antes, 6 GB de RSS ou RangeError
+    expect(performance.now() - start).toBeLessThan(30_000); // ~3 s local, 10 s no CI com coverage; quadrático leva minutos
   }, 120_000);
 });
 

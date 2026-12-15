@@ -485,6 +485,8 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['NEL depois da fence: para o Redmine ela segue aberta', '```\n&lt;a&gt;\n```\u0085&lt;script&gt;', '```\n&lt;a&gt;\n```\n&lt;script&gt;'],
     ['VT depois da fence de tis', '~~~\n&lt;a&gt;\n~~~\u000B&lt;script&gt;', '~~~\n&lt;a&gt;\n~~~\n&lt;script&gt;'],
     ['NEL no meio do @…@', '@code\u0085&lt;script&gt;@ &amp;', '@code\n&lt;script&gt;@ &'],
+    ['LS no meio do @…@: o redcloth3 não quebra nela', '@code\u2028&lt;x&gt;@ &amp;', '@code\n&lt;x&gt;@ &'],
+    ['PS no meio do @…@', '@code\u2029&lt;x&gt;@ &amp;', '@code\n&lt;x&gt;@ &'],
     ['NEL no bloco indentado: a linha do Redmine vai até o \\n', 'a\n\n    x\u0085&lt;y&gt;\n&amp;', 'a\n\n    x\n&lt;y&gt;\n&'],
     ['<pre> dentro do bloco indentado vale até o </pre> (Textile)', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&'],
     ['<code> dentro do bloco indentado', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;', 'a\n\n    x <code>\n&lt;b&gt;</code> &'],

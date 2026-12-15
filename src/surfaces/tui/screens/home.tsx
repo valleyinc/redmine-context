@@ -403,10 +403,10 @@ export function HomeScreen() {
   useInput(handleSearchResultsInput);
 
   // #34 (M2-11): Ctrl+T abre o painel de jobs da sessão (`./jobs.js`) — só fora
-  // da busca (mesma guarda de "/"/"f" acima). Ctrl, e não maiúscula: com Caps
-  // Lock o `T` chegava igual ao Shift e disparava por engano (#392, #407).
+  // da busca (mesma guarda de "/"/"f" acima) e do seletor de status. Ctrl, e não
+  // maiúscula: com Caps Lock o `T` chegava igual ao Shift e disparava por engano (#392, #407).
   const handleJobsShortcut = useCallback((input: string, key: Key) => {
-    if (key.ctrl && input === 't' && !isTyping()) {
+    if (key.ctrl && input === 't' && !isTyping() && !isPickingStatusRef.current) {
       pushRef.current('jobs');
     }
   }, []);

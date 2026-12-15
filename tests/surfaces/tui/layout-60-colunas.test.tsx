@@ -411,10 +411,11 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     cleanup();
   });
 
-  it('#399: 40 colunas: rodapé de erro quebrado cabe na altura', () => {
-    const { lastFrame, cleanup } = renderDetail(40, { status: 'error-network', message: 'falhou' });
+  it('#399: terminal de 40 colunas: rodapé de erro quebrado cabe na altura', () => {
+    const { lastFrame, cleanup } = renderDetail(38, { status: 'error-network', message: 'falhou' }); // 38: sem a moldura da aplicação (#407)
     expect(flat(lastFrame())).toContain('r tenta de novo, Ctrl+T jobs, b volta.');
-    expectInsideTerminal(lastFrame(), 40, HEIGHT - 3);
+    expect(lines(lastFrame()).some((line) => line.includes('r tenta de novo, Ctrl+T jobs, b volta.'))).toBe(false); // a premissa: quebrou
+    expectInsideTerminal(lastFrame(), 38, HEIGHT - 3);
     cleanup();
   });
 });

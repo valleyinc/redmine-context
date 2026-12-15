@@ -9,6 +9,7 @@
 import { useEffect, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { glyphs } from '../../../src/surfaces/tui/glyphs.js';
 import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { NavigationProvider, useNavigationStack } from '../../../src/surfaces/tui/navigation.js';
 import type { ScreenName } from '../../../src/surfaces/tui/screen.js';
@@ -28,13 +29,16 @@ const WIDTHS = [80, 60] as const;
 
 const LONG_URL = 'http://redmine.uma-instancia-com-nome-de-dominio-muito-longo.prefeitura.example.gov.br/projetos/abc';
 const LONG_USERNAME = 'usuario.com.login.bem.comprido.para.quebrar.a.linha.do.campo.de.texto';
+const LONG_PASSWORD = 'senha-bem-comprida-'.repeat(5);
 const LONG_API_KEY = 'a'.repeat(90);
 const LONG_USER = { id: 1, login: 'usuario.com.login.bem.comprido.demais', name: 'Maria Aparecida dos Santos Albuquerque de Oliveira Figueiredo' };
 
 /** Grava o usuário comprido no contexto ao montar, sem depender de um login real. */
 function SetLongUser() {
   const { setUser } = useOnboarding();
-  useEffect(() => setUser(LONG_USER), []);
+  useEffect(() => {
+    setUser(LONG_USER);
+  }, []);
   return null;
 }
 
@@ -67,6 +71,7 @@ function lineWith(frame: string | undefined, marker: string): string {
 
 afterEach(() => {
   resetTypingGuard();
+  vi.unstubAllEnvs();
 });
 
 const SCREENS: Array<[string, ScreenName, ReactElement]> = [
@@ -98,20 +103,21 @@ describe('Layout responsivo — onboarding', () => {
   });
 
   it.each(WIDTHS)('URL comprida + erro de TLS a %i colunas: cabe e o ponteiro mantém o espaço', async (width) => {
+    vi.stubEnv('REDMINE_INSECURE', ''); // com a variável no shell, o http:// seria aceito e o erro de TLS não sairia
     const { lastFrame, stdin, cleanup } = renderAtWidth(
       <Harness start="onboarding-url" screen={<OnboardingUrlScreen />} />,
       width,
     );
     await typeText(stdin, LONG_URL);
     await press(stdin, '\r');
-    await vi.waitFor(() => expect(lastFrame()).toContain('REDMINE_INSECURE'));
+    await vi.waitFor(() => expect(lastFrame()).toContain('TLS é obrigatório'));
 
     expectNoLineOverflow(lastFrame(), width);
     expect(lineWith(lastFrame(), symbols.pointer)).toContain(`${symbols.pointer} http://`);
     cleanup();
   });
 
-  it.each(WIDTHS)('login a %i colunas: usuário comprido não cola no rótulo', async (width) => {
+  it.each(WIDTHS)('login a %i colunas: usuário e senha compridos não colam no rótulo', async (width) => {
     const { lastFrame, stdin, cleanup } = renderAtWidth(
       <Harness start="onboarding-login" screen={<OnboardingLoginScreen />} />,
       width,
@@ -121,6 +127,14 @@ describe('Layout responsivo — onboarding', () => {
 
     expectNoLineOverflow(lastFrame(), width);
     expect(lineWith(lastFrame(), 'Usuário:')).toContain(`${symbols.pointer} Usuário: usuario`);
+
+    await press(stdin, '\t'); // Tab: vai para a senha
+    await typeText(stdin, LONG_PASSWORD);
+    await vi.waitFor(() => expect(lineWith(lastFrame(), 'Senha:')).toMatch(/Senha: \S/));
+
+    expectNoLineOverflow(lastFrame(), width);
+    expect(lineWith(lastFrame(), 'Senha:')).toContain(`${symbols.pointer} Senha: ${glyphs.maskBullet}`);
+    expect(lastFrame()).not.toContain(LONG_PASSWORD); // continua mascarada
     cleanup();
   });
 

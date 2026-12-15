@@ -257,6 +257,14 @@ describe('TUI: IssueDetailScreen — tela de exportação (#33)', () => {
     expect(nav.push).not.toHaveBeenCalled();
   });
 
+  it('Ctrl+O não faz nada no estado de erro', async () => {
+    const nav = navMock();
+    mockState({ status: 'error-network', message: 'network unreachable' });
+    const { stdin } = renderDetail(nav);
+    await press(stdin, ctrl('o'));
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
   it('espelha a issue carregada em ./loaded-issue-context.js para a tela de exportação reusar', async () => {
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
 

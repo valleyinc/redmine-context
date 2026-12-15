@@ -41,7 +41,8 @@ export function AboutScreen() {
   const theme = useTheme();
   const descriptionWidth = useTerminalWidth() - DESCRIPTION_WIDTH_OVERHEAD;
 
-  useInput((input) => {
+  useInput((input, key) => {
+    if (key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
     if (input === 'b') {
       pop();
     }

@@ -92,12 +92,12 @@ export function useListNavigation(
         return;
       }
 
-      if (key.upArrow || input === 'k') {
+      if (key.upArrow || (input === 'k' && !key.ctrl)) { // Ctrl+letra chega com o input da letra solta (#407).
         setSelectedIndex((current) => (current - 1 + itemCount) % itemCount);
         return;
       }
 
-      if (key.downArrow || input === 'j') {
+      if (key.downArrow || (input === 'j' && !key.ctrl)) {
         setSelectedIndex((current) => (current + 1) % itemCount);
         return;
       }

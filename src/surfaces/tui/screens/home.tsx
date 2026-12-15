@@ -310,9 +310,9 @@ export function HomeScreen() {
   filterRef.current = statusFilter;
   const searchItemsRef = useRef<readonly SearchListItem[]>([]);
   searchItemsRef.current = search.state.status === 'loaded' ? search.state.items : [];
-  const handleRetryInput = useCallback((input: string) => {
+  const handleRetryInput = useCallback((input: string, key: Key) => {
     // M2-07 (#30): "r" digitado como texto de busca não deve disparar retry.
-    if (isSearchingRef.current) return;
+    if (isSearchingRef.current || key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
     if (
       input === 'r' &&
       (statusRef.current === 'error-network' ||
@@ -328,8 +328,8 @@ export function HomeScreen() {
   // "/" abre a busca; "f" abre o seletor de status. Ambos só FORA de campo de
   // texto: com a busca aberta toda letra pertence à query (buscar "workflow"
   // exige digitar "f") — ver ../hooks/use-typing-guard.ts.
-  const handleSearchControlInput = useCallback((input: string) => {
-    if (isPickingStatusRef.current) return;
+  const handleSearchControlInput = useCallback((input: string, key: Key) => {
+    if (isPickingStatusRef.current || key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
     if (input === '/' && !isTyping()) {
       setIsSearching(true);
       return;
@@ -346,7 +346,7 @@ export function HomeScreen() {
 
   // Navegação do seletor de status.
   const handleStatusPickerInput = useCallback(
-    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean }) => {
+    (input: string, key: Key) => {
       if (!isPickingStatusRef.current) return;
       const total = optionsRef.current.length;
       // A ref avança JUNTO com o estado: sincronizá-la só no render faz o
@@ -358,11 +358,11 @@ export function HomeScreen() {
         statusIndexRef.current = next;
         setStatusIndex(next);
       };
-      if (key.upArrow || input === 'k') {
+      if (key.upArrow || (input === 'k' && !key.ctrl)) { // Ctrl+letra chega com o input da letra solta (#407).
         move(-1);
         return;
       }
-      if (key.downArrow || input === 'j') {
+      if (key.downArrow || (input === 'j' && !key.ctrl)) {
         move(1);
         return;
       }

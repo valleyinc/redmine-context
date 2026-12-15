@@ -108,15 +108,16 @@ export function JobsScreen() {
   selectedIndexRef.current = selectedIndex;
 
   useInput((input, key) => {
-    if (input === 'b') {
-      popRef.current();
-      return;
-    }
     if (key.ctrl && input === 'c') {
       const selectedJob = jobsRef.current[selectedIndexRef.current];
       if (selectedJob?.cancelable === true) {
         selectedJob.onCancel?.();
       }
+      return;
+    }
+    if (key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
+    if (input === 'b') {
+      popRef.current();
     }
   });
 

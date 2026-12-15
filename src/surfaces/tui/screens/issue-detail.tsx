@@ -374,10 +374,6 @@ export function IssueDetailScreen() {
   }, [state]);
 
   useInput((input, key) => {
-    if (input === 'b') {
-      pop();
-      return;
-    }
     // Ctrl, e não maiúscula: com Caps Lock o `E`/`T` chegava igual ao Shift e disparava por engano (#407).
     if (key.ctrl && input === 'o' && state.status === 'loaded') {
       push('export');
@@ -388,6 +384,11 @@ export function IssueDetailScreen() {
     // Ctrl+O (exportar), que só faz sentido com a issue já carregada.
     if (key.ctrl && input === 't') {
       push('jobs');
+      return;
+    }
+    if (key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
+    if (input === 'b') {
+      pop();
       return;
     }
     if (input === 'r' && canRetry) {

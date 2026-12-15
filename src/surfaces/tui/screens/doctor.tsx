@@ -145,7 +145,8 @@ export function DoctorScreen() {
   const theme: Theme = useTheme();
   const status = useDoctorStatus();
 
-  useInput((input) => {
+  useInput((input, key) => {
+    if (key.ctrl) return; // Ctrl+letra chega com o input da letra solta (#407).
     if (input === 'b') {
       pop();
     }

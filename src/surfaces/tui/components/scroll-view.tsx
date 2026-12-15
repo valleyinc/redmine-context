@@ -86,11 +86,11 @@ export function ScrollView({ lines, height, isActive = true }: ScrollViewProps) 
         setOffset((current) => clampOffset(current - textRows, maxOffset));
         return;
       }
-      if (key.downArrow || input === 'j') {
+      if (key.downArrow || (input === 'j' && !key.ctrl)) { // Ctrl+letra chega com o input da letra solta (#407).
         setOffset((current) => clampOffset(current + 1, maxOffset));
         return;
       }
-      if (key.upArrow || input === 'k') {
+      if (key.upArrow || (input === 'k' && !key.ctrl)) {
         setOffset((current) => clampOffset(current - 1, maxOffset));
       }
     },

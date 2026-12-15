@@ -57,12 +57,12 @@ export function AppearanceScreen() {
   });
 
   const handleInput = useCallback(
-    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean }) => {
-      if (key.upArrow || input === 'k') {
+    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean; ctrl: boolean }) => {
+      if (key.upArrow || (input === 'k' && !key.ctrl)) { // Ctrl+letra chega com o input da letra solta (#407).
         move(-1);
         return;
       }
-      if (key.downArrow || input === 'j') {
+      if (key.downArrow || (input === 'j' && !key.ctrl)) {
         move(1);
         return;
       }

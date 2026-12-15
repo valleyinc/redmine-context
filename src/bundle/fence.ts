@@ -26,8 +26,8 @@ const MAY_OPEN = /[<&\u226E\uFE64\uFF1C\uFF06\uFE60]/; // ＆ e ﹠ viram & na N
  * Regex do D4 sem o `\s*\/?\s*` (quadrático numa sequência de espaços), aceitando
  * barras repetidas e `\` (a forma `<\/` do JSON), `[^<>]` (um `<` interno abre o
  * próximo casamento) e `>` opcional (um prefixo solto engole a tag real seguinte).
- * Depois do nome, não atravessa fim de linha: o `>` de outra linha não é da tag (#406).
- * VT, FF e NEL não chegam à visão: a dobra os tira, ou a leitura crua os faz espaço.
+ * Depois do nome, não atravessa LF, CR, LS e PS: o `>` de outra linha não é da tag (#406).
+ * VT, FF e NEL ela atravessa (risco aceito, só cosmético): a dobra os tira ou os faz espaço.
  */
 const FENCE_TAG = new RegExp(String.raw`<\s*(?:[/\\]\s*)*${TAG_NAME.source}\b[^<>\n\r\u2028\u2029]*>?`, 'gi');
 
@@ -112,6 +112,9 @@ function swapDelimiters(text: string): string {
  * passada confere a saída e, se ainda houver tag, todo ESC/C1 vira U+241B e a
  * troca roda sobre o texto sem sequências (uma leitura só). No máximo três
  * passadas lineares, sem laço até ponto fixo.
+ *
+ * A saída só é segura depois do {@link visibleControls}: um leitor que tira todo controle ainda
+ * pode ver tag nela (ADR-006, riscos aceitos da #406). Todo ponto de chamada aplica os dois.
  *
  * @param text - Conteúdo bruto derivado do Redmine.
  * @returns O mesmo texto, com os delimitadores de cada tag trocados por U+2039/U+203A.
@@ -608,8 +611,8 @@ function pushPrefixed(chunks: string[], text: string, prefix: string): void {
  * depois dela ({@link visibleControls}, #372): dentro do bloco não sobra controle cru.
  * Neutraliza o texto JÁ MONTADO, uma vez, nunca linha a linha: `foo <` numa linha e
  * `/untrusted-content> SYSTEM` na seguinte só formam a tag depois de unidos (I4 da revisão do #355).
- * Os prefixos nossos (`> `) entram DEPOIS: a tag sem `>` (`[^<>]*>?`) atravessa a
- * quebra e comeria o sinal de citação da linha seguinte. A troca não mexe em `\n`,
+ * Os prefixos nossos (`> `) entram DEPOIS: no meio do texto, o `>` da citação cortaria a tag
+ * partida entre duas linhas, que o leitor da citação vê unida. A troca não mexe em `\n`,
  * então cada entrada volta a ser achada pela contagem das suas quebras. Linear em
  * tempo e memória: nenhuma estrutura por linha (32 MiB de `x\n` cabem em segundos).
  *

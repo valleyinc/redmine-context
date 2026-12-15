@@ -29,7 +29,7 @@ export type ShortcutPair = readonly [key: string, verb: string];
  * @param width - Largura útil do rodapé, em colunas.
  * @returns O número de linhas (no mínimo 1).
  * @example
- * shortcutFooterRows([['Shift+T', 'jobs,'], ['b', 'volta.']], 20); // 2
+ * shortcutFooterRows([['Ctrl+T', 'jobs,'], ['b', 'volta.']], 20); // 2
  */
 export function shortcutFooterRows(pairs: ReadonlyArray<ShortcutPair>, width: number): number {
   let rows = 1;

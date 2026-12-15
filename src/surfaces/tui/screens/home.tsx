@@ -37,7 +37,7 @@
  * IRMÃS dentro de um `<Box>` em linha; ver o JSDoc de `../truncate.ts`).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Box, Text, useInput } from 'ink';
+import { Box, Text, useInput, type Key } from 'ink';
 
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
@@ -81,7 +81,7 @@ const LIST_OVERHEAD_ROWS = 9;
 const LIST_MIN_HEIGHT = 5;
 
 const HEADER_TITLE = 'Minhas issues';
-const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Shift+T jobs`; // os 2 espaços iniciais separam da contagem
+const HEADER_HINTS = `  / busca ${glyphs.middleDot} f filtro ${glyphs.middleDot} Ctrl+T jobs`; // os 2 espaços iniciais separam da contagem
 /** Rodapé da home: cada par tecla + verbo é uma unidade; a linha só quebra entre pares (#392). */
 const FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
   [`${glyphs.arrowUp}/${glyphs.arrowDown}`, 'navega,'],
@@ -89,7 +89,7 @@ const FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
   ['Enter', 'abre,'],
   ['/', 'busca,'],
   ['f', 'filtro,'],
-  ['Shift+T', 'jobs,'],
+  ['Ctrl+T', 'jobs,'],
   ['Esc', 'volta.'],
 ];
 /** Rodapé com a busca aberta: o filtro já é explicado na dica acima da lista (#399). */
@@ -402,11 +402,11 @@ export function HomeScreen() {
   );
   useInput(handleSearchResultsInput);
 
-  // #34 (M2-11): Shift+T abre o painel de jobs da sessão (`./jobs.js`) — só fora
-  // da busca (mesma guarda de "/"/"f" acima: dentro do campo, "T" é texto da
-  // query, não um atalho). Maiúscula: a letra solta disparava por engano (#392).
-  const handleJobsShortcut = useCallback((input: string) => {
-    if (input === 'T' && !isTyping()) {
+  // #34 (M2-11): Ctrl+T abre o painel de jobs da sessão (`./jobs.js`) — só fora
+  // da busca (mesma guarda de "/"/"f" acima). Ctrl, e não maiúscula: com Caps
+  // Lock o `T` chegava igual ao Shift e disparava por engano (#392, #407).
+  const handleJobsShortcut = useCallback((input: string, key: Key) => {
+    if (key.ctrl && input === 't' && !isTyping()) {
       pushRef.current('jobs');
     }
   }, []);

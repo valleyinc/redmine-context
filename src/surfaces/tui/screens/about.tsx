@@ -25,12 +25,12 @@ const SHORTCUTS: Array<{ key: string; description: string }> = [
   { key: 'd', description: 'abre o diagnóstico (doctor)' },
   { key: 'c', description: 'abre a configuração (instância e logout)' },
   { key: 'a', description: 'abre a aparência (paleta de cores)' },
-  { key: 'Shift+E', description: 'exporta o bundle da issue (no detalhe)' },
-  { key: 'Shift+T', description: 'abre o painel de jobs (na home e no detalhe)' },
+  { key: 'Ctrl+O', description: 'exporta o bundle da issue (no detalhe)' },
+  { key: 'Ctrl+T', description: 'abre o painel de jobs (na home e no detalhe)' },
   { key: 'b / Esc', description: 'volta para a tela anterior' },
   { key: 'q', description: 'sai da TUI' },
 ];
-/** Coluna das teclas: "b / Esc" e "Shift+E" mais um espaço (#399). */
+/** Coluna das teclas: a maior, "b / Esc" (7), mais 2 de respiro (#399). */
 const KEY_COL = 9;
 /** Colunas fora da descrição: moldura da aplicação 2, `paddingX` da tela 2 e a coluna das teclas. */
 const DESCRIPTION_WIDTH_OVERHEAD = 4 + KEY_COL;

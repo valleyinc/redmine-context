@@ -141,11 +141,15 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida
    por janela. Na descrição e nas notas, a entidade dentro de código fica literal, como o Redmine
    a mostra (#373, `decodeEntitiesOutsideCode`): fence de crases ou tis, `<pre>`/`<code>`, span de
-   crases, `@...@` do Textile e bloco indentado de 4 colunas depois de linha em branco (#404), com
-   as regras dos dois formatos (na dúvida, não decodifica: a continuação recuada de item de lista
-   também fica literal); fence ou tag sem fechamento vai até o fim do valor, a varredura roda sobre
-   as quebras unificadas que o bloco vê (NEL, LS, CR sozinho) e é linear. `bc.`/`pre.` não são
-   código: o redcloth3 do Redmine não tem esses blocos e mostra `bc. &lt;x&gt;` como `bc. <x>`.
+   crases, `@...@` do Textile e bloco indentado de 4 colunas depois de linha em branco, heading,
+   linha de fence ou `---` (#404). Código é a união de três leituras: Textile e CommonMark com as
+   quebras do Redmine (só CRLF e CR) e CommonMark com as quebras que o bloco mostra (NEL, VT e FF
+   viram linha). Assim o recuo não esconde um `<pre>` do Textile, e um NEL não fecha uma fence que
+   o Redmine mostra aberta. Na dúvida, não decodifica; isso é deliberadamente assimétrico: o recuo
+   e a continuação recuada de item de lista ficam literais mesmo no Textile, que os mostra
+   decodificados, porque o bundle não sabe o formatador do projeto. Fence ou tag sem fechamento
+   vai até o fim do valor, e a varredura é linear. `bc.`/`pre.` não são código: o redcloth3 do
+   Redmine não tem esses blocos e mostra `bc. &lt;x&gt;` como `bc. <x>`.
    Exceção deliberada: a fuga `&lt;/untrusted-content&gt;` dentro do código sai neutralizada
    (`‹/untrusted-content›`). O controle,
    o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são tratados à parte (#372, abaixo).

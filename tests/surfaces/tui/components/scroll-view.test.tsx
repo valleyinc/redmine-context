@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ScrollView } from '../../../../src/surfaces/tui/components/scroll-view.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { ctrl, press } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -26,11 +26,6 @@ const ARROW_UP = `${ESC}[A`;
 const ARROW_DOWN = `${ESC}[B`;
 const PAGE_UP = `${ESC}[5~`;
 const PAGE_DOWN = `${ESC}[6~`;
-/**
- * Ctrl+J no protocolo de teclado CSI-u (kitty, WezTerm, foot): `j` com o modificador Ctrl.
- * O byte clássico de Ctrl+J é o LF, que o Ink lê como Enter; neste protocolo chega `j` com `key.ctrl`.
- */
-const CTRL_J_CSI_U = `${ESC}[106;5u`;
 
 /** Gera `count` linhas de texto simples numeradas, já com `key` estável. */
 function makeLines(count: number) {

@@ -13,7 +13,7 @@ import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useListNavigation, type UseListNavigationOptions } from '../../../../src/surfaces/tui/hooks/use-list-navigation.js';
-import { ctrl, press } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -27,11 +27,6 @@ const ARROW_RIGHT = `${ESC}[C`;
 const ARROW_LEFT = `${ESC}[D`;
 /** Enter (retorno de carro). */
 const ENTER = '\r';
-/**
- * Ctrl+J no protocolo de teclado CSI-u (kitty, WezTerm, foot): `j` com o modificador Ctrl.
- * O byte clássico de Ctrl+J é o LF, que o Ink lê como Enter; neste protocolo chega `j` com `key.ctrl`.
- */
-const CTRL_J_CSI_U = `${ESC}[106;5u`;
 
 /** Harness: repassa `onSelect`/`isActive`/`initialIndex` ao hook. */
 function ListHarness({ itemCount, ...options }: { itemCount: number } & UseListNavigationOptions) {

@@ -39,6 +39,12 @@ export function ctrl(letter: string): string {
 }
 
 /**
+ * Ctrl+J no protocolo de teclado CSI-u (kitty, WezTerm, foot): `j` com `key.ctrl`.
+ * O byte clássico de Ctrl+J é o LF, que o Ink lê como Enter, então {@link ctrl} não serve.
+ */
+export const CTRL_J_CSI_U = '\u001B[106;5u';
+
+/**
  * Escreve `keys` e espera o React assentar: render e efeitos pós-commit
  * (incluindo a reassinatura dos `useInput`) já rodaram quando a promise resolve.
  *

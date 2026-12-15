@@ -382,6 +382,19 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     expect(lastFrame()).toContain('[Abertas]');
   });
 
+  it('Ctrl+T com o seletor de status aberto não abre os jobs', async () => {
+    mockState({ status: 'loaded', issues: ISSUES });
+    mockSearchState();
+    const nav = navMock();
+    const { lastFrame, stdin } = renderHome(nav);
+    await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
+
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    await press(stdin, ctrl('t'));
+    expect(nav.push).not.toHaveBeenCalledWith('jobs');
+  });
+
   // Regressão: o Ink entrega a tecla a TODOS os handlers, então o Enter que
   // aplica o filtro abria também a issue selecionada por baixo.
   it('Enter no seletor NÃO abre a issue selecionada', async () => {
@@ -595,9 +608,9 @@ describe('TUI: HomeScreen — painel de jobs (#34)', () => {
     expect(nav.push).not.toHaveBeenCalledWith('jobs');
   });
 
-  it('Ctrl+T com a busca aberta não abre os jobs: a guarda de digitação vale também para o Ctrl (#407)', async () => {
+  it('Ctrl+T com a busca aberta não abre os jobs nem vira texto da query (#407)', async () => {
     mockState({ status: 'loaded', issues: [] });
-    mockSearchState();
+    const spy = mockSearchState();
     const nav = navMock();
     const { lastFrame, stdin } = renderHome(nav);
     await press(stdin, '/');
@@ -605,6 +618,11 @@ describe('TUI: HomeScreen — painel de jobs (#34)', () => {
 
     await typeText(stdin, ctrl('t'));
     expect(nav.push).not.toHaveBeenCalledWith('jobs');
+    // A letra seguinte começa a query: o Ctrl+T não deixou um "t" antes dela.
+    await press(stdin, 'a');
+    await vi.waitFor(() => {
+      expect(spy).toHaveBeenLastCalledWith('a', 'open');
+    });
   });
 
   it('"T" digitado dentro da busca aberta vira texto da query, não navega', async () => {

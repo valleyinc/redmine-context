@@ -240,8 +240,10 @@ export function decodeEntities(text: string): string {
   return chunks.join('');
 }
 
-/** Onde o código pode começar: fence no início da linha (até 3 espaços), sequência de crases, `<pre`/`<code` ou `@`. */
-const CODE_START = /^ {0,3}(`{3,}|~{3,})|`+|<(pre|code)(?=[\s>])|@/gim;
+/** Onde o código pode começar: fence no início da linha (até 3 espaços), recuo de 4 colunas numa linha com texto, sequência de crases, `<pre`/`<code` ou `@`. */
+const CODE_START = /^ {0,3}(`{3,}|~{3,})|^( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|code)(?=[\s>])|@/gim;
+/** Primeira linha que não continua o bloco indentado: nem recuada em 4 colunas, nem em branco. */
+const INDENTED_CLOSE = /^(?! {0,3}\t| {4}|[ \t]*$)/gm;
 /** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
@@ -262,6 +264,21 @@ function fenceEnd(text: string, from: number, fence: string): number {
     }
   }
   return text.length;
+}
+
+/** A linha antes de `at` (início de linha) está em branco, ou `at` é o início do valor: lá o bloco indentado pode abrir. */
+function afterBlankLine(text: string, at: number): boolean {
+  let before = at - 2; // pula a quebra que termina a linha anterior
+  while (before >= 0 && (text[before] === ' ' || text[before] === '\t')) {
+    before--;
+  }
+  return before < 0 || text[before] === '\n';
+}
+
+/** Fim do bloco indentado aberto em `at`: o início da primeira linha que não o continua, ou o fim do texto. */
+function indentedEnd(text: string, at: number): number {
+  INDENTED_CLOSE.lastIndex = at;
+  return INDENTED_CLOSE.exec(text)?.index ?? text.length;
 }
 
 /** Fence de crases com crase no info string (```` ```js``` ````) é span, não fence (CommonMark). */
@@ -311,17 +328,24 @@ function textileCodeEnd(text: string, at: number, lineEnd: number): number {
  * (a entidade sai crua e a detecção dobrada da fence ainda a pega). Os delimitadores ficam no código:
  * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
  *   com crase no info string, as crases são span (CommonMark), não fence;
+ * - bloco indentado (CommonMark, #404): linha com texto recuada em 4 colunas (espaços ou tab), no início
+ *   do valor ou depois de linha em branco, até a primeira linha não recuada e não em branco. A
+ *   continuação recuada de item de lista também conta: erra para "não decodificar";
  * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
  * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
  * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
  *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
- * Fence e tag sem fechamento vão até o fim do valor. Uma varredura: um `@` sem par marca a linha
- * inteira, e a crase sem par é sabida pela última sequência de cada tamanho.
+ * `bc.` e `pre.` não entram: o Textile do Redmine (redcloth3) não tem esses blocos e mostra a
+ * entidade decodificada. Fence e tag sem fechamento vão até o fim do valor. A varredura roda
+ * sobre {@link unifyBreaks}, as quebras que o bloco vai ver (um NEL antes da fence abre a
+ * linha dela). Uma varredura: um `@` sem par marca a linha inteira, e a crase sem par é sabida
+ * pela última sequência de cada tamanho.
  *
- * @param text - Descrição ou nota, crua, do Redmine.
- * @returns O texto com as entidades decodificadas fora de código e o código byte a byte igual.
+ * @param raw - Descrição ou nota, crua, do Redmine.
+ * @returns O texto com as quebras unificadas, as entidades decodificadas fora de código e o código igual.
  */
-export function decodeEntitiesOutsideCode(text: string): string {
+export function decodeEntitiesOutsideCode(raw: string): string {
+  const text = unifyBreaks(raw);
   const chunks: string[] = [];
   let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
   let cursor = 0; // início do trecho fora de código ainda não decodificado
@@ -330,10 +354,12 @@ export function decodeEntitiesOutsideCode(text: string): string {
   let noCloseUntil = -1; // fim da linha em que um `@` já buscou o fechamento sem achar
   CODE_START.lastIndex = 0;
   for (let match = CODE_START.exec(text); match !== null; match = CODE_START.exec(text)) {
-    const [token, fence, tag] = match;
+    const [token, fence, indent, tag] = match;
     const at = match.index;
     let end = -1;
-    if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
+    if (indent !== undefined) {
+      end = afterBlankLine(text, at) ? indentedEnd(text, at) : -1;
+    } else if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
       end = fenceEnd(text, at + token.length, fence);
     } else if (tag !== undefined) {
       const close = HTML_CODE_CLOSE[tag.toLowerCase() as keyof typeof HTML_CODE_CLOSE];

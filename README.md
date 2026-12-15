@@ -291,6 +291,7 @@ de texto completa — mesma credencial e mesmo core da CLI/MCP:
 | Aparência | `a` no Início | escolher a **paleta de cores** (preview ao vivo) |
 
 Atalhos globais: `Esc` volta · `q` sai · `Ctrl+C` duas vezes sai · `?` atalhos.
+`Ctrl+O` (exportar) e `Ctrl+T` (jobs) dependem da configuração padrão do terminal: quem remapear essas teclas no emulador, ou acrescentá-las a `terminal.integrated.commandsToSkipShell` no VS Code, perde o atalho. `Ctrl+E` não é usado porque o terminal integrado do VS Code no Windows e no Linux o captura.
 Sessão expirada (401) reabre o login e retoma a operação automaticamente.
 Em `NO_COLOR`, `CI=true` ou saída não-TTY, a TUI cede lugar ao modo texto puro.
 

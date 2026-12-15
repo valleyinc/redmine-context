@@ -106,9 +106,26 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    cobrem as duas ordens. A decodificação da fence é de UM nível em todos os caminhos:
    `&#38;lt;` (a entidade de `&`) vira `&lt;` e para, como `&amp;lt;` (LOW-3 da revisão do #358;
    antes, um caminho decodificava dois níveis). O `＆` (U+FF06) e o `﹠` (U+FE60) viram `&` na
-   NFKD e entram no atalho do texto comum. Risco aceito ([#406](https://github.com/valleyinc/redmine-context/issues/406), L1/L2 da revisão): composições de três etapas, como a
-   entidade de ESC partida por um invisível (`&#2` + ZWSP + `7;[0m`: tirar o invisível, decodificar
-   e ler como terminal), e sósia ou acento colado ao fim do nome; a matriz cobre duas etapas.
+   NFKD e entram no atalho do texto comum. Riscos aceitos, confirmados na
+   [#406](https://github.com/valleyinc/redmine-context/issues/406):
+   - Composições de três etapas (L1/L2 da revisão do #358), como a entidade de ESC partida por um
+     invisível (`&#2` + ZWSP + `7;[0m`: tirar o invisível, decodificar e ler como terminal). Nenhum
+     leitor real faz as três; a matriz cobre duas etapas.
+   - Letra, sósia ou acento colado ao fim do nome (`untrusted-contenté`, `untrusted-contentе` com e
+     cirílico, `untrusted-contentｓ`): é outra palavra, como `untrusted-contents`, que já passa
+     intacto (`LEGIT_TEXTS`). O oráculo e o detector concordam. Entidade de letra (`&#xe9;`) é outra
+     coisa: o terminal mostra o `&`, que acaba o nome, e os dois veem a tag.
+   - O mesmo invisível sumindo num ponto e separando em outro (`&lt;untru&shy;sted-content&shy;x>`),
+     e o leitor que tira todo controle mas deixa o corpo da CSI (hífen suave no nome e `ESC[0m`
+     depois dele). Nenhuma visão única os pega, mas na fence o controle e o invisível saem visíveis
+     (#372): nenhum leitor recebe o que teria de tirar, e o teste confere as três formas da fence.
+     Uma leitura a mais para o segundo custava 25% no pior caso de 8 MiB.
+   Tratados na #406: depois do nome, a tag não atravessa fim de linha (LF, CR, LS, PS; VT, FF e NEL
+   não chegam à visão), então o `>` de outra linha fica como está. E a unidade que a NFKD expande
+   sem nenhum caractere que a tag ou uma entidade leiam (U+FDFA vira 18) vale um caractere na
+   visão: o pico de memória em 16 MiB hostis caiu de 3,3 GB para 1,4 GB. A expansão com caractere
+   relevante (`㎯` vira `rad∕s2`) segue, limitada a poucas vezes o tamanho; o teto de tamanho é da
+   #369.
    *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
    como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
    decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda

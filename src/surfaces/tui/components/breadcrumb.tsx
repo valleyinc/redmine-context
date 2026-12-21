@@ -12,7 +12,7 @@
  *
  * Sempre UMA linha (#402): deixado ao Ink, o caminho quebrava em 2 a 40 colunas
  * e cortava letras (`Iníci ›Minhas issue ›Detalhe da`), roubando uma linha da
- * tela. {@link fitBreadcrumb} encurta os títulos antes de renderizar; o
+ * tela. {@link fitBreadcrumb} encurta o caminho antes de renderizar; o
  * `truncate-end` só segura larguras em que nem as reticências cabem.
  */
 import { Box, Text } from 'ink';
@@ -23,6 +23,7 @@ import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { SCREENS, type ScreenName } from '../screen.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
+import { wrapLine } from '../wrap.js';
 
 export interface BreadcrumbProps {
   /** Pilha de telas navegadas (base -> topo) — o topo é a tela atual. */
@@ -35,36 +36,65 @@ const WIDTH_OVERHEAD = 4;
 const SEPARATOR = ` ${symbols.pointerSmall} `;
 
 /**
- * Encaixa o caminho em `width` colunas (#402), cortando cada título pelo fim e
- * do mais antigo para o atual: o título da tela atual é o último a encolher.
+ * Corta `title` em até `max` colunas no limite de palavra, terminando com a
+ * reticência (`Detalhe da…`, não `Detalhe da i…`). Palavra maior que o espaço é
+ * cortada à força, como no `wrapLine`.
+ */
+function cutTitle(title: string, max: number, ellipsis: string): string {
+  if (title.length <= max) return title;
+  if (max <= ellipsis.length) return ellipsis;
+  return `${wrapLine(title, max - ellipsis.length)[0]!.trimEnd()}${ellipsis}`;
+}
+
+/**
+ * Encaixa o caminho em `width` colunas (#402). A tela atual é sempre a última a perder espaço.
  *
- * Primeiro cada título desce até 1 letra + reticência; se ainda não couber,
- * até só a reticência. O espaço antes da reticência sai (`Detalhe da…`).
+ * 1. Títulos de um mesmo grupo não repetem o prefixo: `Onboarding › URL` seguido de
+ *    `Onboarding › Modo` vira `Onboarding › URL › Modo`.
+ * 2. Os ancestrais mais antigos colapsam num único `…`, preservando o pai e a tela atual.
+ * 3. O pai é cortado no limite de palavra, e só então a tela atual: primeiro até
+ *    1 letra + reticência, depois até só a reticência.
  *
  * @param titles - Títulos da pilha (base -> topo).
  * @param width - Colunas disponíveis para o caminho.
  * @param ellipsis - Marcador de corte (`…`, ou `...` em ASCII).
- * @param separatorWidth - Largura do separador entre dois títulos.
- * @returns Os títulos, cortados só o necessário.
+ * @param separator - Separador entre os títulos, também o que divide um título de grupo.
+ * @returns Os segmentos a mostrar; o último é a tela atual.
  * @example
- * fitBreadcrumb(['Início', 'Minhas issues', 'Detalhe da issue'], 36, '…', 3);
- * // ['I…', 'Minhas issu…', 'Detalhe da issue']
+ * fitBreadcrumb(['Início', 'Minhas issues', 'Detalhe da issue'], 36, '…', ' › ');
+ * // ['…', 'Minhas issues', 'Detalhe da issue']
  */
 export function fitBreadcrumb(
   titles: readonly string[],
   width: number,
   ellipsis: string,
-  separatorWidth: number,
+  separator: string,
 ): string[] {
-  const fitted = [...titles];
-  let excess = fitted.reduce((sum, title) => sum + title.length, 0) + separatorWidth * (fitted.length - 1) - width;
+  const segments: string[] = [];
+  let previousGroup = '';
+  for (const title of titles) {
+    const parts = title.split(separator);
+    const group = parts.slice(0, -1).join(separator);
+    segments.push(...(group !== '' && group === previousGroup ? parts.slice(-1) : parts));
+    previousGroup = group;
+  }
 
+  const length = (list: readonly string[]): number =>
+    list.reduce((sum, segment) => sum + segment.length, 0) + separator.length * (list.length - 1);
+
+  for (let collapsed = 0; collapsed <= segments.length - 2; collapsed += 1) {
+    const candidate = collapsed === 0 ? segments : [ellipsis, ...segments.slice(collapsed)];
+    if (length(candidate) <= width) return candidate;
+  }
+
+  const fitted = segments.length > 2 ? [ellipsis, ...segments.slice(-2)] : segments;
+  let excess = length(fitted) - width;
+  const shrinkable = fitted.length > 1 ? [fitted.length - 2, fitted.length - 1] : [0];
   for (const floor of [ellipsis.length + 1, ellipsis.length]) {
-    for (let index = 0; index < fitted.length && excess > 0; index += 1) {
+    for (const index of shrinkable) {
+      if (excess <= 0) break;
       const title = fitted[index]!;
-      const target = Math.max(floor, title.length - excess);
-      if (target >= title.length) continue;
-      const cut = `${title.slice(0, Math.max(0, target - ellipsis.length)).trimEnd()}${ellipsis}`;
+      const cut = cutTitle(title, Math.max(floor, title.length - excess), ellipsis);
       excess -= title.length - cut.length;
       fitted[index] = cut;
     }
@@ -75,14 +105,14 @@ export function fitBreadcrumb(
 /** Breadcrumb fixo no topo do app: título da tela atual em destaque, caminho anterior discreto. */
 export function Breadcrumb({ stack }: BreadcrumbProps) {
   const theme = useTheme();
-  const lastIndex = stack.length - 1;
   const segments: ReactNode[] = [];
   const titles = fitBreadcrumb(
     stack.map((name) => SCREENS[name].title),
     useTerminalWidth() - WIDTH_OVERHEAD,
     glyphs.ellipsis,
-    SEPARATOR.length,
+    SEPARATOR,
   );
+  const lastIndex = titles.length - 1; // pelo caminho, não pela pilha: um título de grupo vira 2 segmentos
 
   titles.forEach((title, index) => {
     const isCurrent = index === lastIndex;

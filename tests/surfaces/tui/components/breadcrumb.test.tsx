@@ -85,34 +85,48 @@ describe('TUI: Breadcrumb', () => {
 });
 
 describe('TUI: fitBreadcrumb (#402)', () => {
+  const SEP = ' › ';
   const TITLES = ['Início', 'Minhas issues', 'Detalhe da issue'];
+  const fit = (titles: readonly string[], width: number, ellipsis = '…'): string[] => fitBreadcrumb(titles, width, ellipsis, SEP);
 
   it('devolve os títulos intactos quando cabem', () => {
-    expect(fitBreadcrumb(TITLES, 60, '…', 3)).toEqual(TITLES);
+    expect(fit(TITLES, 60)).toEqual(TITLES);
   });
 
-  it('corta do título mais antigo para o atual, pelo fim de cada um', () => {
-    // 6 + 13 + 16 + 2 separadores de 3 = 41; em 36 há 5 a cortar: 4 do primeiro (até o mínimo) e 1 do segundo.
-    expect(fitBreadcrumb(TITLES, 36, '…', 3)).toEqual(['I…', 'Minhas issu…', 'Detalhe da issue']);
+  it('não repete o prefixo de grupo do título anterior (onboarding)', () => {
+    const onboarding = ['Início', 'Onboarding › URL', 'Onboarding › Modo', 'Onboarding › Login'];
+    expect(fit(onboarding, 100)).toEqual(['Início', 'Onboarding', 'URL', 'Modo', 'Login']);
   });
 
-  it('só encolhe o título atual quando os anteriores já estão no mínimo', () => {
-    const fitted = fitBreadcrumb(TITLES, 23, '…', 3);
-    expect(fitted).toEqual(['I…', 'M…', 'Detalhe da i…']);
-    expect(fitted.join(' › ').length).toBe(23);
+  it('colapsa os ancestrais mais antigos num único …, mantendo o pai e a tela atual', () => {
+    expect(fit(TITLES, 36)).toEqual(['…', 'Minhas issues', 'Detalhe da issue']);
+    expect(fit([...TITLES, 'Exportar'], 36)).toEqual(['…', 'Detalhe da issue', 'Exportar']);
+  });
+
+  it('o passo atual do onboarding nunca some (era `Onboarding ›...` em ASCII a 40)', () => {
+    const fitted = fit(['Início', 'Onboarding › URL', 'Onboarding › Modo', 'Onboarding › Login'], 36, '...');
+    expect(fitted.at(-1)).toBe('Login');
+    expect(fitted.join(SEP).length).toBeLessThanOrEqual(36);
+  });
+
+  it('depois do colapso, corta o pai e só então a tela atual, no limite de palavra', () => {
+    expect(fit(TITLES, 26)).toEqual(['…', 'Mi…', 'Detalhe da issue']);
+    const fitted = fit(TITLES, 20);
+    expect(fitted).toEqual(['…', 'M…', 'Detalhe da…']); // sem `Detalhe da i…` nem espaço antes da reticência
+    expect(fitted.join(SEP).length).toBe(20);
+  });
+
+  it('com dois títulos não há o que colapsar: corta o anterior e depois o atual', () => {
+    expect(fit(['Início', 'Atalhos'], 10)).toEqual(['I…', 'Atal…']);
   });
 
   it('fallback ASCII: desconta os 3 caracteres do ...', () => {
-    const fitted = fitBreadcrumb(TITLES, 36, '...', 3);
-    expect(fitted).toEqual(['I...', 'Minhas...', 'Detalhe da issue']); // sem espaço antes da reticência
-    expect(fitted.join(' > ').length).toBeLessThanOrEqual(36);
-  });
-
-  it('não deixa espaço antes da reticência', () => {
-    expect(fitBreadcrumb(['Início', 'Detalhe da issue'], 17, '…', 3)).toEqual(['I…', 'Detalhe da…']);
+    const fitted = fit(TITLES, 36, '...');
+    expect(fitted).toEqual(['...', 'Minhas...', 'Detalhe da issue']);
+    expect(fitted.join(SEP).length).toBeLessThanOrEqual(36);
   });
 
   it('largura que nem os mínimos comportam: cada título vira só a reticência', () => {
-    expect(fitBreadcrumb(TITLES, 5, '…', 3)).toEqual(['…', '…', '…']);
+    expect(fit(TITLES, 5)).toEqual(['…', '…', '…']);
   });
 });

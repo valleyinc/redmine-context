@@ -6,10 +6,10 @@
  * Escrito ANTES da implementação (TDD).
  *
  * As teclas passam por `press`/`typeText` (`../../helpers/keys.ts`), que só
- * devolvem com o React assentado (#357). O breadcrumb lista a pilha INTEIRA
- * ("Início › Onboarding › URL › … › Login"): o título de uma tela anterior
- * está no frame antes do Esc. Por isso cada volta exige também que o título
- * da tela de cima tenha SAÍDO do frame.
+ * devolvem com o React assentado (#357). O breadcrumb lista a pilha INTEIRA,
+ * sem repetir o grupo ("Início › Onboarding › URL › Modo › Login", #402): o
+ * caminho até a tela de baixo está no frame antes do Esc. Por isso cada volta
+ * exige também que o caminho até a tela de cima tenha SAÍDO do frame.
  */
 import { render as inkRender } from 'ink-testing-library';
 
@@ -28,6 +28,7 @@ import { TOOL_NAME } from '../../../../../src/index.js';
 import { App } from '../../../../../src/surfaces/tui/app.js';
 import { resetTypingGuard } from '../../../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { SCREENS } from '../../../../../src/surfaces/tui/screen.js';
+import { symbols } from '../../../../../src/surfaces/tui/symbols.js';
 import { URL_PLACEHOLDER } from '../../../../../src/surfaces/tui/screens/onboarding/url.js';
 import { press, typeText } from '../../helpers/keys.js';
 
@@ -53,10 +54,14 @@ describe('TUI: fluxo de onboarding (Início → URL → Modo → Login)', () => 
   });
 
   it('percorre URL → Modo → Login e volta com Esc, tela a tela, até o Início', async () => {
+    const path = (...titles: string[]): string => titles.join(` ${symbols.pointerSmall} `);
+    const TO_URL = path(SCREENS.welcome.title, 'Onboarding', 'URL');
+    const TO_MODE = path(SCREENS.welcome.title, 'Onboarding', 'URL', 'Modo');
+    const TO_LOGIN = path(SCREENS.welcome.title, 'Onboarding', 'URL', 'Modo', 'Login');
     const { lastFrame, stdin } = render(<App />);
 
     await press(stdin, ENTER);
-    await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-url'].title));
+    await vi.waitFor(() => expect(lastFrame()).toContain(TO_URL));
 
     // Uma URL diferente do placeholder: antes era 'https://redmine.example',
     // IGUAL a ele, e a espera pelo texto passava antes de o valor entrar.
@@ -66,27 +71,27 @@ describe('TUI: fluxo de onboarding (Início → URL → Modo → Login)', () => 
       expect(lastFrame()).not.toContain(URL_PLACEHOLDER);
     });
     await press(stdin, ENTER);
-    await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-mode'].title));
+    await vi.waitFor(() => expect(lastFrame()).toContain(TO_MODE));
 
     await press(stdin, ENTER);
-    await vi.waitFor(() => expect(lastFrame()).toContain(SCREENS['onboarding-login'].title));
+    await vi.waitFor(() => expect(lastFrame()).toContain(TO_LOGIN));
 
-    // Cada Esc tira a tela de cima do breadcrumb. Só `toContain` do título de
+    // Cada Esc tira a tela de cima do breadcrumb. Só `toContain` do caminho de
     // baixo passava com um Esc ignorado: ele já estava no frame.
     await press(stdin, ESC_KEY);
     await vi.waitFor(() => {
-      expect(lastFrame()).not.toContain(SCREENS['onboarding-login'].title);
-      expect(lastFrame()).toContain(SCREENS['onboarding-mode'].title);
+      expect(lastFrame()).not.toContain(TO_LOGIN);
+      expect(lastFrame()).toContain(TO_MODE);
     });
 
     await press(stdin, ESC_KEY);
     await vi.waitFor(() => {
-      expect(lastFrame()).not.toContain(SCREENS['onboarding-mode'].title);
-      expect(lastFrame()).toContain(SCREENS['onboarding-url'].title);
+      expect(lastFrame()).not.toContain(TO_MODE);
+      expect(lastFrame()).toContain(TO_URL);
     });
 
     await press(stdin, ESC_KEY);
     await vi.waitFor(() => expect(lastFrame()).toContain(TOOL_NAME));
-    expect(lastFrame()).not.toContain(SCREENS['onboarding-url'].title);
+    expect(lastFrame()).not.toContain(TO_URL);
   });
 });

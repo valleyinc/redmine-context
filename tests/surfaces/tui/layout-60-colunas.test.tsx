@@ -37,7 +37,10 @@ vi.mock('../../../src/surfaces/tui/hooks/use-issue-detail.js', async (importOrig
   return { ...actual, useIssueDetail: vi.fn() };
 });
 
+import { Box } from 'ink';
+
 import type { Issue } from '../../../src/index.js';
+import { Breadcrumb } from '../../../src/surfaces/tui/components/breadcrumb.js';
 import { dateFormats, formatDateTime } from '../../../src/i18n/dates.js';
 import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/tui/navigation.js';
 import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
@@ -416,6 +419,34 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     expect(flat(lastFrame())).toContain('r tenta de novo, Ctrl+T jobs, b volta.');
     expect(lines(lastFrame()).some((line) => line.includes('r tenta de novo, Ctrl+T jobs, b volta.'))).toBe(false); // a premissa: quebrou
     expectInsideTerminal(lastFrame(), 38, HEIGHT - 3);
+    cleanup();
+  });
+  // #402: a sonda do designer — moldura, Breadcrumb real e a altura sem a moldura, como o AppShell monta.
+  it.each([40, 50, 60])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela', (width) => {
+    const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
+    vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
+      state: { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} },
+      retry: vi.fn(),
+    });
+    const { lastFrame, cleanup } = renderAtWidth(
+      <ThemeProvider>
+        <Box flexDirection="column" minHeight={HEIGHT - 2} borderStyle="single">
+          <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
+          <TerminalHeightProvider height={HEIGHT - 2}>
+            <NavigationProvider value={navMock()}>
+              <HomeSelectionProvider>
+                <LoadedIssueProvider>
+                  <IssueDetailScreen />
+                </LoadedIssueProvider>
+              </HomeSelectionProvider>
+            </NavigationProvider>
+          </TerminalHeightProvider>
+        </Box>
+      </ThemeProvider>,
+      width,
+    );
+    expect(flat(lastFrame())).toContain('b volta.');
+    expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
 });

@@ -100,6 +100,8 @@ const SEARCH_FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
 ];
 /** Dica sob os erros e o login cancelado da lista, colada à mensagem. */
 const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['r', 'tenta de novo.']];
+/** Rótulo do campo da busca, com o espaço que o separa do campo. */
+const SEARCH_LABEL = 'Buscar: ';
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
@@ -479,13 +481,15 @@ export function HomeScreen() {
           <Box>
             {/* Rótulo que não encolhe: o Ink comia o espaço antes do campo, ou cortava o rótulo (#402). */}
             <Box flexShrink={0}>
-              <Text color={theme.primary}>Buscar: </Text>
+              <Text color={theme.primary}>{SEARCH_LABEL}</Text>
             </Box>
             <TextInput
               value={query}
               onChange={setQuery}
               placeholder={`digite para buscar${glyphs.ellipsis}`}
               isActive={isSearching}
+              // O que sobra depois do rótulo e do filtro: sem teto, o campo quebrava e o cursor caía sozinho na linha de baixo (#402).
+              maxWidth={terminalWidth - HEADER_WIDTH_OVERHEAD - SEARCH_LABEL.length - ` [${statusFilterLabel(statusOptions, statusFilter)}]`.length}
             />
             <Text color={statusFilterColor(theme, statusFilter, statusFilterLabel(statusOptions, statusFilter))}>
               {' '}

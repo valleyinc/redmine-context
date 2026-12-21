@@ -262,7 +262,11 @@ describe('#392 — cabeçalho da home', () => {
     const { lastFrame, stdin, cleanup } = renderHome(width);
     await press(stdin, '/');
     await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
-    expect(stripAnsi(lastFrame() ?? '')).toContain('Buscar: digite');
+    expect(stripAnsi(lastFrame() ?? '')).toContain('Buscar: digi'); // a 28, o placeholder já sai cortado
+    // O campo não quebra: placeholder cortado com reticência e o filtro na mesma linha, sem o cursor sozinho embaixo.
+    const field = lines(lastFrame()).findIndex((line) => line.includes('Buscar:'));
+    expect(lines(lastFrame())[field]).toMatch(/Buscar: digi.*… +\[Abertas\]/);
+    expect(lines(lastFrame())[field + 1]?.trim()).toBe('');
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });

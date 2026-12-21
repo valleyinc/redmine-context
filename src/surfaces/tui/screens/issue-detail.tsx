@@ -85,6 +85,7 @@ const CONTENT_OVERHEAD_ROWS = 13;
 /**
  * Piso da viewport, só para terminais muito baixos: abaixo dele o frame passa da tela.
  * Era 6 e agia já num terminal de 24 linhas a 40 colunas, onde a conta dá 5 (#402).
+ * Tamanho mínimo em que o detalhe cabe inteiro, a 40 colunas: 22 linhas, ou 23 com um assunto de 2 linhas.
  */
 const CONTENT_MIN_HEIGHT = 3;
 

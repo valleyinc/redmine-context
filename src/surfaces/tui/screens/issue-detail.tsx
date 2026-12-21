@@ -85,7 +85,7 @@ const CONTENT_OVERHEAD_ROWS = 13;
 /**
  * Piso da viewport, só para terminais muito baixos: abaixo dele o frame passa da tela.
  * Era 6 e agia já num terminal de 24 linhas a 40 colunas, onde a conta dá 5 (#402).
- * Tamanho mínimo em que o detalhe cabe inteiro, a 40 colunas: 22 linhas, ou 23 com um assunto de 2 linhas.
+ * Tamanho mínimo em que o detalhe cabe inteiro, a 40 colunas: 22 linhas, +1 por linha extra do assunto (no máximo +2).
  */
 const CONTENT_MIN_HEIGHT = 3;
 
@@ -345,6 +345,21 @@ function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
  * `b` (ou `Esc`, atalho global) volta para a home — `selectedIndex` da lista
  * é preservado via `./home-selection.js`.
  */
+/** Teto de linhas do assunto: o Redmine aceita 255 caracteres, e sem teto a viewport some (#402). */
+const SUBJECT_MAX_ROWS = 3;
+
+/**
+ * Quebra `#id assunto` por palavra em até {@link SUBJECT_MAX_ROWS} linhas; a última
+ * termina com reticência quando sobra texto. O assunto inteiro segue no export.
+ */
+function subjectRows(subject: string, width: number): string[] {
+  const rows = wrapLine(subject, width);
+  if (rows.length <= SUBJECT_MAX_ROWS) return rows;
+  const last = rows[SUBJECT_MAX_ROWS - 1]!;
+  const kept = `${last} ${rows[SUBJECT_MAX_ROWS]}`; // o corte por palavra decide o que cabe junto da reticência
+  return [...rows.slice(0, SUBJECT_MAX_ROWS - 1), `${wrapLine(kept, width - glyphs.ellipsis.length)[0]!.trimEnd()}${glyphs.ellipsis}`];
+}
+
 export function IssueDetailScreen() {
   const { pop, push } = useNavigation();
   const theme = useTheme();
@@ -366,7 +381,7 @@ export function IssueDetailScreen() {
   // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
   // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
   // Assunto comprido quebra em várias linhas: as que passam de 1 saem da viewport (#402).
-  const subjectLines = view === undefined ? [] : wrapLine(`#${view.issue.id} ${view.issue.subject}`, contentWidth);
+  const subjectLines = view === undefined ? [] : subjectRows(`#${view.issue.id} ${view.issue.subject}`, contentWidth);
   const metaRows = (metaOneLine ? 0 : 2) + Math.max(0, subjectLines.length - 1); // empilhado, o bloco ganha 2 linhas e a viewport as cede
   const canRetry =
     state.status === 'error-network' ||

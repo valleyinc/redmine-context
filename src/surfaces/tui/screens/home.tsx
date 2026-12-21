@@ -102,6 +102,7 @@ const SEARCH_FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
 const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['r', 'tenta de novo.']];
 /** Rótulo do campo da busca, com o espaço que o separa do campo. */
 const SEARCH_LABEL = 'Buscar: ';
+const SEARCH_PLACEHOLDER = `digite para buscar${glyphs.ellipsis}`;
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
@@ -129,6 +130,31 @@ function fitHeader(width: number, label: string, count: string, hints: string): 
   const room = width - fixed;
   if (label.length <= room) return { label, hints: '' };
   return { label: wrapLine(label, Math.max(1, room - glyphs.ellipsis.length))[0] + glyphs.ellipsis, hints: '' };
+}
+
+/** Piso do campo da busca: 15 colunas de texto e 1 de cursor (#402). */
+const SEARCH_FIELD_MIN = 16;
+
+/**
+ * Divide a linha da busca entre o campo e o filtro (#402): o campo tem
+ * prioridade, e o filtro cede. Ele é cortado no limite de palavra, como no
+ * cabeçalho, e sai da linha quando não sobra espaço: o cabeçalho logo acima já
+ * mostra o filtro atual.
+ *
+ * @param width - Colunas úteis da linha, depois do rótulo `Buscar: `.
+ * @param placeholderWidth - Largura do placeholder; o campo não pede mais que ela + o cursor.
+ * @param label - Rótulo do filtro de status.
+ * @returns A largura do campo e o rótulo do filtro, ou `''` para escondê-lo.
+ * @example
+ * fitSearchLine(28, 19, 'Aguardando validação do cliente'); // { field: 16, label: 'Aguardan…' }
+ */
+export function fitSearchLine(width: number, placeholderWidth: number, label: string): { field: number; label: string } {
+  const badge = label.length + 3; // " [" + "]"
+  const field = Math.min(width, placeholderWidth + 1, Math.max(SEARCH_FIELD_MIN, width - badge));
+  const room = width - field - 3;
+  if (room >= label.length) return { field, label };
+  if (room <= glyphs.ellipsis.length) return { field, label: '' };
+  return { field, label: wrapLine(label, room - glyphs.ellipsis.length)[0]!.trimEnd() + glyphs.ellipsis };
 }
 
 /**
@@ -418,6 +444,7 @@ export function HomeScreen() {
 
   const searchState = search.state;
   const statusLabel = statusFilterLabel(statusOptions, statusFilter);
+  const searchLine = fitSearchLine(terminalWidth - HEADER_WIDTH_OVERHEAD - SEARCH_LABEL.length, SEARCH_PLACEHOLDER.length, statusLabel);
   const headerCount =
     state.status === 'loaded' ? ` ${glyphs.middleDot} ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}` : '';
   const header = fitHeader(
@@ -486,15 +513,17 @@ export function HomeScreen() {
             <TextInput
               value={query}
               onChange={setQuery}
-              placeholder={`digite para buscar${glyphs.ellipsis}`}
+              placeholder={SEARCH_PLACEHOLDER}
               isActive={isSearching}
-              // O que sobra depois do rótulo e do filtro: sem teto, o campo quebrava e o cursor caía sozinho na linha de baixo (#402).
-              maxWidth={terminalWidth - HEADER_WIDTH_OVERHEAD - SEARCH_LABEL.length - ` [${statusFilterLabel(statusOptions, statusFilter)}]`.length}
+              // Com teto: sem ele, o campo quebrava e o cursor caía sozinho na linha de baixo (#402).
+              maxWidth={searchLine.field}
             />
-            <Text color={statusFilterColor(theme, statusFilter, statusFilterLabel(statusOptions, statusFilter))}>
-              {' '}
-              [{statusFilterLabel(statusOptions, statusFilter)}]
-            </Text>
+            {searchLine.label !== '' ? (
+              <Text color={statusFilterColor(theme, statusFilter, statusLabel)}>
+                {' '}
+                [{searchLine.label}]
+              </Text>
+            ) : null}
           </Box>
 
           {searchState.status === 'idle' ? (

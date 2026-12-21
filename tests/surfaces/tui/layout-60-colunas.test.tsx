@@ -52,7 +52,7 @@ import type { MyIssue } from '../../../src/surfaces/tui/hooks/use-my-issues.js';
 import * as useStatusOptionsModule from '../../../src/surfaces/tui/hooks/use-status-options.js';
 import { TerminalHeightProvider } from '../../../src/surfaces/tui/hooks/use-terminal-width.js';
 import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
-import { HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
+import { fitSearchLine, HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
 import { IssueDetailScreen } from '../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
@@ -265,8 +265,30 @@ describe('#392 — cabeçalho da home', () => {
     expect(stripAnsi(lastFrame() ?? '')).toContain('Buscar: digi'); // a 28, o placeholder já sai cortado
     // O campo não quebra: placeholder cortado com reticência e o filtro na mesma linha, sem o cursor sozinho embaixo.
     const field = lines(lastFrame()).findIndex((line) => line.includes('Buscar:'));
-    expect(lines(lastFrame())[field]).toMatch(/Buscar: digi.*… +\[Abertas\]/);
+    // A 28 o filtro sai da linha (o cabeçalho logo acima já o mostra); nas outras, fica inteiro ao lado do campo.
+    expect(lines(lastFrame())[field]).toMatch(width === 28 ? /Buscar: digite para bu…\s*$/ : /Buscar: digi.*… +\[Abertas\]/);
     expect(lines(lastFrame())[field + 1]?.trim()).toBe('');
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  // Recheck do designer: com status longo o campo ficava sem largura (`Buscar: … [Aguardando validação do` / `cliente]`).
+  it.each([38, 48, 58])('#402: %i colunas, status longo: o campo tem prioridade e o filtro cede, numa linha só', async (width) => {
+    const { lastFrame, stdin, cleanup } = renderHome(width);
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    await press(stdin, ARROW_DOWN); // o seletor abre no filtro atual (Abertas)
+    await press(stdin, ARROW_DOWN);
+    await press(stdin, '\r');
+    await vi.waitFor(() => expect(lastFrame()).not.toContain('Filtrar por status'));
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    const rendered = lines(lastFrame());
+    const field = rendered.findIndex((line) => line.includes('Buscar:'));
+    expect(rendered[field]).toMatch(/Buscar: digite para bu/); // 15 colunas de texto, no mínimo
+    expect(rendered[field + 1]?.trim()).toBe(''); // o filtro não quebrou para a linha de baixo
+    const badge = /\[(.+)\]\s*$/.exec(rendered[field]!);
+    if (badge !== null) expect(LONG_STATUS.startsWith(badge[1]!.replace(/…$/, ''))).toBe(true); // cortado, nunca outro texto
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
@@ -459,6 +481,7 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     [50, LONG_SUBJECT],
     [60, LONG_SUBJECT],
     [60, `${LONG_SUBJECT} e do anexo de serviços`],
+    [40, `${LONG_SUBJECT} ${'e dos anexos de serviços do contrato '.repeat(5)}`.trim()], // ~230: o assunto para em 3 linhas
   ])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela (assunto "%s")', (width, subject) => {
     const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
     vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
@@ -483,7 +506,9 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
       width,
     );
     expect(flat(lastFrame())).toContain('b volta.');
-    expect(stripAnsi(lastFrame() ?? '').replace(/[│\s]+/g, ' ')).toContain(`#321 ${subject}`); // quebra, mas sai inteiro (sem a borda da moldura)
+    const shown = stripAnsi(lastFrame() ?? '').replace(/[│\s]+/g, ' '); // sem a borda da moldura
+    if (subject.length < 100) expect(shown).toContain(`#321 ${subject}`); // quebra, mas sai inteiro
+    else expect(shown).toMatch(/#321 Revisar contrato .+… \[Em andamento\]/); // até 3 linhas, a última com reticência
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
@@ -589,5 +614,27 @@ describe('#399 — detalhe: linha Autor/Responsável', () => {
       return rows;
     });
     expect(heights).toEqual([HEIGHT - 3, HEIGHT - 3, HEIGHT - 3]); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3)
+  });
+});
+
+describe('#402 — fitSearchLine', () => {
+  const PLACEHOLDER = 19; // `digite para buscar…`
+
+  it('filtro curto: campo com o que sobra, filtro inteiro', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, 'Abertas')).toEqual({ field: 18, label: 'Abertas' });
+    expect(fitSearchLine(80, PLACEHOLDER, 'Abertas')).toEqual({ field: 20, label: 'Abertas' }); // o campo não pede mais que o placeholder + cursor
+  });
+
+  it('filtro longo: o campo fica no piso de 16 e o filtro é cortado', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 16, label: 'Aguardan…' });
+    expect(fitSearchLine(38, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 16, label: 'Aguardando…' });
+  });
+
+  it('sem espaço para o filtro, ele sai da linha', () => {
+    expect(fitSearchLine(16, PLACEHOLDER, 'Abertas')).toEqual({ field: 16, label: '' });
+  });
+
+  it('linha menor que o piso: o campo ocupa a linha toda', () => {
+    expect(fitSearchLine(10, PLACEHOLDER, 'Abertas')).toEqual({ field: 10, label: '' });
   });
 });

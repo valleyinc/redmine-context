@@ -46,6 +46,7 @@ import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/
 import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import type { IssueDetailState } from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import * as useIssueSearchModule from '../../../src/surfaces/tui/hooks/use-issue-search.js';
+import type { IssueSearchState } from '../../../src/surfaces/tui/hooks/use-issue-search.js';
 import * as useMyIssuesModule from '../../../src/surfaces/tui/hooks/use-my-issues.js';
 import type { MyIssue } from '../../../src/surfaces/tui/hooks/use-my-issues.js';
 import * as useStatusOptionsModule from '../../../src/surfaces/tui/hooks/use-status-options.js';
@@ -122,12 +123,12 @@ afterEach(() => {
 });
 
 describe('#392 — cabeçalho da home', () => {
-  function renderHome(width: number, count = 12) {
+  function renderHome(width: number, count = 12, search: IssueSearchState = { status: 'idle' }) {
     vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({
       state: { status: 'loaded', issues: issues(count) },
       retry: vi.fn(),
     });
-    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: { status: 'idle' }, clear: vi.fn() });
+    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: search, clear: vi.fn() });
     vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue(STATUS_OPTIONS);
     return renderAtWidth(
       <ThemeProvider>
@@ -253,6 +254,30 @@ describe('#392 — cabeçalho da home', () => {
     for (const line of footer) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
     if (width === 40) expect(footer[1]?.trim()).toBe('Enter abre.');
     expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  // 38 e 28: o harness não tem a moldura da aplicação; são os úteis de um terminal de 40 e de 30.
+  it.each([28, 38, 58, 98])('#402: %i colunas: o campo da busca mantém o espaço depois de Buscar:', async (width) => {
+    const { lastFrame, stdin, cleanup } = renderHome(width);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    expect(stripAnsi(lastFrame() ?? '')).toContain('Buscar: digite');
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it.each([28, 38])('#402: %i colunas: login cancelado na busca quebra sem espaço no início da continuação', async (width) => {
+    const message = 'Login cancelado. Digite de novo para tentar.';
+    const { lastFrame, stdin, cleanup } = renderHome(width, 12, { status: 'auth-aborted', message });
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    const rendered = lines(lastFrame());
+    const start = rendered.findIndex((line) => line.includes('Login cancelado.'));
+    const block = rendered.slice(start, rendered.findIndex((line, index) => index > start && line.trim() === ''));
+    expect(block.length).toBeGreaterThan(1); // a premissa: quebrou
+    expect(block.map((line) => line.trim()).join(' ')).toBe(message);
+    for (const line of block) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
     cleanup();
   });
 

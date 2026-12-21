@@ -477,7 +477,10 @@ export function HomeScreen() {
       {isSearching ? (
         <Box marginTop={1} flexDirection="column">
           <Box>
-            <Text color={theme.primary}>Buscar: </Text>
+            {/* Rótulo que não encolhe: o Ink comia o espaço antes do campo, ou cortava o rótulo (#402). */}
+            <Box flexShrink={0}>
+              <Text color={theme.primary}>Buscar: </Text>
+            </Box>
             <TextInput
               value={query}
               onChange={setQuery}
@@ -536,8 +539,13 @@ export function HomeScreen() {
           ) : null}
 
           {searchState.status === 'auth-aborted' ? (
-            <Box marginTop={1}>
-              <Text color={theme.muted}>{searchState.message}</Text>
+            // Quebra aqui, uma <Text> por linha: deixada ao Ink, a continuação começava com espaço (#402).
+            <Box marginTop={1} flexDirection="column">
+              {wrapLine(searchState.message, terminalWidth - HEADER_WIDTH_OVERHEAD).map((line, index) => (
+                <Text key={index} color={theme.muted}>
+                  {line}
+                </Text>
+              ))}
             </Box>
           ) : null}
         </Box>

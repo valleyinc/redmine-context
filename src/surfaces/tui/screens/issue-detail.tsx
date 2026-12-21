@@ -340,11 +340,6 @@ function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
   return pairs;
 }
 
-/**
- * Tela de detalhe: metadados fixos + descrição/journals em viewport rolável.
- * `b` (ou `Esc`, atalho global) volta para a home — `selectedIndex` da lista
- * é preservado via `./home-selection.js`.
- */
 /** Teto de linhas do assunto: o Redmine aceita 255 caracteres, e sem teto a viewport some (#402). */
 const SUBJECT_MAX_ROWS = 3;
 
@@ -360,6 +355,11 @@ function subjectRows(subject: string, width: number): string[] {
   return [...rows.slice(0, SUBJECT_MAX_ROWS - 1), `${wrapLine(kept, width - glyphs.ellipsis.length)[0]!.trimEnd()}${glyphs.ellipsis}`];
 }
 
+/**
+ * Tela de detalhe: metadados fixos + descrição/journals em viewport rolável.
+ * `b` (ou `Esc`, atalho global) volta para a home — `selectedIndex` da lista
+ * é preservado via `./home-selection.js`.
+ */
 export function IssueDetailScreen() {
   const { pop, push } = useNavigation();
   const theme = useTheme();

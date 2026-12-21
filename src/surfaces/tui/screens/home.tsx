@@ -154,7 +154,8 @@ export function fitSearchLine(width: number, placeholderWidth: number, label: st
   const room = width - field - 3;
   if (room >= label.length) return { field, label };
   if (room <= glyphs.ellipsis.length) return { field, label: '' };
-  return { field, label: wrapLine(label, room - glyphs.ellipsis.length)[0]!.trimEnd() + glyphs.ellipsis };
+  const cut = wrapLine(label, room - glyphs.ellipsis.length)[0]!.trimEnd() + glyphs.ellipsis;
+  return { field: Math.min(placeholderWidth + 1, width - (cut.length + 3)), label: cut }; // o que o corte liberou volta ao campo
 }
 
 /**

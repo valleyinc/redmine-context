@@ -627,7 +627,8 @@ describe('#402 — fitSearchLine', () => {
 
   it('filtro longo: o campo fica no piso de 16 e o filtro é cortado', () => {
     expect(fitSearchLine(28, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 16, label: 'Aguardan…' });
-    expect(fitSearchLine(38, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 16, label: 'Aguardando…' });
+    expect(fitSearchLine(38, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando…' }); // o que o corte liberou volta ao campo
+    expect(fitSearchLine(48, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando validação do…' });
   });
 
   it('sem espaço para o filtro, ele sai da linha', () => {

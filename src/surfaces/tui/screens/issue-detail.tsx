@@ -63,7 +63,7 @@ import { symbols } from '../symbols.js';
 import { terminalIssue, terminalView } from '../terminal-view.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
-import { wrapText } from '../wrap.js';
+import { wrapLine, wrapText } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
 
@@ -76,7 +76,7 @@ import { useLoadedIssue } from './loaded-issue-context.js';
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
  *
- * Conta: breadcrumb 3 (texto, borda e margem; o texto é sempre 1 linha, #402), `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a
+ * Conta: breadcrumb 3 (texto, borda e margem; o texto é sempre 1 linha, #402), `paddingY` 2, título 1, margem 1, meta 4 (o assunto que quebra entra à parte, #402), margem 1 e a
  * margem do rodapé 1. As linhas do rodapé entram à parte, pela largura
  * (`shortcutFooterRows`): em terminal estreito ele quebra em 2 (#399). O
  * indicador do `ScrollView` fica dentro da altura dele (#399).
@@ -135,7 +135,19 @@ function metaFitsOneLine(issue: Issue, width: number): boolean {
  * rótulos numa coluna de 12 e o valor longo é cortado com reticências, para cada
  * par continuar sendo uma linha (o orçamento da viewport conta com isso).
  */
-function IssueMeta({ issue, theme, width, oneLine }: { issue: Issue; theme: Theme; width: number; oneLine: boolean }) {
+function IssueMeta({
+  issue,
+  theme,
+  width,
+  oneLine,
+  subjectLines,
+}: {
+  issue: Issue;
+  theme: Theme;
+  width: number;
+  oneLine: boolean;
+  subjectLines: readonly string[]; // `#id assunto` já quebrado: cada linha a mais sai da viewport (#402)
+}) {
   const author = issue.author.name;
   const assignee = issue.assigned_to?.name ?? EMPTY_PLACEHOLDER;
   const created = formatDateTime(DATE_FORMATS, issue.created_on);
@@ -143,9 +155,11 @@ function IssueMeta({ issue, theme, width, oneLine }: { issue: Issue; theme: Them
   const separator = ` ${glyphs.middleDot} `;
   return (
     <Box flexDirection="column">
-      <Text color={theme.primary}>
-        #{issue.id} {issue.subject}
-      </Text>
+      {subjectLines.map((line, index) => (
+        <Text key={index} color={theme.primary}>
+          {line}
+        </Text>
+      ))}
       <Box>
         <Text color={statusColor(theme, issue.status.name)}>[{issue.status.name}]</Text>
         <Text> </Text>
@@ -350,7 +364,9 @@ export function IssueDetailScreen() {
   const metaOneLine = view === undefined || metaFitsOneLine(view.issue, contentWidth);
   // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
   // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
-  const metaRows = metaOneLine ? 0 : 2; // empilhado, o bloco ganha 2 linhas e a viewport as cede
+  // Assunto comprido quebra em várias linhas: as que passam de 1 saem da viewport (#402).
+  const subjectLines = view === undefined ? [] : wrapLine(`#${view.issue.id} ${view.issue.subject}`, contentWidth);
+  const metaRows = (metaOneLine ? 0 : 2) + Math.max(0, subjectLines.length - 1); // empilhado, o bloco ganha 2 linhas e a viewport as cede
   const canRetry =
     state.status === 'error-network' ||
     state.status === 'error-forbidden' ||
@@ -451,7 +467,7 @@ export function IssueDetailScreen() {
 
       {view !== undefined ? (
         <Box marginTop={1} flexDirection="column">
-          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} oneLine={metaOneLine} />
+          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} oneLine={metaOneLine} subjectLines={subjectLines} />
           <Box marginTop={1}>
             <ScrollView
             lines={contentRows}

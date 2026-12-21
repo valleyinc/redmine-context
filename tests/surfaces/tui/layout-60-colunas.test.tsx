@@ -447,10 +447,18 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     cleanup();
   });
   // #402: a sonda do designer — moldura, Breadcrumb real e a altura sem a moldura, como o AppShell monta.
-  it.each([40, 50, 60])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela', (width) => {
+  // Assunto de 42 colunas, comum no Redmine: quebra em 2 linhas a 40 e a 50; a 60 cabe numa.
+  const LONG_SUBJECT = 'Revisar contrato do fornecedor de licenças';
+  it.each([
+    [40, ISSUE.subject],
+    [40, LONG_SUBJECT],
+    [50, LONG_SUBJECT],
+    [60, LONG_SUBJECT],
+    [60, `${LONG_SUBJECT} e do anexo de serviços`],
+  ])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela (assunto "%s")', (width, subject) => {
     const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
     vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
-      state: { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} },
+      state: { status: 'loaded', issue: { ...ISSUE, subject, description }, lookups: {} },
       retry: vi.fn(),
     });
     const { lastFrame, cleanup } = renderAtWidth(
@@ -471,6 +479,7 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
       width,
     );
     expect(flat(lastFrame())).toContain('b volta.');
+    expect(stripAnsi(lastFrame() ?? '').replace(/[│\s]+/g, ' ')).toContain(`#321 ${subject}`); // quebra, mas sai inteiro (sem a borda da moldura)
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });

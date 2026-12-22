@@ -95,7 +95,7 @@ const DANGLING_WORDS = new Set(['a', 'o', 'as', 'os', 'e', 'de', 'da', 'do', 'da
  */
 export function leadingPhrase(text: string): string {
   const words = text.split(' ');
-  const index = words.findIndex((word) => !DANGLING_WORDS.has(word.toLowerCase()));
+  const index = words.findIndex((word) => word !== '' && !DANGLING_WORDS.has(word.toLowerCase())); // espaço duplo deixa palavra vazia
   return index === -1 ? text : words.slice(0, index + 1).join(' ');
 }
 

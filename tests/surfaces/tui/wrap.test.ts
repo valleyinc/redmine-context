@@ -87,6 +87,7 @@ describe('cutAtWord (#402)', () => {
     expect(leadingPhrase('Em andamento')).toBe('Em andamento');
     expect(leadingPhrase('De acordo com o gestor')).toBe('De acordo');
     expect(leadingPhrase('de')).toBe('de'); // só preposição: volta inteiro
+    expect(leadingPhrase('Em  andamento')).toBe('Em  andamento'); // espaço duplo não conta como palavra
   });
 
   it('não deixa preposição ou artigo pendurado antes da reticência (N1 do designer)', () => {

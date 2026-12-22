@@ -205,6 +205,7 @@ export function fitRow(
  * mais apertada (a do status mais longo).
  */
 export function searchAssigneeMax(width: number, items: readonly SearchListItem[]): number {
+  if (items.length === 0) return 0; // sem resultados, Math.min() daria Infinity
   return Math.min(...items.map((item) => Math.floor(fitRow(width, item.id, item.status).subject / 2) - 1));
 }
 

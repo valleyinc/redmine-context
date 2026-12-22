@@ -206,9 +206,13 @@ describe('#402 (M1) — fitRow', () => {
   it('searchAssigneeMax: uma largura de responsável para a lista inteira, pela linha mais apertada', () => {
     const items = RESULTS.slice(0, 3); // Nova, Em andamento e o status longo
     const max = searchAssigneeMax(60, items);
-    expect(max).toBe(Math.min(...items.map((item) => Math.floor(fitRow(60, item.id, item.status).subject / 2) - 1)));
+    expect(max).toBe(10); // a linha do status longo: assunto 23 → metade 11, menos o espaço
     const cuts = new Set(items.map((item) => fitRow(60, item.id, item.status, item.assignee, max).assignee));
-    expect(cuts.size).toBe(1);
+    expect([...cuts]).toEqual(['Maria…']);
+  });
+
+  it('searchAssigneeMax sem resultados: 0, nenhum responsável (não Infinity)', () => {
+    expect(searchAssigneeMax(60, [])).toBe(0);
   });
 
   it('o responsável fica com no máximo metade do que sobra ao assunto e sai da linha abaixo de 8 colunas', () => {

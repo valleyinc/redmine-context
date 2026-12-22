@@ -5,9 +5,12 @@
  * #399: as teclas ficam numa coluna de 9 e a continuação de uma descrição longa
  * recua até a coluna da descrição.
  */
+import { Box } from 'ink';
 import { render } from 'ink-testing-library';
 import { describe, expect, it, vi } from 'vitest';
 
+import { Breadcrumb } from '../../../../src/surfaces/tui/components/breadcrumb.js';
+import { TerminalHeightProvider } from '../../../../src/surfaces/tui/hooks/use-terminal-width.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { AboutScreen } from '../../../../src/surfaces/tui/screens/about.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
@@ -45,7 +48,7 @@ describe('TUI: AboutScreen', () => {
 });
 
 describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
-  const KEYS = ['?', 'd', 'c', 'a', 'Ctrl+O', 'Ctrl+T', 'b / Esc', 'q'];
+  const KEYS = ['?', 'd', 'c', 'a', 'Ctrl+O', 'Ctrl+T', 'b / Esc', 'q', 'Ctrl+C'];
   const DESCRIPTION_COLUMN = 10; // paddingX 1 + coluna de tecla 9
 
   function renderAbout(width: number) {
@@ -116,6 +119,47 @@ describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
   it('rodapé "b volta."', () => {
     const { lastFrame, cleanup } = renderAbout(60);
     expect(rows(lastFrame()).map((row) => row.trim())).toContain('b volta.');
+    cleanup();
+  });
+});
+
+describe('TUI: AboutScreen — Ctrl+C e rodapé ancorado (#402, achados N2 e N3 da revisão da #407)', () => {
+  const HEIGHT = 24;
+
+  /** A tela como no app: moldura de altura cheia, breadcrumb e a tela crescendo no resto. */
+  function renderFramedAbout(width: number) {
+    return renderAtWidth(
+      <ThemeProvider>
+        <Box flexDirection="column" minHeight={HEIGHT - 2} borderStyle="single">
+          <Breadcrumb stack={['welcome', 'about']} />
+          <Box flexGrow={1} flexDirection="column">
+            <TerminalHeightProvider height={HEIGHT - 2}>
+              <NavigationProvider value={navMock()}>
+                <AboutScreen />
+              </NavigationProvider>
+            </TerminalHeightProvider>
+          </Box>
+        </Box>
+      </ThemeProvider>,
+      width,
+    );
+  }
+
+  it('lista o Ctrl+C logo depois do q, como o README ("Ctrl+C duas vezes sai")', () => {
+    const { lastFrame, cleanup } = renderFramedAbout(100);
+    const rendered = stripAnsi(lastFrame() ?? '').split('\n');
+    const q = rendered.findIndex((row) => row.includes(' q ') && row.includes('sai da TUI'));
+    expect(q).toBeGreaterThan(0);
+    expect(rendered[q + 1]).toContain('Ctrl+C');
+    expect(rendered[q + 1]).toContain('duas vezes sai da TUI');
+    cleanup();
+  });
+
+  it.each([60, 100])('terminal de %i×24: o rodapé fica embaixo, sem linhas vazias depois dele', (width) => {
+    const { lastFrame, cleanup } = renderFramedAbout(width);
+    const rendered = stripAnsi(lastFrame() ?? '').split('\n');
+    expect(rendered.length).toBeGreaterThanOrEqual(HEIGHT - 2); // a moldura mínima do app (o minHeight do Yoga conta a borda)
+    expect(rendered[rendered.length - 3]).toContain('b volta.'); // rodapé, paddingY da tela e a borda de baixo
     cleanup();
   });
 });

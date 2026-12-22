@@ -23,13 +23,14 @@ import {
   type DoctorStatus,
 } from '../hooks/use-doctor-status.js';
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { glyphs } from '../glyphs.js';
 import { useMediaBinaries } from '../hooks/use-media-binaries.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** Única ação da tela além do Esc global (#399). */
 const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
@@ -49,7 +50,7 @@ const CREDENTIAL_LABELS: Record<DoctorStatus['credentialMethod'], string> = {
   file: 'arquivo local (credentials.json)',
   env: 'variável de ambiente (REDMINE_API_KEY)',
   none: 'nenhuma credencial encontrada',
-  checking: 'verificando...',
+  checking: `verificando${glyphs.ellipsis}`,
 };
 
 /** Tom do símbolo/linha: `ok` (tick verde), `error` (cross vermelho) ou `neutral` (sem símbolo). */
@@ -103,7 +104,7 @@ function connectivityRow(
     return { value: 'não verificada (nenhuma instância configurada)', tone: 'neutral' };
   }
   if (connectivity === 'checking') {
-    return { value: 'verificando...', tone: 'neutral' };
+    return { value: `verificando${glyphs.ellipsis}`, tone: 'neutral' };
   }
   if (connectivity === 'ok') {
     return { value: 'conectado', tone: 'ok' };
@@ -129,7 +130,7 @@ function MediaBinariesSection() {
     <Box marginTop={1} flexDirection="column">
       <Text color={theme.muted}>Binários de mídia</Text>
       {loading ? (
-        <StatusRow label="tesseract" value="verificando..." tone="neutral" />
+        <StatusRow label="tesseract" value={`verificando${glyphs.ellipsis}`} tone="neutral" />
       ) : (
         binaries.map((binary) => {
           const row = mediaBinaryRow(binary);

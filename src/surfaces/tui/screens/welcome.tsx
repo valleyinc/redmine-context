@@ -22,14 +22,14 @@ import { Box, Text, useInput } from 'ink';
 import { resolveApiKey, TOOL_NAME, TOOL_VERSION } from '../../../index.js';
 import { bannerLines, selectBanner } from '../banner.js';
 import { GradientBanner } from '../components/gradient-banner.js';
-import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { GradientText } from '../components/gradient-text.js';
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { isUnicodeSupported } from '../glyphs.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useEnvFallbackAllowed } from '../instance.js';
 import { useNavigation } from '../navigation.js';
-import { useTheme } from '../theme.js';
 import { hasModifier } from '../shortcut-key.js';
+import { useTheme } from '../theme.js';
 
 /** Atalhos da tela inicial, no padrão `tecla verbo, …` (#399). */
 const WELCOME_SHORTCUTS: ReadonlyArray<ShortcutPair> = [

@@ -17,12 +17,13 @@ import { Box, Text, useInput } from 'ink';
 
 import { createCredentialCascade, describeCredentialSource, terminalMessage } from '../../../index.js';
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { glyphs } from '../glyphs.js';
 import { useDoctorStatus } from '../hooks/use-doctor-status.js';
 import { useInstance } from '../instance.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** Atalhos com a credencial ainda salva (#399). */
 const CONFIG_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
@@ -114,7 +115,7 @@ export function ConfigScreen() {
 
       {logoutState === 'working' ? (
         <Box marginTop={1}>
-          <Text color={theme.muted}>Removendo credencial...</Text>
+          <Text color={theme.muted}>Removendo credencial{glyphs.ellipsis}</Text>
         </Box>
       ) : null}
 

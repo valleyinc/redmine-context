@@ -41,7 +41,6 @@ import {
   TerminalSizeProvider,
   useTerminalHeight,
 } from './hooks/use-terminal-width.js';
-import { applyTerminalColors } from './terminal-colors.js';
 import { ReAuthAbortedError } from './hooks/use-auth-guard.js';
 import { consumeEscapeInterceptor } from './hooks/use-escape-interceptor.js';
 import { useExitGuard } from './hooks/use-exit-guard.js';
@@ -51,6 +50,7 @@ import { JobRegistryProvider } from './job-registry.js';
 import { NavigationProvider, useNavigation, useNavigationStack } from './navigation.js';
 import { HomeSelectionProvider } from './screens/home-selection.js';
 import { LoadedIssueProvider } from './screens/loaded-issue-context.js';
+import { applyTerminalColors } from './terminal-colors.js';
 import {
   OnboardingProvider,
   useOnboarding,
@@ -58,8 +58,8 @@ import {
 } from './screens/onboarding/onboarding-context.js';
 import { DEFAULT_PALETTE_ID, resolvePalette } from './palettes.js';
 import { INITIAL_SCREEN, SCREENS, type ScreenName } from './screen.js';
-import { symbols } from './symbols.js';
 import { hasModifier } from './shortcut-key.js';
+import { symbols } from './symbols.js';
 import {
   DEFAULT_THEME,
   ThemeControllerProvider,

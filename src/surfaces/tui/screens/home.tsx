@@ -54,13 +54,13 @@ import { useMyIssues, type MyIssue } from '../hooks/use-my-issues.js';
 import { useTerminalHeight, useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
 import { statusColor, statusFilterColor } from '../status-color.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
 import { cutAtWord, wrapLine } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** Largura mínima garantida ao subject, mesmo em terminais muito estreitos. */
 const MIN_SUBJECT_WIDTH = 8;
@@ -554,7 +554,7 @@ export function HomeScreen() {
           {searchState.status === 'loading' ? (
             <Box marginTop={1}>
               <Text>
-                <Spinner /> Buscando...
+                <Spinner /> Buscando{glyphs.ellipsis}
               </Text>
             </Box>
           ) : null}
@@ -597,7 +597,7 @@ export function HomeScreen() {
           {state.status === 'loading' ? (
             <Box marginTop={1}>
               <Text>
-                <Spinner /> Carregando issues...
+                <Spinner /> Carregando issues{glyphs.ellipsis}
               </Text>
             </Box>
           ) : null}

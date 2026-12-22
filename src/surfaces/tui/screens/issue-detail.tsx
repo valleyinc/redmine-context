@@ -51,14 +51,15 @@ import {
   deriveAttachmentExtractionStatus,
 } from '../attachment-status.js';
 import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
-import { WrappedText } from '../components/wrapped-text.js';
 import { Spinner } from '../components/spinner.js';
 import { ScrollView } from '../components/scroll-view.js';
+import { WrappedText } from '../components/wrapped-text.js';
 import { glyphs } from '../glyphs.js';
 import { humanizeFileSize } from '../format-file-size.js';
 import { useIssueDetail } from '../hooks/use-issue-detail.js';
 import { useTerminalHeight, useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { statusColor } from '../status-color.js';
 import { symbols } from '../symbols.js';
 import { terminalIssue, terminalView } from '../terminal-view.js';
@@ -67,7 +68,6 @@ import { truncate } from '../truncate.js';
 import { cutAtWord, wrapLine, wrapText } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /**
  * Overhead de linhas FORA da viewport de descrição: breadcrumb, título, meta,
@@ -454,7 +454,7 @@ export function IssueDetailScreen() {
       {state.status === 'loading' ? (
         <Box marginTop={1}>
           <Text>
-            <Spinner /> Carregando issue...
+            <Spinner /> Carregando issue{glyphs.ellipsis}
           </Text>
         </Box>
       ) : null}

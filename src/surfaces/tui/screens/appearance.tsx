@@ -16,9 +16,9 @@ import { GradientText } from '../components/gradient-text.js';
 import { useEscapeInterceptor } from '../hooks/use-escape-interceptor.js';
 import { useNavigation } from '../navigation.js';
 import { PALETTES } from '../palettes.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme, useThemeController } from '../theme.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** Índice da paleta com um dado id (0 se não achar). */
 function indexOfPalette(id: string): number {

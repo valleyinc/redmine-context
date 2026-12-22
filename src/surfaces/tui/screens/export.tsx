@@ -51,15 +51,15 @@ import { TextInput } from '../components/text-input.js';
 import { glyphs } from '../glyphs.js';
 import { useExportBundle, type ExportFormat } from '../hooks/use-export-bundle.js';
 import { useListNavigation } from '../hooks/use-list-navigation.js';
-import { useJobRegistry } from '../job-registry.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { isTyping } from '../hooks/use-typing-guard.js';
+import { useJobRegistry } from '../job-registry.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { truncate } from '../truncate.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** `paddingX={1}` dos dois lados do `Box` raiz da tela. */
 const SCREEN_PADDING_X = 2;
@@ -255,7 +255,7 @@ export function ExportScreen() {
       {state.status === 'exporting' ? (
         <Box marginTop={1}>
           <Text>
-            <Spinner /> Exportando...
+            <Spinner /> Exportando{glyphs.ellipsis}
           </Text>
         </Box>
       ) : null}

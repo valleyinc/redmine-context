@@ -47,9 +47,9 @@ import { useListNavigation } from '../hooks/use-list-navigation.js';
 import { useJobRegistry, type Job } from '../job-registry.js';
 import { jobStatusColor, jobStatusIcon, jobStatusLabel } from '../job-status.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme, type Theme } from '../theme.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** Uma linha do painel: ícone/spinner de status, rótulo, badge textual e, quando selecionada, o hint de cancelamento. */
 function JobRow({ job, selected, theme }: { job: Job; selected: boolean; theme: Theme }) {

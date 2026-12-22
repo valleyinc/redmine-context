@@ -13,9 +13,9 @@ import { Box, Text, useInput } from 'ink';
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { useTheme } from '../theme.js';
 import { wrapLine } from '../wrap.js';
-import { hasModifier } from '../shortcut-key.js';
 
 /** Única ação da tela além do Esc global (#399). */
 const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
@@ -30,8 +30,9 @@ const SHORTCUTS: Array<{ key: string; description: string }> = [
   { key: 'Ctrl+T', description: 'abre o painel de jobs (na home e no detalhe)' },
   { key: 'b / Esc', description: 'volta para a tela anterior' },
   { key: 'q', description: 'sai da TUI' },
+  { key: 'Ctrl+C', description: 'duas vezes sai da TUI' }, // como o README (#402)
 ];
-/** Coluna das teclas: "b / Esc", a mais larga (7), mais 2 de respiro; "Ctrl+O" e "Ctrl+T" têm 6 (#399). */
+/** Coluna das teclas: "b / Esc", a mais larga (7), mais 2 de respiro; "Ctrl+O", "Ctrl+T" e "Ctrl+C" têm 6 (#399). */
 const KEY_COL = 9;
 /** Colunas fora da descrição: moldura da aplicação 2, `paddingX` da tela 2 e a coluna das teclas. */
 const DESCRIPTION_WIDTH_OVERHEAD = 4 + KEY_COL;
@@ -50,7 +51,7 @@ export function AboutScreen() {
   });
 
   return (
-    <Box flexDirection="column" paddingX={1} paddingY={1}>
+    <Box flexGrow={1} flexDirection="column" paddingX={1} paddingY={1}>
       <Text color={theme.primary}>
         Atalhos
       </Text>
@@ -72,6 +73,8 @@ export function AboutScreen() {
           </Box>
         ))}
       </Box>
+      {/* Espaçador: ancora o rodapé embaixo, como nas outras telas; sem ele sobravam 4 linhas vazias depois do rodapé (#402). */}
+      <Box flexGrow={1} />
       <ShortcutFooter pairs={BACK_SHORTCUT} />
     </Box>
   );

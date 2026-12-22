@@ -245,10 +245,15 @@ export function decodeEntities(text: string): string {
   return chunks.join('');
 }
 
-/** Onde o código pode começar: fence no início da linha (até 3 espaços), recuo de 4 colunas numa linha com texto, sequência de crases, `<pre`/`<code` ou `@`. */
-const CODE_START = /^ {0,3}(`{3,}|~{3,})|^( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|code)(?=[\s>])|@/gim;
-/** Linha depois da qual o recuo abre bloco (CommonMark): em branco, heading ATX, linha de fence ou `---`/`***`/`___`. */
-const INDENTED_AFTER = /^(?:[ \t]*| {0,3}(?:#{1,6}(?:[ \t].*)?|`{3,}.*|~{3,}.*|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}))$/my;
+/**
+ * Onde o código pode começar: fence no início da linha (até 3 espaços), recuo de 4 colunas numa linha com texto
+ * (depois dos `>` de citação, se houver), sequência de crases, `<pre`/`<code`/`<kbd`/`<notextile`, `==` ou `@`.
+ * O espaço depois de cada `>` é dele: o `(?! )` impede o retrocesso de devolvê-lo ao recuo (`>    x` é parágrafo,
+ * `>     x` é código) e de dividi-lo com o ` {0,3}` do `>` seguinte, o que seria exponencial em `> > > …` (#413).
+ */
+const CODE_START = /^ {0,3}(`{3,}|~{3,})|^(?: {0,3}>(?: |(?! )))*( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|code|kbd|notextile)(?=[\s>])|(?<=^|\s)==(?=[^=])|@/gim;
+/** Linha depois da qual o recuo abre bloco (CommonMark): em branco, heading ATX, linha de fence, `---`/`***`/`___` ou citação (#413). */
+const INDENTED_AFTER = /^(?:[ \t]*| {0,3}(?:#{1,6}(?:[ \t].*)?|`{3,}.*|~{3,}.*|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|>.*))$/my;
 /** Primeira linha que não continua o bloco indentado: nem recuada em 4 colunas, nem em branco. */
 const INDENTED_CLOSE = /^(?! {0,3}\t| {4}|[ \t]*$)/gm;
 /** CRLF e CR: as quebras que o Redmine vê (o redcloth3 normaliza as duas; LS e PS ele não quebra). */
@@ -258,7 +263,7 @@ const LINE_SEPARATOR = /[\u2028\u2029]/g;
 /** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
-const HTML_CODE_CLOSE = { pre: /<\/pre\s*>/gi, code: /<\/code\s*>/gi } as const;
+const HTML_CODE_CLOSE = { pre: /<\/pre\s*>/gi, code: /<\/code\s*>/gi, kbd: /<\/kbd\s*>/gi, notextile: /<\/notextile\s*>/gi } as const;
 const BACKTICKS = /`+/g;
 /** Primeira crase ou fim de linha: a busca para na linha da fence. */
 const BACKTICK_OR_EOL = /[`\n\r]/g;
@@ -340,6 +345,7 @@ function textileCodeEnd(text: string, at: number, lineEnd: number): number {
 function codeRanges(text: string, indented: boolean): number[] {
   const ranges: number[] = [];
   let lastRunAt: Map<number, number> | undefined;
+  let lastPairAt: number | undefined; // último `==`: a abertura depois dele não tem par, sem varrer o resto do texto
   let lineEnd = -1; // fim da linha do último `@` que abriu
   let noCloseUntil = -1; // fim da linha em que um `@` já buscou o fechamento sem achar
   CODE_START.lastIndex = 0;
@@ -348,7 +354,14 @@ function codeRanges(text: string, indented: boolean): number[] {
     const at = match.index;
     let end = -1;
     if (indent !== undefined) {
-      end = indented && opensIndented(text, at) ? indentedEnd(text, at) : -1; // recusado, só o recuo foi consumido
+      if (!indented) {
+        end = -1; // recusado, só o recuo foi consumido
+      } else if (token.length > indent.length) {
+        const lineBreak = text.indexOf('\n', at); // na citação, a linha recuada é código, mesmo continuando parágrafo (lado seguro)
+        end = lineBreak === -1 ? text.length : lineBreak;
+      } else {
+        end = opensIndented(text, at) ? indentedEnd(text, at) : -1;
+      }
     } else if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
       end = fenceEnd(text, at + token.length, fence);
     } else if (tag !== undefined) {
@@ -359,6 +372,9 @@ function codeRanges(text: string, indented: boolean): number[] {
       const run = fence ?? token; // a fence recusada acima vira span a partir das crases, sem o recuo
       lastRunAt ??= lastBacktickRunByLength(text);
       end = backtickSpanEnd(text, at + token.length - run.length, run.length, lastRunAt);
+    } else if (token === '==') {
+      lastPairAt ??= text.lastIndexOf('==');
+      end = lastPairAt < at + 3 ? -1 : text.indexOf('==', at + 3) + 2; // ao menos um caractere entre os pares
     } else if (at > noCloseUntil && !ALNUM.test(text[at - 1] ?? '') && !SPACE.test(text[at + 1] ?? ' ')) {
       if (at > lineEnd) {
         const nextBreak = text.indexOf('\n', at);
@@ -413,9 +429,13 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
  *   com crase no info string, as crases são span (CommonMark), não fence;
  * - bloco indentado (só CommonMark): linha com texto recuada em 4 colunas (espaços ou tab), no início
- *   do valor ou depois de linha em branco, heading, linha de fence ou `---`, até a primeira linha não
- *   recuada e não em branco. A continuação recuada de item de lista também conta;
- * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
+ *   do valor ou depois de linha em branco, heading, linha de fence, `---` ou citação, até a primeira linha
+ *   não recuada e não em branco. A continuação recuada de item de lista também conta. Na citação, a linha
+ *   com recuo de 4 colunas depois do `> ` é código, mesmo continuando um parágrafo citado (#413);
+ * - `<pre`, `<code`, `<kbd` e `<notextile` (qualquer caixa, seguidos de espaço ou `>`) até o fechamento da mesma
+ *   tag: o redcloth3 escapa o conteúdo de todas as OFFTAGS (#413);
+ * - `==…==` (notextile do Textile): `==` no início da linha ou depois de espaço, seguido de algo que não `=`, até o
+ *   próximo `==`, mesmo em outra linha (o redcloth3 só atravessa linha com o `==` no início dela; lado seguro);
  * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
  * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
  *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).

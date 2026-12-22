@@ -51,6 +51,7 @@ import {
   deriveAttachmentExtractionStatus,
 } from '../attachment-status.js';
 import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
+import { WrappedText } from '../components/wrapped-text.js';
 import { Spinner } from '../components/spinner.js';
 import { ScrollView } from '../components/scroll-view.js';
 import { glyphs } from '../glyphs.js';
@@ -458,33 +459,22 @@ export function IssueDetailScreen() {
         </Box>
       ) : null}
 
+      {/* Erros quebrados aqui, uma <Text> por linha: deixados ao Ink, a continuação começava com espaço (#402). */}
       {state.status === 'error-network' ? (
         <Box marginTop={1}>
-          <Text color={theme.danger}>
-            {symbols.cross} Falha ao carregar a issue: {state.message}
-          </Text>
+          <WrappedText text={`${symbols.cross} Falha ao carregar a issue: ${state.message}`} width={contentWidth} color={theme.danger} />
         </Box>
       ) : null}
 
-      {state.status === 'error-forbidden' ? (
+      {state.status === 'error-forbidden' || state.status === 'error-not-found' ? (
         <Box marginTop={1}>
-          <Text color={theme.danger}>
-            {symbols.cross} {state.message}
-          </Text>
-        </Box>
-      ) : null}
-
-      {state.status === 'error-not-found' ? (
-        <Box marginTop={1}>
-          <Text color={theme.danger}>
-            {symbols.cross} {state.message}
-          </Text>
+          <WrappedText text={`${symbols.cross} ${state.message}`} width={contentWidth} color={theme.danger} />
         </Box>
       ) : null}
 
       {state.status === 'auth-aborted' ? (
         <Box marginTop={1}>
-          <Text color={theme.muted}>{state.message}</Text>
+          <WrappedText text={state.message} width={contentWidth} color={theme.muted} />
         </Box>
       ) : null}
 

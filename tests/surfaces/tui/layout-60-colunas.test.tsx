@@ -56,6 +56,7 @@ import { fitSearchLine, HomeScreen } from '../../../src/surfaces/tui/screens/hom
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
 import { IssueDetailScreen, subjectRows } from '../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
+import { symbols } from '../../../src/surfaces/tui/symbols.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
 import { press } from './helpers/keys.js';
 import { renderAtWidth, stripAnsi } from './render-at-width.js';
@@ -112,6 +113,22 @@ function issues(count: number): MyIssue[] {
     subject: `Issue ${index + 1}`,
     statusName: 'Nova',
   }));
+}
+
+const SERVER_MESSAGE = 'Sem permissão para buscar issues nesta instância do Redmine (403).';
+const SWEEP = Array.from({ length: 37 }, (_unused, index) => 24 + index); // 24 a 60: alguma largura cai com a palavra na borda
+
+/** Linhas da mensagem que começa com o glyph de falha, até `end` (exclusivo). */
+function failureBlock(frame: string | undefined, end: (line: string) => boolean): string[] {
+  const rendered = lines(frame);
+  const first = rendered.findIndex((line) => line.includes(symbols.cross));
+  return rendered.slice(first, rendered.findIndex((line, index) => index > first && end(line)));
+}
+
+/** Mensagem inteira, e nenhuma continuação começando com espaço além do paddingX da tela. */
+function expectCleanWrap(block: readonly string[], text: string, width: number): void {
+  expect(block.map((line) => line.trim()).join(' '), `${width} colunas`).toBe(`${symbols.cross} ${text}`);
+  for (const line of block) expect(line, `${width} colunas`).not.toMatch(/^ {2}/);
 }
 
 afterEach(() => {
@@ -307,6 +324,42 @@ describe('#392 — cabeçalho da home', () => {
     cleanup();
   });
 
+  it.each(['error-network', 'error-forbidden'] as const)('#402: o %s da busca quebra sem espaço no início da continuação, de 24 a 60 colunas', async (status) => {
+    for (const width of SWEEP) {
+      const { lastFrame, stdin, cleanup } = renderHome(width, 12, { status, message: SERVER_MESSAGE });
+      await press(stdin, '/');
+      await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+      expectCleanWrap(failureBlock(lastFrame(), (line) => line.trim() === ''), SERVER_MESSAGE, width);
+      cleanup();
+      resetTypingGuard(); // o campo da volta anterior deixaria a guarda ligada e o "/" seria ignorado
+    }
+  });
+
+  it.each([
+    ['error-network', `Falha ao carregar suas issues: ${SERVER_MESSAGE}`],
+    ['error-forbidden', SERVER_MESSAGE],
+  ] as const)('#402: o %s da lista quebra sem espaço no início da continuação, de 24 a 60 colunas', (status, text) => {
+    vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({ state: { status, message: SERVER_MESSAGE }, retry: vi.fn() });
+    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: { status: 'idle' }, clear: vi.fn() });
+    vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue(STATUS_OPTIONS);
+    for (const width of SWEEP) {
+      const { lastFrame, cleanup } = renderAtWidth(
+        <ThemeProvider>
+          <TerminalHeightProvider height={HEIGHT}>
+            <NavigationProvider value={navMock()}>
+              <HomeSelectionProvider>
+                <HomeScreen />
+              </HomeSelectionProvider>
+            </NavigationProvider>
+          </TerminalHeightProvider>
+        </ThemeProvider>,
+        width,
+      );
+      expectCleanWrap(failureBlock(lastFrame(), (line) => line.includes('tenta de novo.')), text, width);
+      cleanup();
+    }
+  });
+
   it('#399: erro de rede da lista oferece "r tenta de novo." colado no erro', () => {
     vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({
       state: { status: 'error-network', message: 'falhou' },
@@ -472,6 +525,18 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     expectInsideTerminal(lastFrame(), 38, HEIGHT - 3);
     cleanup();
   });
+  it.each([
+    ['error-network', `Falha ao carregar a issue: ${SERVER_MESSAGE}`],
+    ['error-forbidden', SERVER_MESSAGE],
+    ['error-not-found', SERVER_MESSAGE],
+  ] as const)('#402: o %s do detalhe quebra sem espaço no início da continuação, de 24 a 60 colunas', (status, text) => {
+    for (const width of SWEEP) {
+      const { lastFrame, cleanup } = renderDetail(width, { status, message: SERVER_MESSAGE });
+      expectCleanWrap(failureBlock(lastFrame(), (line) => line.trim() === ''), text, width);
+      cleanup();
+    }
+  });
+
   // #402: a sonda do designer — moldura, Breadcrumb real e a altura sem a moldura, como o AppShell monta.
   // Assunto de 42 colunas, comum no Redmine: quebra em 2 linhas a 40 e a 50; a 60 cabe numa.
   const LONG_SUBJECT = 'Revisar contrato do fornecedor de licenças';

@@ -40,6 +40,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Text, useInput, type Key } from 'ink';
 
 import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
+import { WrappedText } from '../components/wrapped-text.js';
 import { Spinner } from '../components/spinner.js';
 import { TextInput } from '../components/text-input.js';
 import { glyphs } from '../glyphs.js';
@@ -459,6 +460,7 @@ export function HomeScreen() {
 
   const searchState = search.state;
   const statusLabel = statusFilterLabel(statusOptions, statusFilter);
+  const messageWidth = terminalWidth - HEADER_WIDTH_OVERHEAD; // erros e avisos quebrados aqui, sem espaço no início da continuação (#402)
   const searchLine = fitSearchLine(terminalWidth - HEADER_WIDTH_OVERHEAD - SEARCH_LABEL.length, SEARCH_PLACEHOLDER.length, statusLabel);
   const headerCount =
     state.status === 'loaded' ? ` ${glyphs.middleDot} ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}` : '';
@@ -580,20 +582,13 @@ export function HomeScreen() {
 
           {searchState.status === 'error-network' || searchState.status === 'error-forbidden' ? (
             <Box marginTop={1}>
-              <Text color={theme.danger}>
-                {symbols.cross} {searchState.message}
-              </Text>
+              <WrappedText text={`${symbols.cross} ${searchState.message}`} width={messageWidth} color={theme.danger} />
             </Box>
           ) : null}
 
           {searchState.status === 'auth-aborted' ? (
-            // Quebra aqui, uma <Text> por linha: deixada ao Ink, a continuação começava com espaço (#402).
-            <Box marginTop={1} flexDirection="column">
-              {wrapLine(searchState.message, terminalWidth - HEADER_WIDTH_OVERHEAD).map((line, index) => (
-                <Text key={index} color={theme.muted}>
-                  {line}
-                </Text>
-              ))}
+            <Box marginTop={1}>
+              <WrappedText text={searchState.message} width={messageWidth} color={theme.muted} />
             </Box>
           ) : null}
         </Box>
@@ -615,18 +610,14 @@ export function HomeScreen() {
 
           {state.status === 'error-network' ? (
             <Box marginTop={1} flexDirection="column">
-              <Text color={theme.danger}>
-                {symbols.cross} Falha ao carregar suas issues: {state.message}
-              </Text>
+              <WrappedText text={`${symbols.cross} Falha ao carregar suas issues: ${state.message}`} width={messageWidth} color={theme.danger} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 
           {state.status === 'error-forbidden' ? (
             <Box marginTop={1} flexDirection="column">
-              <Text color={theme.danger}>
-                {symbols.cross} {state.message}
-              </Text>
+              <WrappedText text={`${symbols.cross} ${state.message}`} width={messageWidth} color={theme.danger} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
@@ -635,7 +626,7 @@ export function HomeScreen() {
             // Fix do review #120: estado NEUTRO (abandono consciente do re-login,
             // Esc) — `theme.muted`, não `theme.danger` (não é uma falha).
             <Box marginTop={1} flexDirection="column">
-              <Text color={theme.muted}>{state.message}</Text>
+              <WrappedText text={state.message} width={messageWidth} color={theme.muted} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}

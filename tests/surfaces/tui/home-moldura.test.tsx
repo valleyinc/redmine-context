@@ -194,6 +194,10 @@ describe('#402 (M1) — fitRow', () => {
     expect(fitRow(100, 71200, LONG_STATUS)).toEqual({ subject: 84 - 31, status: LONG_STATUS, assignee: '' });
   });
 
+  it('o menor corte do status não para numa preposição: `Em andamento` inteiro, não [Em…]', () => {
+    expect(fitRow(38, 71200, 'Em andamento')).toEqual({ subject: 10, status: 'Em andamento', assignee: '' });
+  });
+
   it('o status não é cortado no meio da 1ª palavra enquanto o assunto tiver o piso de 8', () => {
     expect(fitRow(36, 71200, LONG_STATUS)).toEqual({ subject: 9, status: 'Aguardando…', assignee: '' });
   });

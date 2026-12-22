@@ -59,7 +59,7 @@ import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
-import { cutAtWord, wrapLine } from '../wrap.js';
+import { cutAtWord, leadingPhrase, wrapLine } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 
 /** Largura mínima garantida ao subject, mesmo em terminais muito estreitos. */
@@ -154,7 +154,7 @@ export function fitSearchLine(width: number, placeholderWidth: number, label: st
   const room = width - field - BADGE_FRAME;
   if (room >= label.length) return { field, label };
   const cut = cutAtWord(label, room, glyphs.ellipsis);
-  if (cut.length - glyphs.ellipsis.length < label.split(' ')[0]!.length) return { field: fieldMax, label: '' }; // nem a 1ª palavra cabe: sai da linha e devolve o espaço ao campo
+  if (cut.length - glyphs.ellipsis.length < leadingPhrase(label).length) return { field: fieldMax, label: '' }; // nem a 1ª palavra (sem contar preposição) cabe: sai da linha e devolve o espaço ao campo
   return { field: Math.min(fieldMax, width - cut.length - BADGE_FRAME), label: cut }; // o que o corte liberou volta ao campo
 }
 
@@ -190,7 +190,7 @@ export function fitRow(
 ): { subject: number; status: string; assignee: string } {
   const room = width - ROW_FIXED_COLUMNS - String(id).length; // assunto + status (+ responsável)
   const subjectMin = Math.max(MIN_SUBJECT_WIDTH, Math.ceil(room / 2));
-  const firstWord = `${status.split(' ')[0]}${glyphs.ellipsis}`; // o menor corte que ainda diz o status
+  const firstWord = `${leadingPhrase(status)}${glyphs.ellipsis}`; // o menor corte que ainda diz o status: `Em andamento…`, não `Em…`
   const statusMax = Math.max(room - subjectMin, room - firstWord.length >= MIN_SUBJECT_WIDTH ? firstWord.length : 0);
   const statusFit = status.length <= room - subjectMin ? status : cutAtWord(status, statusMax, glyphs.ellipsis);
   const rest = room - statusFit.length; // assunto (+ espaço + responsável)

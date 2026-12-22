@@ -90,6 +90,16 @@ export function wrapText(text: string, width: number): string[] {
 const DANGLING_WORDS = new Set(['a', 'o', 'as', 'os', 'e', 'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'para', 'por', 'com', 'um', 'uma']);
 
 /**
+ * As palavras até a 1ª que não é preposição ou artigo: o menor corte que ainda diz algo
+ * (`Em andamento`, não `Em…`). Só preposição ou artigo: volta o texto inteiro.
+ */
+export function leadingPhrase(text: string): string {
+  const words = text.split(' ');
+  const index = words.findIndex((word) => !DANGLING_WORDS.has(word.toLowerCase()));
+  return index === -1 ? text : words.slice(0, index + 1).join(' ');
+}
+
+/**
  * Corta `text` em até `max` colunas no limite de palavra, terminando com a
  * reticência: `Detalhe…`, não `Detalhe da i…` (#402). Preposição ou artigo no
  * fim do corte sai junto, se sobrar outra palavra. Se cabe, volta igual; sem

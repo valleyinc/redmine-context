@@ -734,6 +734,11 @@ describe('#402 — fitSearchLine', () => {
     expect(fitSearchLine(28, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: '' }); // era [Aguardan…]
   });
 
+  it('só a preposição cabe: o filtro sai da linha, sem [Em…] (reverificação do designer)', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, 'Em andamento')).toEqual({ field: 20, label: '' });
+    expect(fitSearchLine(34, PLACEHOLDER, 'Em andamento')).toEqual({ field: 19, label: 'Em andamento' });
+  });
+
   it('sem espaço para o filtro, ele sai da linha', () => {
     expect(fitSearchLine(16, PLACEHOLDER, 'Abertas')).toEqual({ field: 16, label: '' });
   });

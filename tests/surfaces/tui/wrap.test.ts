@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cutAtWord, wrapLine, wrapText } from '../../../src/surfaces/tui/wrap.js';
+import { cutAtWord, leadingPhrase, wrapLine, wrapText } from '../../../src/surfaces/tui/wrap.js';
 
 describe('wrapLine', () => {
   // Caso esperado: quebra entre palavras, respeitando a largura.
@@ -80,6 +80,13 @@ describe('cutAtWord (#402)', () => {
   it('corta no limite de palavra, sem espaço antes da reticência', () => {
     expect(cutAtWord('Minhas issues abertas', 16, '…')).toBe('Minhas issues…');
     expect(cutAtWord('Aguardando validação do cliente', 16, '…')).toBe('Aguardando…');
+  });
+
+  it('leadingPhrase: as palavras até a 1ª que não é preposição ou artigo, o menor corte que ainda diz algo', () => {
+    expect(leadingPhrase('Aguardando validação do cliente')).toBe('Aguardando');
+    expect(leadingPhrase('Em andamento')).toBe('Em andamento');
+    expect(leadingPhrase('De acordo com o gestor')).toBe('De acordo');
+    expect(leadingPhrase('de')).toBe('de'); // só preposição: volta inteiro
   });
 
   it('não deixa preposição ou artigo pendurado antes da reticência (N1 do designer)', () => {

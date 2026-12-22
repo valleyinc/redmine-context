@@ -21,7 +21,7 @@ import * as core from '../../../../src/index.js';
 import { NavigationProvider, useNavigationStack } from '../../../../src/surfaces/tui/navigation.js';
 import { WelcomeScreen } from '../../../../src/surfaces/tui/screens/welcome.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { press } from '../helpers/keys.js';
+import { MODIFIERS, press } from '../helpers/keys.js';
 
 /** Enter (retorno de carro). */
 const ENTER = '\r';
@@ -45,6 +45,16 @@ afterEach(() => {
 });
 
 describe('TUI: WelcomeScreen', () => {
+  it.each(MODIFIERS)('%s com d, c ou a não sai da tela inicial: só a letra solta é atalho (#407, #402)', async (_name, modified) => {
+    const { lastFrame, stdin } = render(<Harness />);
+    await press(stdin, modified('d'));
+    await press(stdin, modified('c'));
+    await press(stdin, modified('a'));
+    expect(lastFrame()).toContain('stack:welcome\n');
+    await press(stdin, 'd'); // o handler estava ativo: a letra solta navega
+    await vi.waitFor(() => expect(lastFrame()).toContain('stack:welcome>doctor'));
+  });
+
   it('mostra a dica para continuar com Enter', () => {
     vi.stubEnv('REDMINE_URL', '');
     const { lastFrame } = render(<Harness />);

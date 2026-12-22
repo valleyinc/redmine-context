@@ -55,7 +55,10 @@ vi.mock('../../../src/surfaces/tui/screens/loaded-issue-context.js', async (impo
   return { ...actual, useLoadedIssue: vi.fn() };
 });
 
+import { Box } from 'ink';
+
 import type { Issue } from '../../../src/index.js';
+import { Breadcrumb } from '../../../src/surfaces/tui/components/breadcrumb.js';
 import { UNICODE_GLYPHS } from '../../../src/surfaces/tui/glyphs.js';
 import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/tui/navigation.js';
 import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
@@ -68,6 +71,7 @@ import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-se
 import { IssueDetailScreen } from '../../../src/surfaces/tui/screens/issue-detail.js';
 import * as loadedIssueModule from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
+import { symbols } from '../../../src/surfaces/tui/symbols.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
 import { renderAtWidth, stripAnsi, visibleLineWidths } from './render-at-width.js';
 import { press } from './helpers/keys.js';
@@ -258,6 +262,28 @@ describe('Windows legado — IssueDetailScreen em 80 colunas, glyphs ASCII', () 
     expect(frame).toContain('#321');
     expectNoUnicodeGlyphs(frame);
     expectNoLineOverflow(frame, WIDTH);
+    cleanup();
+  });
+});
+
+describe('Windows legado — Breadcrumb dentro da moldura, glyphs ASCII (#402)', () => {
+  // O separador vem do `figures` e segue Unicode aqui; o fallback dele está na #415.
+  it.each([
+    [30, '... › M... › Detalhe...'],
+    [40, '... › Minhas... › Detalhe da issue'],
+  ])('terminal de %i colunas: colapsa e corta com "...", numa linha', (width, path) => {
+    const { lastFrame, cleanup } = renderAtWidth(
+      <ThemeProvider>
+        <Box flexDirection="column" borderStyle="single">
+          <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
+        </Box>
+      </ThemeProvider>,
+      width,
+    );
+    const rendered = stripAnsi(lastFrame() ?? '').split('\n');
+    expect(rendered).toHaveLength(5);
+    expect(rendered[1]).toContain(path.replaceAll(' › ', ` ${symbols.pointerSmall} `));
+    expect(rendered[1]).not.toContain(UNICODE_GLYPHS.ellipsis);
     cleanup();
   });
 });

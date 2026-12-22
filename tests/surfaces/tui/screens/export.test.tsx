@@ -31,7 +31,7 @@ import { ExportScreen } from '../../../../src/surfaces/tui/screens/export.js';
 import * as loadedIssueModule from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { symbols } from '../../../../src/surfaces/tui/symbols.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { ctrl, press, typeText } from '../helpers/keys.js';
+import { MODIFIERS, press, typeText } from '../helpers/keys.js';
 
 /** Caractere Tab (0x09). */
 const TAB = String.fromCharCode(0x09);
@@ -300,13 +300,13 @@ describe('TUI: ExportScreen — erro de escrita', () => {
     expect(reset).toHaveBeenCalledOnce();
   });
 
-  it('Ctrl+R não tenta de novo e Ctrl+B não volta (#407)', async () => {
+  it.each(MODIFIERS)('%s com R não tenta de novo e com B não volta (#407, #402)', async (_name, modified) => {
     mockIssue(ISSUE);
     const { reset } = mockExportState({ status: 'error', message: 'ENOENT: no such file or directory' });
     const nav = navMock();
     const { stdin } = renderExport(nav);
-    await press(stdin, ctrl('r'));
-    await press(stdin, ctrl('b'));
+    await press(stdin, modified('r'));
+    await press(stdin, modified('b'));
     expect(reset).not.toHaveBeenCalled();
     expect(nav.pop).not.toHaveBeenCalled();
   });

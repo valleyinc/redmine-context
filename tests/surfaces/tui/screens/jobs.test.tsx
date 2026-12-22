@@ -26,7 +26,7 @@ import type { Job } from '../../../../src/surfaces/tui/job-registry.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { JobsScreen } from '../../../../src/surfaces/tui/screens/jobs.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { ctrl, press } from '../helpers/keys.js';
+import { MODIFIERS, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo da sequência CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -158,11 +158,11 @@ describe('TUI: JobsScreen — navegação', () => {
     expect(nav.pop).toHaveBeenCalledOnce();
   });
 
-  it('Ctrl+B não volta (#407)', async () => {
+  it.each(MODIFIERS)('%s+B não volta (#407, #402)', async (_name, modified) => {
     mockJobs([]);
     const nav = navMock();
     const { stdin } = renderJobs(nav);
-    await press(stdin, ctrl('b'));
+    await press(stdin, modified('b'));
     expect(nav.pop).not.toHaveBeenCalled();
   });
 });

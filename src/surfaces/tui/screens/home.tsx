@@ -39,7 +39,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Text, useInput, type Key } from 'ink';
 
-import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
+import { WrappedText } from '../components/wrapped-text.js';
 import { Spinner } from '../components/spinner.js';
 import { TextInput } from '../components/text-input.js';
 import { glyphs } from '../glyphs.js';
@@ -53,18 +54,16 @@ import { useMyIssues, type MyIssue } from '../hooks/use-my-issues.js';
 import { useTerminalHeight, useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
 import { statusColor, statusFilterColor } from '../status-color.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
-import { wrapLine } from '../wrap.js';
+import { cutAtWord, leadingPhrase, wrapLine } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 
 /** Largura mínima garantida ao subject, mesmo em terminais muito estreitos. */
 const MIN_SUBJECT_WIDTH = 8;
-
-/** `paddingX={1}` dos dois lados do `Box` raiz da tela (ver o JSX abaixo). */
-const SCREEN_PADDING_X = 2;
 
 // Nit do review #120: referência ESTÁVEL para os estados sem lista — um
 // literal `[]` inline em cada render seria recriado a cada chamada,
@@ -72,9 +71,11 @@ const SCREEN_PADDING_X = 2;
 const EMPTY_ISSUES: MyIssue[] = [];
 
 /**
- * Linhas ocupadas fora da lista NESTA tela (breadcrumb, cabeçalho, contador,
- * rodapé, paddings). A moldura da aplicação não entra: o shell já entrega a
- * altura sem ela (ver `TerminalHeightProvider` em `../app.tsx`).
+ * Linhas ocupadas fora da lista NESTA tela: breadcrumb 3 (texto, borda e margem),
+ * `paddingY` 2, cabeçalho 1, margem 1, margem do rodapé 1 e a 1ª linha do rodapé.
+ * A moldura da aplicação não entra: o shell já entrega a altura sem ela (ver
+ * `TerminalHeightProvider` em `../app.tsx`). O rodapé quebrado e o contador
+ * `1-N de M` entram à parte, na conta da `listHeight` (#402).
  */
 const LIST_OVERHEAD_ROWS = 9;
 /** Piso da janela da lista (terminais muito baixos). */
@@ -100,6 +101,8 @@ const SEARCH_FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
 ];
 /** Dica sob os erros e o login cancelado da lista, colada à mensagem. */
 const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['r', 'tenta de novo.']];
+const SEARCH_LABEL = 'Buscar: '; // com o espaço que o separa do campo
+const SEARCH_PLACEHOLDER = `digite para buscar${glyphs.ellipsis}`; // o campo não pede mais que ele + o cursor
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
@@ -129,21 +132,83 @@ function fitHeader(width: number, label: string, count: string, hints: string): 
   return { label: wrapLine(label, Math.max(1, room - glyphs.ellipsis.length))[0] + glyphs.ellipsis, hints: '' };
 }
 
+const SEARCH_FIELD_MIN = 16; // piso do campo da busca: 15 de texto + 1 de cursor (#402)
+const BADGE_FRAME = 3; // ` [` e `]` em volta do filtro na linha da busca
+
 /**
- * Espaço fixo ocupado pela linha FORA do subject (M2-16, #39): ponteiro (2),
- * `#id ` (id + `#`/espaço), 1 espaço final após o subject, `[status]`
- * (colchetes + nome) e o `paddingX` da tela. O que sobrar da largura do
- * terminal é o orçamento do subject.
+ * Divide a linha da busca entre o campo e o filtro (#402): o campo tem
+ * prioridade, e o filtro cede. Ele é cortado no limite de palavra, como no
+ * cabeçalho, e sai da linha quando não sobra espaço: o cabeçalho logo acima já
+ * mostra o filtro atual.
+ *
+ * @param width - Colunas úteis da linha, depois do rótulo `Buscar: `.
+ * @param placeholderWidth - Largura do placeholder; o campo não pede mais que ela + o cursor.
+ * @param label - Rótulo do filtro de status.
+ * @returns A largura do campo e o rótulo do filtro, ou `''` para escondê-lo.
+ * @example
+ * fitSearchLine(28, 19, 'Aguardando validação do cliente'); // { field: 16, label: 'Aguardan…' }
  */
-function fixedRowOverhead(idLength: number, statusLength: number): number {
-  const POINTER_WIDTH = 2;
-  const ID_PREFIX_WIDTH = 1 + idLength + 1; // "#" + dígitos + espaço
-  const SUBJECT_TRAILING_SPACE = 1;
-  const STATUS_BRACKETS_WIDTH = 2 + statusLength; // "[" + nome + "]"
-  return POINTER_WIDTH + ID_PREFIX_WIDTH + SUBJECT_TRAILING_SPACE + STATUS_BRACKETS_WIDTH + SCREEN_PADDING_X;
+export function fitSearchLine(width: number, placeholderWidth: number, label: string): { field: number; label: string } {
+  const fieldMax = Math.min(width, placeholderWidth + 1);
+  const field = Math.min(fieldMax, Math.max(SEARCH_FIELD_MIN, width - label.length - BADGE_FRAME));
+  const room = width - field - BADGE_FRAME;
+  if (room >= label.length) return { field, label };
+  const cut = cutAtWord(label, room, glyphs.ellipsis);
+  if (cut.length - glyphs.ellipsis.length < leadingPhrase(label).length) return { field: fieldMax, label: '' }; // nem a 1ª palavra (sem contar preposição) cabe: sai da linha e devolve o espaço ao campo
+  return { field: Math.min(fieldMax, width - cut.length - BADGE_FRAME), label: cut }; // o que o corte liberou volta ao campo
 }
 
-/** Uma linha da lista: `#id` em `theme.muted`, subject truncado ao orçamento de largura, badge de status. */
+/** Colunas da linha da lista fora do id, do assunto e do status: moldura 2, `paddingX` 2, ponteiro 2, `#` e espaço 2, ` [` e `]` 3. */
+const ROW_FIXED_COLUMNS = 11;
+
+/**
+ * Divide a linha da lista entre assunto, status e responsável (M2-16, #39; #402).
+ *
+ * A largura é a do terminal inteiro, com a moldura: sem descontá-la, cada item
+ * passava 2 colunas e quebrava numa linha extra (achado M1). O assunto é o que se
+ * lê primeiro: fica com pelo menos metade do espaço, nunca menos que
+ * {@link MIN_SUBJECT_WIDTH}, e o status longo cede antes, no limite de palavra
+ * (`[Aguardando…]`), sem cortar no meio da 1ª palavra enquanto o assunto tiver o
+ * piso. O responsável (só nos resultados da busca) fica com no máximo metade do
+ * que sobra, e sai da linha quando isso não chega ao piso.
+ *
+ * @param width - Colunas do terminal.
+ * @param id - Id da issue.
+ * @param status - Nome do status.
+ * @param assignee - Responsável; `''` na lista, que não o mostra.
+ * @param assigneeMax - Largura do responsável igual para a lista inteira ({@link searchAssigneeMax}); sem ela, decide a linha.
+ * @returns Largura do assunto e os textos de status e responsável já cortados.
+ * @example
+ * fitRow(50, 71200, 'Aguardando validação do cliente'); // { subject: 23, status: 'Aguardando…', assignee: '' }
+ */
+export function fitRow(
+  width: number,
+  id: number,
+  status: string,
+  assignee = '',
+  assigneeMax?: number,
+): { subject: number; status: string; assignee: string } {
+  const room = width - ROW_FIXED_COLUMNS - String(id).length; // assunto + status (+ responsável)
+  const subjectMin = Math.max(MIN_SUBJECT_WIDTH, Math.ceil(room / 2));
+  const firstWord = `${leadingPhrase(status)}${glyphs.ellipsis}`; // o menor corte que ainda diz o status: `Em andamento…`, não `Em…`
+  const statusMax = Math.max(room - subjectMin, room - firstWord.length >= MIN_SUBJECT_WIDTH ? firstWord.length : 0);
+  const statusFit = status.length <= room - subjectMin ? status : cutAtWord(status, statusMax, glyphs.ellipsis);
+  const rest = room - statusFit.length; // assunto (+ espaço + responsável)
+  const whoMax = assigneeMax ?? Math.floor(rest / 2) - 1; // o responsável fica com no máximo a outra metade
+  const who = assignee !== '' && whoMax >= MIN_SUBJECT_WIDTH ? cutAtWord(assignee, whoMax, glyphs.ellipsis) : '';
+  return { subject: Math.max(1, rest - (who === '' ? 0 : who.length + 1)), status: statusFit, assignee: who };
+}
+
+/**
+ * Largura do responsável nos resultados da busca, a mesma em todas as linhas (#402, m2 do designer):
+ * decidida linha a linha, o mesmo nome saía inteiro, cortado ou sumia na mesma lista. Vale a linha
+ * mais apertada (a do status mais longo).
+ */
+export function searchAssigneeMax(width: number, items: readonly SearchListItem[]): number {
+  if (items.length === 0) return 0; // sem resultados, Math.min() daria Infinity
+  return Math.min(...items.map((item) => Math.floor(fitRow(width, item.id, item.status).subject / 2) - 1));
+}
+
 /**
  * Uma linha de RESULTADO DE BUSCA.
  *
@@ -151,31 +216,30 @@ function fixedRowOverhead(idLength: number, statusLength: number): number {
  * item estruturado da busca — sem passar pelo Markdown do bundle, que traria as
  * fences `<untrusted-content>` para a tela.
  */
-function SearchResultRow({ item, selected }: { item: SearchListItem; selected: boolean }) {
+function SearchResultRow({ item, selected, assigneeMax }: { item: SearchListItem; selected: boolean; assigneeMax: number }) {
   const theme = useTheme();
-  const terminalWidth = useTerminalWidth();
-  const overhead = fixedRowOverhead(String(item.id).length, item.status.length);
-  const subjectBudget = Math.max(terminalWidth - overhead, MIN_SUBJECT_WIDTH);
+  const row = fitRow(useTerminalWidth(), item.id, item.status, item.assignee, assigneeMax);
   return (
-    <Box>
+    // UM <Text> por linha, com `truncate-end` de rede de segurança: quebrada, a linha empurrava a lista para fora (#402).
+    <Text wrap="truncate-end">
       <Text color={theme.primary}>{selected ? `${symbols.pointerSmall} ` : '  '}</Text>
       <Text color={theme.muted}>#{item.id} </Text>
       <Text {...(selected ? { color: theme.primary } : {})}>
-        {truncate(item.subject ?? '(sem assunto)', subjectBudget)}
+        {truncate(item.subject ?? '(sem assunto)', row.subject)}
       </Text>
-      <Text color={statusColor(theme, item.status)}> [{item.status}]</Text>
-      <Text color={theme.muted}> {item.assignee}</Text>
-    </Box>
+      <Text color={statusColor(theme, item.status)}> [{row.status}]</Text>
+      {row.assignee !== '' ? <Text color={theme.muted}> {row.assignee}</Text> : null}
+    </Text>
   );
 }
 
+/** Uma linha da lista: `#id` em `theme.muted`, subject truncado ao orçamento de largura, badge de status. */
 function IssueRow({ issue, selected }: { issue: MyIssue; selected: boolean }) {
   const theme = useTheme();
-  const terminalWidth = useTerminalWidth();
-  const overhead = fixedRowOverhead(String(issue.id).length, issue.statusName.length);
-  const subjectBudget = Math.max(terminalWidth - overhead, MIN_SUBJECT_WIDTH);
+  const row = fitRow(useTerminalWidth(), issue.id, issue.statusName);
   return (
-    <Box>
+    // Mesmo padrão do SearchResultRow: um <Text> com `truncate-end` (#402).
+    <Text wrap="truncate-end">
       <Text color={theme.primary}>{selected ? `${symbols.pointerSmall} ` : '  '}</Text>
       <Text color={theme.muted}>#{issue.id} </Text>
       {/* SEGURANÇA de contraste (#190): em alguns terminais (ex.: Terminal.app do
@@ -184,10 +248,10 @@ function IssueRow({ issue, selected }: { issue: MyIssue; selected: boolean }) {
           cor `theme.primary` + a setinha (`symbols.pointerSmall`) a destacam. O
           não-selecionado mantém a cor de texto padrão. */}
       <Text {...(selected ? { color: theme.primary } : {})}>
-        {truncate(issue.subject, subjectBudget)}{' '}
+        {truncate(issue.subject, row.subject)}{' '}
       </Text>
-      <Text color={statusColor(theme, issue.statusName)}>[{issue.statusName}]</Text>
-    </Box>
+      <Text color={statusColor(theme, issue.statusName)}>[{row.status}]</Text>
+    </Text>
   );
 }
 
@@ -257,8 +321,10 @@ export function HomeScreen() {
   // Altura da lista: o terminal menos a moldura, breadcrumb, cabeçalho, contador
   // e rodapé. A lista rola DENTRO dessa janela em vez de empurrar o resto da
   // tela para fora — e a mesma altura é o salto de uma página.
-  const listHeight = Math.max(LIST_MIN_HEIGHT, useTerminalHeight() - LIST_OVERHEAD_ROWS);
   const terminalWidth = useTerminalWidth();
+  const footerRows = shortcutFooterRows(isSearching ? SEARCH_FOOTER_SHORTCUTS : FOOTER_SHORTCUTS, terminalWidth - HEADER_WIDTH_OVERHEAD);
+  const listRoom = useTerminalHeight() - LIST_OVERHEAD_ROWS - (footerRows - 1); // quebrado, o rodapé cede linhas da lista (#402)
+  const listHeight = Math.max(LIST_MIN_HEIGHT, issues.length > listRoom ? listRoom - 1 : listRoom); // e o contador "1-N de M" também
 
   // Handlers ESTÁVEIS (useCallback + refs, padrão do repo): identidade nova a
   // cada render des/re-subscreve o useInput e pode perder uma tecla rápida.
@@ -312,7 +378,7 @@ export function HomeScreen() {
   searchItemsRef.current = search.state.status === 'loaded' ? search.state.items : [];
   const handleRetryInput = useCallback((input: string, key: Key) => {
     // M2-07 (#30): "r" digitado como texto de busca não deve disparar retry.
-    if (isSearchingRef.current || key.ctrl) return;
+    if (isSearchingRef.current || hasModifier(key)) return;
     if (
       input === 'r' &&
       (statusRef.current === 'error-network' ||
@@ -329,7 +395,7 @@ export function HomeScreen() {
   // texto: com a busca aberta toda letra pertence à query (buscar "workflow"
   // exige digitar "f") — ver ../hooks/use-typing-guard.ts.
   const handleSearchControlInput = useCallback((input: string, key: Key) => {
-    if (isPickingStatusRef.current || key.ctrl) return;
+    if (isPickingStatusRef.current || hasModifier(key)) return;
     if (input === '/' && !isTyping()) {
       setIsSearching(true);
       return;
@@ -358,11 +424,11 @@ export function HomeScreen() {
         statusIndexRef.current = next;
         setStatusIndex(next);
       };
-      if (key.upArrow || (input === 'k' && !key.ctrl)) {
+      if (key.upArrow || (input === 'k' && !hasModifier(key))) {
         move(-1);
         return;
       }
-      if (key.downArrow || (input === 'j' && !key.ctrl)) {
+      if (key.downArrow || (input === 'j' && !hasModifier(key))) {
         move(1);
         return;
       }
@@ -416,6 +482,9 @@ export function HomeScreen() {
 
   const searchState = search.state;
   const statusLabel = statusFilterLabel(statusOptions, statusFilter);
+  const messageWidth = terminalWidth - HEADER_WIDTH_OVERHEAD; // erros e avisos quebrados aqui, sem espaço no início da continuação (#402)
+  const resultsAssigneeMax = search.state.status === 'loaded' ? searchAssigneeMax(terminalWidth, search.state.items) : 0; // uma largura para a lista toda
+  const searchLine = fitSearchLine(terminalWidth - HEADER_WIDTH_OVERHEAD - SEARCH_LABEL.length, SEARCH_PLACEHOLDER.length, statusLabel);
   const headerCount =
     state.status === 'loaded' ? ` ${glyphs.middleDot} ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}` : '';
   const header = fitHeader(
@@ -477,17 +546,24 @@ export function HomeScreen() {
       {isSearching ? (
         <Box marginTop={1} flexDirection="column">
           <Box>
-            <Text color={theme.primary}>Buscar: </Text>
+            {/* Rótulo que não encolhe: o Ink comia o espaço antes do campo, ou cortava o rótulo (#402). */}
+            <Box flexShrink={0}>
+              <Text color={theme.primary}>{SEARCH_LABEL}</Text>
+            </Box>
             <TextInput
               value={query}
               onChange={setQuery}
-              placeholder={`digite para buscar${glyphs.ellipsis}`}
+              placeholder={SEARCH_PLACEHOLDER}
               isActive={isSearching}
+              // Com teto: sem ele, o campo quebrava e o cursor caía sozinho na linha de baixo (#402).
+              maxWidth={searchLine.field}
             />
-            <Text color={statusFilterColor(theme, statusFilter, statusFilterLabel(statusOptions, statusFilter))}>
-              {' '}
-              [{statusFilterLabel(statusOptions, statusFilter)}]
-            </Text>
+            {searchLine.label !== '' ? (
+              <Text color={statusFilterColor(theme, statusFilter, statusLabel)}>
+                {' '}
+                [{searchLine.label}]
+              </Text>
+            ) : null}
           </Box>
 
           {searchState.status === 'idle' ? (
@@ -501,7 +577,7 @@ export function HomeScreen() {
           {searchState.status === 'loading' ? (
             <Box marginTop={1}>
               <Text>
-                <Spinner /> Buscando...
+                <Spinner /> Buscando{glyphs.ellipsis}
               </Text>
             </Box>
           ) : null}
@@ -521,7 +597,12 @@ export function HomeScreen() {
                 <Text color={theme.muted}>nenhuma issue encontrada</Text>
               ) : (
                 searchState.items.map((item, index) => (
-                  <SearchResultRow key={item.id} item={item} selected={index === searchIndex} />
+                  <SearchResultRow
+                    key={item.id}
+                    item={item}
+                    selected={index === searchIndex}
+                    assigneeMax={resultsAssigneeMax}
+                  />
                 ))
               )}
             </Box>
@@ -529,15 +610,13 @@ export function HomeScreen() {
 
           {searchState.status === 'error-network' || searchState.status === 'error-forbidden' ? (
             <Box marginTop={1}>
-              <Text color={theme.danger}>
-                {symbols.cross} {searchState.message}
-              </Text>
+              <WrappedText marker={symbols.cross} text={searchState.message} width={messageWidth} color={theme.danger} />
             </Box>
           ) : null}
 
           {searchState.status === 'auth-aborted' ? (
             <Box marginTop={1}>
-              <Text color={theme.muted}>{searchState.message}</Text>
+              <WrappedText text={searchState.message} width={messageWidth} color={theme.muted} />
             </Box>
           ) : null}
         </Box>
@@ -546,7 +625,7 @@ export function HomeScreen() {
           {state.status === 'loading' ? (
             <Box marginTop={1}>
               <Text>
-                <Spinner /> Carregando issues...
+                <Spinner /> Carregando issues{glyphs.ellipsis}
               </Text>
             </Box>
           ) : null}
@@ -559,18 +638,14 @@ export function HomeScreen() {
 
           {state.status === 'error-network' ? (
             <Box marginTop={1} flexDirection="column">
-              <Text color={theme.danger}>
-                {symbols.cross} Falha ao carregar suas issues: {state.message}
-              </Text>
+              <WrappedText marker={symbols.cross} text={`Falha ao carregar suas issues: ${state.message}`} width={messageWidth} color={theme.danger} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 
           {state.status === 'error-forbidden' ? (
             <Box marginTop={1} flexDirection="column">
-              <Text color={theme.danger}>
-                {symbols.cross} {state.message}
-              </Text>
+              <WrappedText marker={symbols.cross} text={state.message} width={messageWidth} color={theme.danger} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
@@ -579,7 +654,7 @@ export function HomeScreen() {
             // Fix do review #120: estado NEUTRO (abandono consciente do re-login,
             // Esc) — `theme.muted`, não `theme.danger` (não é uma falha).
             <Box marginTop={1} flexDirection="column">
-              <Text color={theme.muted}>{state.message}</Text>
+              <WrappedText text={state.message} width={messageWidth} color={theme.muted} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}

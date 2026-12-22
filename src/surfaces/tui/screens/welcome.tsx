@@ -22,12 +22,13 @@ import { Box, Text, useInput } from 'ink';
 import { resolveApiKey, TOOL_NAME, TOOL_VERSION } from '../../../index.js';
 import { bannerLines, selectBanner } from '../banner.js';
 import { GradientBanner } from '../components/gradient-banner.js';
-import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { GradientText } from '../components/gradient-text.js';
+import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
 import { isUnicodeSupported } from '../glyphs.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useEnvFallbackAllowed } from '../instance.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { useTheme } from '../theme.js';
 
 /** Atalhos da tela inicial, no padrão `tecla verbo, …` (#399). */
@@ -71,13 +72,13 @@ export function WelcomeScreen() {
   const allowEnvFallbackRef = useRef(true);
   allowEnvFallbackRef.current = useEnvFallbackAllowed();
 
-  const handleInput = useCallback((input: string, key: { return: boolean; ctrl: boolean }) => {
+  const handleInput = useCallback((input: string, key: { return: boolean; ctrl: boolean; meta: boolean; escape: boolean }) => {
     // Reason: o Ink reporta Ctrl+<letra> com o MESMO `input` da letra solta
     // (ex.: Ctrl+C chega como `input === 'c'`, `key.ctrl === true`) — sem essa
     // guarda, o atalho global de sair (duplo Ctrl+C, `app.tsx`) navegaria
     // para `config` por engano a cada Ctrl+C pressionado nesta tela.
-    if (key.ctrl) {
-      return;
+    if (hasModifier(key)) {
+      return; // Alt+letra também chega com o input da letra (#402)
     }
     if (input === '?') {
       navigateRef.current('about');

@@ -53,17 +53,19 @@ import {
 import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
 import { ScrollView } from '../components/scroll-view.js';
+import { WrappedText } from '../components/wrapped-text.js';
 import { glyphs } from '../glyphs.js';
 import { humanizeFileSize } from '../format-file-size.js';
 import { useIssueDetail } from '../hooks/use-issue-detail.js';
 import { useTerminalHeight, useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { statusColor } from '../status-color.js';
 import { symbols } from '../symbols.js';
 import { terminalIssue, terminalView } from '../terminal-view.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
-import { wrapText } from '../wrap.js';
+import { cutAtWord, wrapLine, wrapText } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
 
@@ -76,14 +78,20 @@ import { useLoadedIssue } from './loaded-issue-context.js';
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
  *
- * Conta: breadcrumb 3 (texto, borda e margem), `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a
- * margem do rodapé 1. As linhas do rodapé entram à parte, pela largura
- * (`shortcutFooterRows`): em terminal estreito ele quebra em 2 (#399). O
- * indicador do `ScrollView` fica dentro da altura dele (#399).
+ * Conta: breadcrumb 3 (texto, borda e margem; o texto é sempre 1 linha, #402),
+ * `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a margem do rodapé 1.
+ * Entram à parte: as linhas do rodapé, pela largura (`shortcutFooterRows`; em
+ * terminal estreito ele quebra em 2, #399), e as linhas a mais do assunto e da
+ * meta empilhada (#402). O indicador do `ScrollView` fica dentro da altura dele (#399).
  */
 const CONTENT_OVERHEAD_ROWS = 13;
-/** Piso da viewport (terminais muito baixos). */
-const CONTENT_MIN_HEIGHT = 6;
+/**
+ * Piso da viewport, só para terminais muito baixos: abaixo dele o frame passa da tela.
+ * Era 6 e agia já num terminal de 24 linhas a 40 colunas, onde a conta dá 5 (#402).
+ * Menor terminal em que o detalhe cabe inteiro a 40 colunas: 22 linhas (20 sem a
+ * moldura), +1 por linha extra do assunto, no máximo +2.
+ */
+const CONTENT_MIN_HEIGHT = 3;
 
 /**
  * Colunas consumidas fora do texto: moldura da aplicação (2), padding da tela
@@ -127,12 +135,24 @@ function metaFitsOneLine(issue: Issue, width: number): boolean {
 /**
  * Metadados fixos no topo: id/subject, status/prioridade, autor/responsável, datas.
  *
- * Cada linha é um `<Text>` só (#392, #399): eram `<Text>` irmãos numa linha, que o
- * Ink sobrepunha em 60 colunas. Sem espaço, os quatro pares empilham com os
+ * Cada linha é um `<Text>` só (#392, #399; o status e a prioridade, #402): eram
+ * `<Text>` irmãos numa linha, que o Ink sobrepunha em 60 colunas. Sem espaço, os quatro pares empilham com os
  * rótulos numa coluna de 12 e o valor longo é cortado com reticências, para cada
  * par continuar sendo uma linha (o orçamento da viewport conta com isso).
  */
-function IssueMeta({ issue, theme, width, oneLine }: { issue: Issue; theme: Theme; width: number; oneLine: boolean }) {
+function IssueMeta({
+  issue,
+  theme,
+  width,
+  oneLine,
+  subjectLines,
+}: {
+  issue: Issue;
+  theme: Theme;
+  width: number;
+  oneLine: boolean;
+  subjectLines: readonly string[]; // `#id assunto` já quebrado: cada linha a mais sai da viewport (#402)
+}) {
   const author = issue.author.name;
   const assignee = issue.assigned_to?.name ?? EMPTY_PLACEHOLDER;
   const created = formatDateTime(DATE_FORMATS, issue.created_on);
@@ -140,14 +160,16 @@ function IssueMeta({ issue, theme, width, oneLine }: { issue: Issue; theme: Them
   const separator = ` ${glyphs.middleDot} `;
   return (
     <Box flexDirection="column">
-      <Text color={theme.primary}>
-        #{issue.id} {issue.subject}
-      </Text>
-      <Box>
-        <Text color={statusColor(theme, issue.status.name)}>[{issue.status.name}]</Text>
-        <Text> </Text>
+      {subjectLines.map((line, index) => (
+        <Text key={index} color={theme.primary}>
+          {line}
+        </Text>
+      ))}
+      {/* Uma <Text> só, com o status cortado para caber com a prioridade: <Text> irmãos quebravam fora da conta (#402). */}
+      <Text wrap="truncate-end">
+        <Text color={statusColor(theme, issue.status.name)}>[{cutAtWord(issue.status.name, width - 3 - issue.priority.name.length, glyphs.ellipsis)}]</Text>{' '}
         <Text color={theme.accent}>{issue.priority.name}</Text>
-      </Box>
+      </Text>
       {/* Rótulos em muted; os valores, sem cor, ficam no texto padrão da paleta (OSC 10). */}
       {oneLine ? (
         <>
@@ -322,6 +344,25 @@ function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
   return pairs;
 }
 
+const SUBJECT_MAX_ROWS = 3; // teto do assunto: o Redmine aceita 255 caracteres, e sem teto a viewport some (#402)
+
+/**
+ * Quebra `#id assunto` por palavra em até {@link SUBJECT_MAX_ROWS} linhas; a última
+ * termina com reticência quando sobra texto. O assunto inteiro segue no export.
+ *
+ * @param subject - `#id assunto`, já na visão sanitizada para o terminal.
+ * @param width - Colunas do texto.
+ * @returns As linhas a mostrar.
+ * @example
+ * subjectRows('#7 Revisar contrato do fornecedor', 12); // ['#7 Revisar', 'contrato do', 'fornecedor']
+ */
+export function subjectRows(subject: string, width: number): string[] {
+  const rows = wrapLine(subject, width);
+  if (rows.length <= SUBJECT_MAX_ROWS) return rows;
+  const kept = `${rows[SUBJECT_MAX_ROWS - 1]} ${rows[SUBJECT_MAX_ROWS]}`; // passa da largura: o corte por palavra decide o que fica com a reticência
+  return [...rows.slice(0, SUBJECT_MAX_ROWS - 1), cutAtWord(kept, width, glyphs.ellipsis)];
+}
+
 /**
  * Tela de detalhe: metadados fixos + descrição/journals em viewport rolável.
  * `b` (ou `Esc`, atalho global) volta para a home — `selectedIndex` da lista
@@ -347,7 +388,9 @@ export function IssueDetailScreen() {
   const metaOneLine = view === undefined || metaFitsOneLine(view.issue, contentWidth);
   // Viewport de descrição CRESCE com o terminal (#190) — só rola quando o conteúdo
   // passa da tela de verdade, em vez de uma janelinha fixa com espaço vazio embaixo.
-  const metaRows = metaOneLine ? 0 : 2; // empilhado, o bloco ganha 2 linhas e a viewport as cede
+  // Assunto comprido quebra em várias linhas: as que passam de 1 saem da viewport (#402).
+  const subjectLines = view === undefined ? [] : subjectRows(`#${view.issue.id} ${view.issue.subject}`, contentWidth);
+  const metaRows = (metaOneLine ? 0 : 2) + Math.max(0, subjectLines.length - 1); // empilhado, o bloco ganha 2 linhas e a viewport as cede
   const canRetry =
     state.status === 'error-network' ||
     state.status === 'error-forbidden' ||
@@ -386,7 +429,7 @@ export function IssueDetailScreen() {
       push('jobs');
       return;
     }
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     if (input === 'b') {
       pop();
       return;
@@ -411,44 +454,33 @@ export function IssueDetailScreen() {
       {state.status === 'loading' ? (
         <Box marginTop={1}>
           <Text>
-            <Spinner /> Carregando issue...
+            <Spinner /> Carregando issue{glyphs.ellipsis}
           </Text>
         </Box>
       ) : null}
 
+      {/* Erros quebrados aqui, uma <Text> por linha: deixados ao Ink, a continuação começava com espaço (#402). */}
       {state.status === 'error-network' ? (
         <Box marginTop={1}>
-          <Text color={theme.danger}>
-            {symbols.cross} Falha ao carregar a issue: {state.message}
-          </Text>
+          <WrappedText marker={symbols.cross} text={`Falha ao carregar a issue: ${state.message}`} width={contentWidth} color={theme.danger} />
         </Box>
       ) : null}
 
-      {state.status === 'error-forbidden' ? (
+      {state.status === 'error-forbidden' || state.status === 'error-not-found' ? (
         <Box marginTop={1}>
-          <Text color={theme.danger}>
-            {symbols.cross} {state.message}
-          </Text>
-        </Box>
-      ) : null}
-
-      {state.status === 'error-not-found' ? (
-        <Box marginTop={1}>
-          <Text color={theme.danger}>
-            {symbols.cross} {state.message}
-          </Text>
+          <WrappedText marker={symbols.cross} text={state.message} width={contentWidth} color={theme.danger} />
         </Box>
       ) : null}
 
       {state.status === 'auth-aborted' ? (
         <Box marginTop={1}>
-          <Text color={theme.muted}>{state.message}</Text>
+          <WrappedText text={state.message} width={contentWidth} color={theme.muted} />
         </Box>
       ) : null}
 
       {view !== undefined ? (
         <Box marginTop={1} flexDirection="column">
-          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} oneLine={metaOneLine} />
+          <IssueMeta issue={view.issue} theme={theme} width={contentWidth} oneLine={metaOneLine} subjectLines={subjectLines} />
           <Box marginTop={1}>
             <ScrollView
             lines={contentRows}

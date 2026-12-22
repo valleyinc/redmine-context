@@ -102,7 +102,7 @@ export function OnboardingApiKeyScreen() {
       {status === 'validating' ? (
         <Box marginTop={1}>
           <Text color={theme.primary}>
-            <Spinner /> Validando api_key...
+            <Spinner /> Validando api_key{glyphs.ellipsis}
           </Text>
         </Box>
       ) : null}

@@ -18,7 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ScrollView } from '../../../../src/surfaces/tui/components/scroll-view.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { CTRL_J_CSI_U, ctrl, press } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, alt, ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -109,13 +109,16 @@ describe('TUI: ScrollView — rolagem linha a linha (j/k, setas)', () => {
     });
   });
 
-  it('Ctrl+J e Ctrl+K não rolam: só a letra solta é atalho (#407)', async () => {
+  it.each([
+    ['Ctrl', CTRL_J_CSI_U, ctrl('k')],
+    ['Alt', alt('j'), alt('k')],
+  ])('%s com J e com K não rola: só a letra solta é atalho (#407, #402)', async (_name, j, k) => {
     const { lastFrame, stdin } = renderScrollView(makeLines(10), 4);
-    await press(stdin, CTRL_J_CSI_U);
+    await press(stdin, j);
     expect(lastFrame()).toContain('linha-0');
     await press(stdin, ARROW_DOWN);
     await vi.waitFor(() => expect(lastFrame()).not.toContain('linha-0'));
-    await press(stdin, ctrl('k'));
+    await press(stdin, k);
     expect(lastFrame()).not.toContain('linha-0');
   });
 

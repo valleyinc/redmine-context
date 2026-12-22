@@ -25,7 +25,7 @@ import {
   ThemeProvider,
   type ThemeController,
 } from '../../../../src/surfaces/tui/theme.js';
-import { CTRL_J_CSI_U, ctrl, press, pressUntil } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, alt, ctrl, press, pressUntil } from '../helpers/keys.js';
 
 const ESC = '';
 const ARROW_DOWN = `${ESC}[B`;
@@ -83,7 +83,9 @@ describe('AppearanceScreen (#190)', () => {
   it.each([
     ['Ctrl+K', ctrl('k')],
     ['Ctrl+J', CTRL_J_CSI_U],
-  ])('%s não muda a paleta destacada (#407)', async (_name, keys) => {
+    ['Alt+K', alt('k')],
+    ['Alt+J', alt('j')],
+  ])('%s não muda a paleta destacada (#407, #402)', async (_name, keys) => {
     const controller = makeController();
     const { stdin } = render(<Harness controller={controller} />);
     // A seta prova que o handler já está assinado antes do Ctrl+letra.

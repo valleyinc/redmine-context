@@ -51,10 +51,11 @@ import { TextInput } from '../components/text-input.js';
 import { glyphs } from '../glyphs.js';
 import { useExportBundle, type ExportFormat } from '../hooks/use-export-bundle.js';
 import { useListNavigation } from '../hooks/use-list-navigation.js';
-import { useJobRegistry } from '../job-registry.js';
 import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { isTyping } from '../hooks/use-typing-guard.js';
+import { useJobRegistry } from '../job-registry.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { truncate } from '../truncate.js';
@@ -187,12 +188,12 @@ export function ExportScreen() {
   const resetRef = useRef(reset);
   resetRef.current = reset;
 
-  const handleControlInput = useCallback((input: string, key: { tab: boolean; ctrl: boolean }) => {
+  const handleControlInput = useCallback((input: string, key: { tab: boolean; ctrl: boolean; meta: boolean; escape: boolean }) => {
     if (key.tab && stateStatusRef.current === 'idle') {
       setField(otherField);
       return;
     }
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     // "b" não interrompe uma exportação em andamento — evita voltar no meio
     // de uma gravação em disco — nem dispara enquanto o campo "Destino" está
     // capturando teclado: o Ink entrega a tecla aos dois handlers, então um
@@ -254,7 +255,7 @@ export function ExportScreen() {
       {state.status === 'exporting' ? (
         <Box marginTop={1}>
           <Text>
-            <Spinner /> Exportando...
+            <Spinner /> Exportando{glyphs.ellipsis}
           </Text>
         </Box>
       ) : null}

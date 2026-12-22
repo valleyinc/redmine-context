@@ -47,6 +47,7 @@ import { useListNavigation } from '../hooks/use-list-navigation.js';
 import { useJobRegistry, type Job } from '../job-registry.js';
 import { jobStatusColor, jobStatusIcon, jobStatusLabel } from '../job-status.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme, type Theme } from '../theme.js';
 
@@ -115,7 +116,7 @@ export function JobsScreen() {
       }
       return;
     }
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     if (input === 'b') {
       popRef.current();
     }

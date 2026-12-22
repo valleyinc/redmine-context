@@ -27,6 +27,7 @@ import { useEffect, useState } from 'react';
 import { terminalMessage } from '../../../../index.js';
 import { ShortcutFooter, type ShortcutPair } from '../../components/shortcut-footer.js';
 import { Spinner } from '../../components/spinner.js';
+import { glyphs } from '../../glyphs.js';
 import { useNavigation } from '../../navigation.js';
 import { symbols } from '../../symbols.js';
 import { useTheme } from '../../theme.js';
@@ -109,7 +110,7 @@ export function OnboardingValidatingScreen() {
   return (
     <Box flexDirection="column" paddingX={1} paddingY={1} borderStyle="round" borderColor={theme.border}>
       <Text color={theme.primary}>
-        <Spinner /> Validando credenciais...
+        <Spinner /> Validando credenciais{glyphs.ellipsis}
       </Text>
     </Box>
   );

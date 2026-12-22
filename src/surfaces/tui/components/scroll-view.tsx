@@ -28,6 +28,7 @@
 import { Box, Text, useInput } from 'ink';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 
@@ -86,11 +87,11 @@ export function ScrollView({ lines, height, isActive = true }: ScrollViewProps) 
         setOffset((current) => clampOffset(current - textRows, maxOffset));
         return;
       }
-      if (key.downArrow || (input === 'j' && !key.ctrl)) {
+      if (key.downArrow || (input === 'j' && !hasModifier(key))) {
         setOffset((current) => clampOffset(current + 1, maxOffset));
         return;
       }
-      if (key.upArrow || (input === 'k' && !key.ctrl)) {
+      if (key.upArrow || (input === 'k' && !hasModifier(key))) {
         setOffset((current) => clampOffset(current - 1, maxOffset));
       }
     },

@@ -17,6 +17,8 @@
 import { useInput } from 'ink';
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
+import { hasModifier } from '../shortcut-key.js';
+
 /** Opções do hook — todas opcionais. */
 export interface UseListNavigationOptions {
   /**
@@ -95,12 +97,12 @@ export function useListNavigation(
         return;
       }
 
-      if (key.upArrow || (input === 'k' && !key.ctrl)) {
+      if (key.upArrow || (input === 'k' && !hasModifier(key))) {
         setSelectedIndex((current) => (current - 1 + itemCount) % itemCount);
         return;
       }
 
-      if (key.downArrow || (input === 'j' && !key.ctrl)) {
+      if (key.downArrow || (input === 'j' && !hasModifier(key))) {
         setSelectedIndex((current) => (current + 1) % itemCount);
         return;
       }

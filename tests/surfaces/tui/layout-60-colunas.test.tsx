@@ -37,21 +37,26 @@ vi.mock('../../../src/surfaces/tui/hooks/use-issue-detail.js', async (importOrig
   return { ...actual, useIssueDetail: vi.fn() };
 });
 
+import { Box } from 'ink';
+
 import type { Issue } from '../../../src/index.js';
+import { Breadcrumb } from '../../../src/surfaces/tui/components/breadcrumb.js';
 import { dateFormats, formatDateTime } from '../../../src/i18n/dates.js';
 import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/tui/navigation.js';
 import * as useIssueDetailModule from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import type { IssueDetailState } from '../../../src/surfaces/tui/hooks/use-issue-detail.js';
 import * as useIssueSearchModule from '../../../src/surfaces/tui/hooks/use-issue-search.js';
+import type { IssueSearchState } from '../../../src/surfaces/tui/hooks/use-issue-search.js';
 import * as useMyIssuesModule from '../../../src/surfaces/tui/hooks/use-my-issues.js';
 import type { MyIssue } from '../../../src/surfaces/tui/hooks/use-my-issues.js';
 import * as useStatusOptionsModule from '../../../src/surfaces/tui/hooks/use-status-options.js';
 import { TerminalHeightProvider } from '../../../src/surfaces/tui/hooks/use-terminal-width.js';
 import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
-import { HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
+import { fitSearchLine, HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
-import { IssueDetailScreen } from '../../../src/surfaces/tui/screens/issue-detail.js';
+import { IssueDetailScreen, subjectRows } from '../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
+import { symbols } from '../../../src/surfaces/tui/symbols.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
 import { press } from './helpers/keys.js';
 import { renderAtWidth, stripAnsi } from './render-at-width.js';
@@ -110,6 +115,26 @@ function issues(count: number): MyIssue[] {
   }));
 }
 
+const SERVER_MESSAGE = 'Sem permissão para buscar issues nesta instância do Redmine (403).';
+const SWEEP = Array.from({ length: 37 }, (_unused, index) => 24 + index); // 24 a 60: alguma largura cai com a palavra na borda
+
+/** Linhas da mensagem que começa com o glyph de falha, até `end` (exclusivo). */
+function failureBlock(frame: string | undefined, end: (line: string) => boolean): string[] {
+  const rendered = lines(frame);
+  const first = rendered.findIndex((line) => line.includes(symbols.cross));
+  return rendered.slice(first, rendered.findIndex((line, index) => index > first && end(line)));
+}
+
+/**
+ * Mensagem inteira, com recuo deslocado (m3 do designer): a 1ª linha leva o glyph de falha e as
+ * seguintes alinham com o texto, 2 colunas depois dele. Nenhuma ganha o espaço extra do Ink.
+ */
+function expectCleanWrap(block: readonly string[], text: string, width: number): void {
+  expect(block.map((line) => line.trim()).join(' '), `${width} colunas`).toBe(`${symbols.cross} ${text}`);
+  expect(block[0], `${width} colunas`).toMatch(new RegExp(`^ ${symbols.cross} \\S`)); // paddingX da tela, glyph e espaço
+  for (const line of block.slice(1)) expect(line, `${width} colunas`).toMatch(/^ {3}\S/); // paddingX + a calha do glyph
+}
+
 afterEach(() => {
   resetTypingGuard();
   vi.mocked(useMyIssuesModule.useMyIssues).mockReset();
@@ -119,12 +144,12 @@ afterEach(() => {
 });
 
 describe('#392 — cabeçalho da home', () => {
-  function renderHome(width: number, count = 12) {
+  function renderHome(width: number, count = 12, search: IssueSearchState = { status: 'idle' }) {
     vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({
       state: { status: 'loaded', issues: issues(count) },
       retry: vi.fn(),
     });
-    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: { status: 'idle' }, clear: vi.fn() });
+    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: search, clear: vi.fn() });
     vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue(STATUS_OPTIONS);
     return renderAtWidth(
       <ThemeProvider>
@@ -251,6 +276,92 @@ describe('#392 — cabeçalho da home', () => {
     if (width === 40) expect(footer[1]?.trim()).toBe('Enter abre.');
     expectInsideTerminal(lastFrame(), width);
     cleanup();
+  });
+
+  // 38 e 28: o harness não tem a moldura da aplicação; são os úteis de um terminal de 40 e de 30.
+  it.each([28, 38, 58, 98])('#402: %i colunas: o campo da busca mantém o espaço depois de Buscar:', async (width) => {
+    const { lastFrame, stdin, cleanup } = renderHome(width);
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    expect(stripAnsi(lastFrame() ?? '')).toContain('Buscar: digi'); // a 28, o placeholder já sai cortado
+    // O campo não quebra: placeholder cortado com reticência e o filtro na mesma linha, sem o cursor sozinho embaixo.
+    const field = lines(lastFrame()).findIndex((line) => line.includes('Buscar:'));
+    // A 28 o filtro sai da linha (o cabeçalho logo acima já o mostra); nas outras, fica inteiro ao lado do campo.
+    expect(lines(lastFrame())[field]).toMatch(width === 28 ? /Buscar: digite para bu…\s*$/ : /Buscar: digi.*… +\[Abertas\]/);
+    expect(lines(lastFrame())[field + 1]?.trim()).toBe('');
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  // Recheck do designer: com status longo o campo ficava sem largura (`Buscar: … [Aguardando validação do` / `cliente]`).
+  it.each([38, 48, 58])('#402: %i colunas, status longo: o campo tem prioridade e o filtro cede, numa linha só', async (width) => {
+    const { lastFrame, stdin, cleanup } = renderHome(width);
+    await press(stdin, 'f');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Filtrar por status'));
+    await press(stdin, ARROW_DOWN); // o seletor abre no filtro atual (Abertas)
+    await press(stdin, ARROW_DOWN);
+    await press(stdin, '\r');
+    await vi.waitFor(() => expect(lastFrame()).not.toContain('Filtrar por status'));
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    const rendered = lines(lastFrame());
+    const field = rendered.findIndex((line) => line.includes('Buscar:'));
+    expect(rendered[field]).toMatch(/Buscar: digite para bu/); // 15 colunas de texto, no mínimo
+    expect(rendered[field + 1]?.trim()).toBe(''); // o filtro não quebrou para a linha de baixo
+    const badge = /\[(.+)\]\s*$/.exec(rendered[field]!);
+    if (badge !== null) expect(LONG_STATUS.startsWith(badge[1]!.replace(/…$/, ''))).toBe(true); // cortado, nunca outro texto
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it.each([28, 38])('#402: %i colunas: login cancelado na busca quebra sem espaço no início da continuação', async (width) => {
+    const message = 'Login cancelado. Digite de novo para tentar.';
+    const { lastFrame, stdin, cleanup } = renderHome(width, 12, { status: 'auth-aborted', message });
+    await press(stdin, '/');
+    await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+    const rendered = lines(lastFrame());
+    const start = rendered.findIndex((line) => line.includes('Login cancelado.'));
+    const block = rendered.slice(start, rendered.findIndex((line, index) => index > start && line.trim() === ''));
+    expect(block.length).toBeGreaterThan(1); // a premissa: quebrou
+    expect(block.map((line) => line.trim()).join(' ')).toBe(message);
+    for (const line of block) expect(line).not.toMatch(/^ {2}/); // só o paddingX da tela
+    cleanup();
+  });
+
+  it.each(['error-network', 'error-forbidden'] as const)('#402: o %s da busca quebra sem espaço no início da continuação, de 24 a 60 colunas', async (status) => {
+    for (const width of SWEEP) {
+      const { lastFrame, stdin, cleanup } = renderHome(width, 12, { status, message: SERVER_MESSAGE });
+      await press(stdin, '/');
+      await vi.waitFor(() => expect(lastFrame()).toContain('Buscar:'));
+      expectCleanWrap(failureBlock(lastFrame(), (line) => line.trim() === ''), SERVER_MESSAGE, width);
+      cleanup();
+      resetTypingGuard(); // o campo da volta anterior deixaria a guarda ligada e o "/" seria ignorado
+    }
+  });
+
+  it.each([
+    ['error-network', `Falha ao carregar suas issues: ${SERVER_MESSAGE}`],
+    ['error-forbidden', SERVER_MESSAGE],
+  ] as const)('#402: o %s da lista quebra sem espaço no início da continuação, de 24 a 60 colunas', (status, text) => {
+    vi.mocked(useMyIssuesModule.useMyIssues).mockReturnValue({ state: { status, message: SERVER_MESSAGE }, retry: vi.fn() });
+    vi.mocked(useIssueSearchModule.useIssueSearch).mockReturnValue({ state: { status: 'idle' }, clear: vi.fn() });
+    vi.mocked(useStatusOptionsModule.useStatusOptions).mockReturnValue(STATUS_OPTIONS);
+    for (const width of SWEEP) {
+      const { lastFrame, cleanup } = renderAtWidth(
+        <ThemeProvider>
+          <TerminalHeightProvider height={HEIGHT}>
+            <NavigationProvider value={navMock()}>
+              <HomeSelectionProvider>
+                <HomeScreen />
+              </HomeSelectionProvider>
+            </NavigationProvider>
+          </TerminalHeightProvider>
+        </ThemeProvider>,
+        width,
+      );
+      expectCleanWrap(failureBlock(lastFrame(), (line) => line.includes('tenta de novo.')), text, width);
+      cleanup();
+    }
   });
 
   it('#399: erro de rede da lista oferece "r tenta de novo." colado no erro', () => {
@@ -418,6 +529,89 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     expectInsideTerminal(lastFrame(), 38, HEIGHT - 3);
     cleanup();
   });
+  it.each([
+    ['error-network', `Falha ao carregar a issue: ${SERVER_MESSAGE}`],
+    ['error-forbidden', SERVER_MESSAGE],
+    ['error-not-found', SERVER_MESSAGE],
+  ] as const)('#402: o %s do detalhe quebra sem espaço no início da continuação, de 24 a 60 colunas', (status, text) => {
+    for (const width of SWEEP) {
+      const { lastFrame, cleanup } = renderDetail(width, { status, message: SERVER_MESSAGE });
+      expectCleanWrap(failureBlock(lastFrame(), (line) => line.trim() === ''), text, width);
+      cleanup();
+    }
+  });
+
+  // #402: a sonda do designer — moldura, Breadcrumb real e a altura sem a moldura, como o AppShell monta.
+  // Assunto de 42 colunas, comum no Redmine: quebra em 2 linhas a 40 e a 50; a 60 cabe numa.
+  const LONG_SUBJECT = 'Revisar contrato do fornecedor de licenças';
+  const DESCRIPTION = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
+
+  /** O detalhe como no app: moldura, Breadcrumb real e a altura já sem a moldura. */
+  function renderFramedDetail(width: number, issue: Partial<Issue>, height = HEIGHT) {
+    vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
+      state: { status: 'loaded', issue: { ...ISSUE, description: DESCRIPTION, ...issue }, lookups: {} },
+      retry: vi.fn(),
+    });
+    return renderAtWidth(
+      <ThemeProvider>
+        <Box flexDirection="column" minHeight={height - 2} borderStyle="single">
+          <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
+          <TerminalHeightProvider height={height - 2}>
+            <NavigationProvider value={navMock()}>
+              <HomeSelectionProvider>
+                <LoadedIssueProvider>
+                  <IssueDetailScreen />
+                </LoadedIssueProvider>
+              </HomeSelectionProvider>
+            </NavigationProvider>
+          </TerminalHeightProvider>
+        </Box>
+      </ThemeProvider>,
+      width,
+    );
+  }
+
+  it.each([
+    [40, ISSUE.subject],
+    [40, LONG_SUBJECT],
+    [50, LONG_SUBJECT],
+    [60, LONG_SUBJECT],
+    [60, `${LONG_SUBJECT} e do anexo de serviços`],
+    [40, `${LONG_SUBJECT} ${'e dos anexos de serviços do contrato '.repeat(5)}`.trim()], // ~230: o assunto para em 3 linhas
+  ])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela (assunto "%s")', (width, subject) => {
+    const { lastFrame, cleanup } = renderFramedDetail(width, { subject });
+    expect(flat(lastFrame())).toContain('b volta.');
+    const shown = stripAnsi(lastFrame() ?? '').replace(/[│\s]+/g, ' '); // sem a borda da moldura
+    if (subject.length < 100) expect(shown).toContain(`#321 ${subject}`); // quebra, mas sai inteiro
+    else expect(shown).toMatch(/#321 Revisar contrato .+… \[Em andamento\]/); // até 3 linhas, a última com reticência
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  // B1 da revisão do designer: [status] e prioridade eram <Text> irmãos e um status longo quebrava fora da conta da viewport.
+  it.each([
+    [40, 'Aguardando validação do cliente', 'Alta'],
+    [40, 'Aguardando aprovação do gestor', 'Alta'],
+    [40, 'Aguardando validação do cliente', 'Normal'],
+    [50, 'Aguardando validação do cliente', 'Imediata'],
+    [60, 'Aguardando validação do cliente', 'Alta'],
+  ])('#402: terminal de %i×24, status "%s" e prioridade %s: status e prioridade numa linha, o frame cabe', (width, status, priority) => {
+    const { lastFrame, cleanup } = renderFramedDetail(width, {
+      subject: LONG_SUBJECT,
+      status: { id: 9, name: status },
+      priority: { id: 4, name: priority },
+    });
+    const statusLine = lines(lastFrame()).find((line) => line.includes('[Aguardando'));
+    expect(statusLine).toMatch(new RegExp(`\\] ${priority} *│$`)); // o ] e a prioridade na mesma linha do [
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('#402: terminal de 40×19, abaixo do mínimo de 22: a viewport fica no piso de 3 linhas (2 de texto + o indicador)', () => {
+    const { lastFrame, cleanup } = renderFramedDetail(40, {}, 19);
+    expect(flat(lastFrame())).toMatch(/ 1-2\/\d+ /); // piso 2 daria 1-1, piso 6 daria 1-5, piso 1 nem mostra o indicador
+    cleanup();
+  });
 });
 
 describe('#399 — detalhe: linha Autor/Responsável', () => {
@@ -520,5 +714,59 @@ describe('#399 — detalhe: linha Autor/Responsável', () => {
       return rows;
     });
     expect(heights).toEqual([HEIGHT - 3, HEIGHT - 3, HEIGHT - 3]); // a tela recebe a altura sem a moldura e desconta o breadcrumb (3)
+  });
+});
+
+describe('#402 — fitSearchLine', () => {
+  const PLACEHOLDER = 19; // `digite para buscar…`
+
+  it('filtro curto: campo com o que sobra, filtro inteiro', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, 'Abertas')).toEqual({ field: 18, label: 'Abertas' });
+    expect(fitSearchLine(80, PLACEHOLDER, 'Abertas')).toEqual({ field: 20, label: 'Abertas' }); // o campo não pede mais que o placeholder + cursor
+  });
+
+  it('filtro longo: o campo fica no piso de 16 e o filtro é cortado no limite de palavra', () => {
+    expect(fitSearchLine(38, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando…' }); // o que o corte liberou volta ao campo
+    expect(fitSearchLine(48, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando validação…' }); // sem o "do" pendurado
+  });
+
+  it('nem a 1ª palavra do filtro cabe: ele sai da linha em vez de cortar no meio dela (m1 do designer)', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: '' }); // era [Aguardan…]
+  });
+
+  it('só a preposição cabe: o filtro sai da linha, sem [Em…] (reverificação do designer)', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, 'Em andamento')).toEqual({ field: 20, label: '' });
+    expect(fitSearchLine(34, PLACEHOLDER, 'Em andamento')).toEqual({ field: 19, label: 'Em andamento' });
+  });
+
+  it('sem espaço para o filtro, ele sai da linha', () => {
+    expect(fitSearchLine(16, PLACEHOLDER, 'Abertas')).toEqual({ field: 16, label: '' });
+  });
+
+  it('filtro escondido devolve o espaço ao campo, até o placeholder + cursor (review da PR #416)', () => {
+    expect(fitSearchLine(20, PLACEHOLDER, 'Todos')).toEqual({ field: 20, label: '' });
+    expect(fitSearchLine(18, PLACEHOLDER, 'Todos')).toEqual({ field: 18, label: '' });
+  });
+
+  it('linha menor que o piso: o campo ocupa a linha toda', () => {
+    expect(fitSearchLine(10, PLACEHOLDER, 'Abertas')).toEqual({ field: 10, label: '' });
+  });
+});
+
+describe('#402 — subjectRows (assunto do detalhe)', () => {
+  it('cabe em até 3 linhas: quebra por palavra, sem reticência', () => {
+    expect(subjectRows('#7 Revisar contrato', 40)).toEqual(['#7 Revisar contrato']);
+    expect(subjectRows('#7 Revisar contrato do fornecedor', 12)).toEqual(['#7 Revisar', 'contrato do', 'fornecedor']);
+  });
+
+  it('passa de 3 linhas: a 3ª termina com reticência no limite de palavra', () => {
+    expect(subjectRows('#7 Revisar contrato do fornecedor de licenças', 12)).toEqual(['#7 Revisar', 'contrato do', 'fornecedor…']);
+  });
+
+  it('palavra maior que a largura: corte à força, nenhuma linha passa da largura', () => {
+    const rows = subjectRows(`#7 ${'x'.repeat(50)}`, 12);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.length).toBeLessThanOrEqual(12);
+    expect(rows[2]!.endsWith('…')).toBe(true);
   });
 });

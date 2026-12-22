@@ -16,6 +16,7 @@ import { GradientText } from '../components/gradient-text.js';
 import { useEscapeInterceptor } from '../hooks/use-escape-interceptor.js';
 import { useNavigation } from '../navigation.js';
 import { PALETTES } from '../palettes.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme, useThemeController } from '../theme.js';
 
@@ -57,12 +58,12 @@ export function AppearanceScreen() {
   });
 
   const handleInput = useCallback(
-    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean; ctrl: boolean }) => {
-      if (key.upArrow || (input === 'k' && !key.ctrl)) {
+    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean; ctrl: boolean; meta: boolean; escape: boolean }) => {
+      if (key.upArrow || (input === 'k' && !hasModifier(key))) {
         move(-1);
         return;
       }
-      if (key.downArrow || (input === 'j' && !key.ctrl)) {
+      if (key.downArrow || (input === 'j' && !hasModifier(key))) {
         move(1);
         return;
       }

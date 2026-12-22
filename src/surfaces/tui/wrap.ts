@@ -85,3 +85,38 @@ export function wrapLine(text: string, width: number): string[] {
 export function wrapText(text: string, width: number): string[] {
   return text.split('\n').flatMap((line) => wrapLine(line, width));
 }
+
+/** Palavras que não fecham um corte: `Detalhe…`, não `Detalhe da…` (#402, N1 do designer). */
+const DANGLING_WORDS = new Set(['a', 'o', 'as', 'os', 'e', 'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'para', 'por', 'com', 'um', 'uma']);
+
+/**
+ * As palavras até a 1ª que não é preposição ou artigo: o menor corte que ainda diz algo
+ * (`Em andamento`, não `Em…`). Só preposição ou artigo: volta o texto inteiro.
+ */
+export function leadingPhrase(text: string): string {
+  const words = text.split(' ');
+  const index = words.findIndex((word) => word !== '' && !DANGLING_WORDS.has(word.toLowerCase())); // espaço duplo deixa palavra vazia
+  return index === -1 ? text : words.slice(0, index + 1).join(' ');
+}
+
+/**
+ * Corta `text` em até `max` colunas no limite de palavra, terminando com a
+ * reticência: `Detalhe…`, não `Detalhe da i…` (#402). Preposição ou artigo no
+ * fim do corte sai junto, se sobrar outra palavra. Se cabe, volta igual; sem
+ * espaço nem para a reticência, volta só ela. Palavra maior que o espaço é
+ * cortada à força, como no {@link wrapLine}.
+ *
+ * @param text - Texto de uma linha.
+ * @param max - Colunas disponíveis.
+ * @param ellipsis - Marcador de corte (`…`, ou `...` em ASCII).
+ * @returns O texto inteiro, cortado com a reticência ou só a reticência.
+ * @example
+ * cutAtWord('Aguardando validação do cliente', 16, '…'); // 'Aguardando…'
+ */
+export function cutAtWord(text: string, max: number, ellipsis: string): string {
+  if (text.length <= max) return text;
+  if (max <= ellipsis.length) return ellipsis;
+  const words = wrapLine(text, max - ellipsis.length)[0]!.trimEnd().split(' ');
+  while (words.length > 1 && DANGLING_WORDS.has(words[words.length - 1]!.toLowerCase())) words.pop();
+  return `${words.join(' ')}${ellipsis}`;
+}

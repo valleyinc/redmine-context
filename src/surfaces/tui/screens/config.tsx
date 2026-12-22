@@ -17,9 +17,11 @@ import { Box, Text, useInput } from 'ink';
 
 import { createCredentialCascade, describeCredentialSource, terminalMessage } from '../../../index.js';
 import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { glyphs } from '../glyphs.js';
 import { useDoctorStatus } from '../hooks/use-doctor-status.js';
 import { useInstance } from '../instance.js';
 import { useNavigation } from '../navigation.js';
+import { hasModifier } from '../shortcut-key.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 
@@ -75,7 +77,7 @@ export function ConfigScreen() {
   };
 
   useInput((input, key) => {
-    if (key.ctrl) return; // Ctrl+L chega como "l": sem isto, fazia logout sem confirmação (#407).
+    if (hasModifier(key)) return; // Ctrl+L e Alt+L chegam como "l": sem isto, faziam logout sem confirmação (#407, #402).
     if (logoutState === 'done' || logoutState === 'error') {
       // Qualquer tecla confirma e volta ao início — pilha zerada (resetTo).
       resetTo('welcome');
@@ -113,7 +115,7 @@ export function ConfigScreen() {
 
       {logoutState === 'working' ? (
         <Box marginTop={1}>
-          <Text color={theme.muted}>Removendo credencial...</Text>
+          <Text color={theme.muted}>Removendo credencial{glyphs.ellipsis}</Text>
         </Box>
       ) : null}
 

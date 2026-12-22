@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { wrapLine, wrapText } from '../../../src/surfaces/tui/wrap.js';
+import { cutAtWord, leadingPhrase, wrapLine, wrapText } from '../../../src/surfaces/tui/wrap.js';
 
 describe('wrapLine', () => {
   // Caso esperado: quebra entre palavras, respeitando a largura.
@@ -69,5 +69,40 @@ describe('wrapText', () => {
     for (const line of lines) expect([...line].length).toBeLessThanOrEqual(40);
     // Nenhum caractere se perde na quebra.
     expect(lines.join(' ')).toBe(paragrafo);
+  });
+});
+
+describe('cutAtWord (#402)', () => {
+  it('cabe: volta o texto igual', () => {
+    expect(cutAtWord('Detalhe da issue', 16, '…')).toBe('Detalhe da issue');
+  });
+
+  it('corta no limite de palavra, sem espaço antes da reticência', () => {
+    expect(cutAtWord('Minhas issues abertas', 16, '…')).toBe('Minhas issues…');
+    expect(cutAtWord('Aguardando validação do cliente', 16, '…')).toBe('Aguardando…');
+  });
+
+  it('leadingPhrase: as palavras até a 1ª que não é preposição ou artigo, o menor corte que ainda diz algo', () => {
+    expect(leadingPhrase('Aguardando validação do cliente')).toBe('Aguardando');
+    expect(leadingPhrase('Em andamento')).toBe('Em andamento');
+    expect(leadingPhrase('De acordo com o gestor')).toBe('De acordo');
+    expect(leadingPhrase('de')).toBe('de'); // só preposição: volta inteiro
+    expect(leadingPhrase('Em  andamento')).toBe('Em  andamento'); // espaço duplo não conta como palavra
+  });
+
+  it('não deixa preposição ou artigo pendurado antes da reticência (N1 do designer)', () => {
+    expect(cutAtWord('Detalhe da issue', 15, '…')).toBe('Detalhe…');
+    expect(cutAtWord('Aguardando validação do cliente', 28, '…')).toBe('Aguardando validação…');
+    expect(cutAtWord('De acordo com o gestor', 6, '…')).toBe('De…'); // sobrou só a preposição: fica
+  });
+
+  it('palavra maior que o espaço é cortada à força', () => {
+    expect(cutAtWord('Reautenticação', 6, '…')).toBe('Reaut…');
+  });
+
+  it('sem espaço nem para a reticência: só a reticência, inclusive em ASCII', () => {
+    expect(cutAtWord('Detalhe', 1, '…')).toBe('…');
+    expect(cutAtWord('Detalhe', 3, '...')).toBe('...');
+    expect(cutAtWord('Detalhe', 0, '…')).toBe('…');
   });
 });

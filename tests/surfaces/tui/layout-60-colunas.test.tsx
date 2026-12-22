@@ -125,10 +125,14 @@ function failureBlock(frame: string | undefined, end: (line: string) => boolean)
   return rendered.slice(first, rendered.findIndex((line, index) => index > first && end(line)));
 }
 
-/** Mensagem inteira, e nenhuma continuação começando com espaço além do paddingX da tela. */
+/**
+ * Mensagem inteira, com recuo deslocado (m3 do designer): a 1ª linha leva o glyph de falha e as
+ * seguintes alinham com o texto, 2 colunas depois dele. Nenhuma ganha o espaço extra do Ink.
+ */
 function expectCleanWrap(block: readonly string[], text: string, width: number): void {
   expect(block.map((line) => line.trim()).join(' '), `${width} colunas`).toBe(`${symbols.cross} ${text}`);
-  for (const line of block) expect(line, `${width} colunas`).not.toMatch(/^ {2}/);
+  expect(block[0], `${width} colunas`).toMatch(new RegExp(`^ ${symbols.cross} \\S`)); // paddingX da tela, glyph e espaço
+  for (const line of block.slice(1)) expect(line, `${width} colunas`).toMatch(/^ {3}\S/); // paddingX + a calha do glyph
 }
 
 afterEach(() => {
@@ -540,24 +544,19 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
   // #402: a sonda do designer — moldura, Breadcrumb real e a altura sem a moldura, como o AppShell monta.
   // Assunto de 42 colunas, comum no Redmine: quebra em 2 linhas a 40 e a 50; a 60 cabe numa.
   const LONG_SUBJECT = 'Revisar contrato do fornecedor de licenças';
-  it.each([
-    [40, ISSUE.subject],
-    [40, LONG_SUBJECT],
-    [50, LONG_SUBJECT],
-    [60, LONG_SUBJECT],
-    [60, `${LONG_SUBJECT} e do anexo de serviços`],
-    [40, `${LONG_SUBJECT} ${'e dos anexos de serviços do contrato '.repeat(5)}`.trim()], // ~230: o assunto para em 3 linhas
-  ])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela (assunto "%s")', (width, subject) => {
-    const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
+  const DESCRIPTION = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
+
+  /** O detalhe como no app: moldura, Breadcrumb real e a altura já sem a moldura. */
+  function renderFramedDetail(width: number, issue: Partial<Issue>, height = HEIGHT) {
     vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
-      state: { status: 'loaded', issue: { ...ISSUE, subject, description }, lookups: {} },
+      state: { status: 'loaded', issue: { ...ISSUE, description: DESCRIPTION, ...issue }, lookups: {} },
       retry: vi.fn(),
     });
-    const { lastFrame, cleanup } = renderAtWidth(
+    return renderAtWidth(
       <ThemeProvider>
-        <Box flexDirection="column" minHeight={HEIGHT - 2} borderStyle="single">
+        <Box flexDirection="column" minHeight={height - 2} borderStyle="single">
           <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
-          <TerminalHeightProvider height={HEIGHT - 2}>
+          <TerminalHeightProvider height={height - 2}>
             <NavigationProvider value={navMock()}>
               <HomeSelectionProvider>
                 <LoadedIssueProvider>
@@ -570,6 +569,17 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
       </ThemeProvider>,
       width,
     );
+  }
+
+  it.each([
+    [40, ISSUE.subject],
+    [40, LONG_SUBJECT],
+    [50, LONG_SUBJECT],
+    [60, LONG_SUBJECT],
+    [60, `${LONG_SUBJECT} e do anexo de serviços`],
+    [40, `${LONG_SUBJECT} ${'e dos anexos de serviços do contrato '.repeat(5)}`.trim()], // ~230: o assunto para em 3 linhas
+  ])('#402: terminal de %i×24 com a moldura: o detalhe rolando cabe na tela (assunto "%s")', (width, subject) => {
+    const { lastFrame, cleanup } = renderFramedDetail(width, { subject });
     expect(flat(lastFrame())).toContain('b volta.');
     const shown = stripAnsi(lastFrame() ?? '').replace(/[│\s]+/g, ' '); // sem a borda da moldura
     if (subject.length < 100) expect(shown).toContain(`#321 ${subject}`); // quebra, mas sai inteiro
@@ -578,29 +588,27 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     cleanup();
   });
 
-  it('#402: terminal de 40×19, abaixo do mínimo de 22: a viewport fica no piso de 3 linhas (2 de texto + o indicador)', () => {
-    const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
-    vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
-      state: { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} },
-      retry: vi.fn(),
+  // B1 da revisão do designer: [status] e prioridade eram <Text> irmãos e um status longo quebrava fora da conta da viewport.
+  it.each([
+    [40, 'Aguardando validação do cliente', 'Alta'],
+    [40, 'Aguardando aprovação do gestor', 'Alta'],
+    [40, 'Aguardando validação do cliente', 'Normal'],
+    [50, 'Aguardando validação do cliente', 'Imediata'],
+    [60, 'Aguardando validação do cliente', 'Alta'],
+  ])('#402: terminal de %i×24, status "%s" e prioridade %s: status e prioridade numa linha, o frame cabe', (width, status, priority) => {
+    const { lastFrame, cleanup } = renderFramedDetail(width, {
+      subject: LONG_SUBJECT,
+      status: { id: 9, name: status },
+      priority: { id: 4, name: priority },
     });
-    const { lastFrame, cleanup } = renderAtWidth(
-      <ThemeProvider>
-        <Box flexDirection="column" minHeight={19 - 2} borderStyle="single">
-          <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
-          <TerminalHeightProvider height={19 - 2}>
-            <NavigationProvider value={navMock()}>
-              <HomeSelectionProvider>
-                <LoadedIssueProvider>
-                  <IssueDetailScreen />
-                </LoadedIssueProvider>
-              </HomeSelectionProvider>
-            </NavigationProvider>
-          </TerminalHeightProvider>
-        </Box>
-      </ThemeProvider>,
-      40,
-    );
+    const statusLine = lines(lastFrame()).find((line) => line.includes('[Aguardando'));
+    expect(statusLine).toMatch(new RegExp(`\\] ${priority} *│$`)); // o ] e a prioridade na mesma linha do [
+    expectInsideTerminal(lastFrame(), width);
+    cleanup();
+  });
+
+  it('#402: terminal de 40×19, abaixo do mínimo de 22: a viewport fica no piso de 3 linhas (2 de texto + o indicador)', () => {
+    const { lastFrame, cleanup } = renderFramedDetail(40, {}, 19);
     expect(flat(lastFrame())).toMatch(/ 1-2\/\d+ /); // piso 2 daria 1-1, piso 6 daria 1-5, piso 1 nem mostra o indicador
     cleanup();
   });
@@ -717,10 +725,13 @@ describe('#402 — fitSearchLine', () => {
     expect(fitSearchLine(80, PLACEHOLDER, 'Abertas')).toEqual({ field: 20, label: 'Abertas' }); // o campo não pede mais que o placeholder + cursor
   });
 
-  it('filtro longo: o campo fica no piso de 16 e o filtro é cortado', () => {
-    expect(fitSearchLine(28, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 16, label: 'Aguardan…' });
+  it('filtro longo: o campo fica no piso de 16 e o filtro é cortado no limite de palavra', () => {
     expect(fitSearchLine(38, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando…' }); // o que o corte liberou volta ao campo
-    expect(fitSearchLine(48, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando validação do…' });
+    expect(fitSearchLine(48, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: 'Aguardando validação…' }); // sem o "do" pendurado
+  });
+
+  it('nem a 1ª palavra do filtro cabe: ele sai da linha em vez de cortar no meio dela (m1 do designer)', () => {
+    expect(fitSearchLine(28, PLACEHOLDER, LONG_STATUS)).toEqual({ field: 20, label: '' }); // era [Aguardan…]
   });
 
   it('sem espaço para o filtro, ele sai da linha', () => {

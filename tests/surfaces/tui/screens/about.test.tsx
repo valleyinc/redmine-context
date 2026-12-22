@@ -151,13 +151,14 @@ describe('TUI: AboutScreen — Ctrl+C e rodapé ancorado (#402, achados N2 e N3 
     const q = rendered.findIndex((row) => row.includes(' q ') && row.includes('sai da TUI'));
     expect(q).toBeGreaterThan(0);
     expect(rendered[q + 1]).toContain('Ctrl+C');
-    expect(rendered[q + 1]).toContain('duas vezes sai da TUI');
+    expect(rendered[q + 1]).toContain('sai da TUI (duas vezes)'); // começa por verbo, como as outras (N2 do designer)
     cleanup();
   });
 
-  it.each([60, 100])('terminal de %i×24: o rodapé fica embaixo, sem linhas vazias depois dele', (width) => {
+  it.each([40, 60, 100])('terminal de %i×24: o rodapé fica embaixo, sem linhas vazias depois dele, e cabe', (width) => {
     const { lastFrame, cleanup } = renderFramedAbout(width);
     const rendered = stripAnsi(lastFrame() ?? '').split('\n');
+    expect(rendered.length).toBeLessThanOrEqual(HEIGHT); // a 40 não sobra folga: um atalho novo precisa caber (N3 do designer)
     expect(rendered.length).toBeGreaterThanOrEqual(HEIGHT - 2); // a moldura mínima do app (o minHeight do Yoga conta a borda)
     expect(rendered[rendered.length - 3]).toContain('b volta.'); // rodapé, paddingY da tela e a borda de baixo
     cleanup();

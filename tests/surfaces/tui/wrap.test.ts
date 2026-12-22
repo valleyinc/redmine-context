@@ -78,8 +78,14 @@ describe('cutAtWord (#402)', () => {
   });
 
   it('corta no limite de palavra, sem espaço antes da reticência', () => {
-    expect(cutAtWord('Detalhe da issue', 15, '…')).toBe('Detalhe da…');
+    expect(cutAtWord('Minhas issues abertas', 16, '…')).toBe('Minhas issues…');
     expect(cutAtWord('Aguardando validação do cliente', 16, '…')).toBe('Aguardando…');
+  });
+
+  it('não deixa preposição ou artigo pendurado antes da reticência (N1 do designer)', () => {
+    expect(cutAtWord('Detalhe da issue', 15, '…')).toBe('Detalhe…');
+    expect(cutAtWord('Aguardando validação do cliente', 28, '…')).toBe('Aguardando validação…');
+    expect(cutAtWord('De acordo com o gestor', 6, '…')).toBe('De…'); // sobrou só a preposição: fica
   });
 
   it('palavra maior que o espaço é cortada à força', () => {

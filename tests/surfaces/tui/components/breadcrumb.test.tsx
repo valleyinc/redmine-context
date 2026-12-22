@@ -108,8 +108,8 @@ describe('TUI: fitBreadcrumb (#402)', () => {
   it('depois do colapso, corta o pai e só então a tela atual, no limite de palavra', () => {
     expect(fit(TITLES, 26)).toEqual(['…', 'Mi…', 'Detalhe da issue']);
     const fitted = fit(TITLES, 20);
-    expect(fitted).toEqual(['…', 'M…', 'Detalhe da…']); // sem `Detalhe da i…` nem espaço antes da reticência
-    expect(fitted.join(SEP).length).toBe(20);
+    expect(fitted).toEqual(['…', 'M…', 'Detalhe…']); // sem `Detalhe da i…`, sem o "da" pendurado nem espaço antes da reticência
+    expect(fitted.join(SEP).length).toBeLessThanOrEqual(20); // o "da" que saiu deixa folga
   });
 
   it('com dois títulos não há o que colapsar: corta o anterior e depois o atual', () => {

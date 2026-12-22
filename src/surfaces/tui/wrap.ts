@@ -86,10 +86,14 @@ export function wrapText(text: string, width: number): string[] {
   return text.split('\n').flatMap((line) => wrapLine(line, width));
 }
 
+/** Palavras que não fecham um corte: `Detalhe…`, não `Detalhe da…` (#402, N1 do designer). */
+const DANGLING_WORDS = new Set(['a', 'o', 'as', 'os', 'e', 'de', 'da', 'do', 'das', 'dos', 'em', 'no', 'na', 'nos', 'nas', 'ao', 'aos', 'à', 'às', 'para', 'por', 'com', 'um', 'uma']);
+
 /**
  * Corta `text` em até `max` colunas no limite de palavra, terminando com a
- * reticência: `Detalhe da…`, não `Detalhe da i…` (#402). Se cabe, volta igual;
- * sem espaço nem para a reticência, volta só ela. Palavra maior que o espaço é
+ * reticência: `Detalhe…`, não `Detalhe da i…` (#402). Preposição ou artigo no
+ * fim do corte sai junto, se sobrar outra palavra. Se cabe, volta igual; sem
+ * espaço nem para a reticência, volta só ela. Palavra maior que o espaço é
  * cortada à força, como no {@link wrapLine}.
  *
  * @param text - Texto de uma linha.
@@ -102,5 +106,7 @@ export function wrapText(text: string, width: number): string[] {
 export function cutAtWord(text: string, max: number, ellipsis: string): string {
   if (text.length <= max) return text;
   if (max <= ellipsis.length) return ellipsis;
-  return `${wrapLine(text, max - ellipsis.length)[0]!.trimEnd()}${ellipsis}`;
+  const words = wrapLine(text, max - ellipsis.length)[0]!.trimEnd().split(' ');
+  while (words.length > 1 && DANGLING_WORDS.has(words[words.length - 1]!.toLowerCase())) words.pop();
+  return `${words.join(' ')}${ellipsis}`;
 }

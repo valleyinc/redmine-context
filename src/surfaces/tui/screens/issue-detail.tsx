@@ -135,8 +135,8 @@ function metaFitsOneLine(issue: Issue, width: number): boolean {
 /**
  * Metadados fixos no topo: id/subject, status/prioridade, autor/responsável, datas.
  *
- * Cada linha é um `<Text>` só (#392, #399): eram `<Text>` irmãos numa linha, que o
- * Ink sobrepunha em 60 colunas. Sem espaço, os quatro pares empilham com os
+ * Cada linha é um `<Text>` só (#392, #399; o status e a prioridade, #402): eram
+ * `<Text>` irmãos numa linha, que o Ink sobrepunha em 60 colunas. Sem espaço, os quatro pares empilham com os
  * rótulos numa coluna de 12 e o valor longo é cortado com reticências, para cada
  * par continuar sendo uma linha (o orçamento da viewport conta com isso).
  */
@@ -165,11 +165,11 @@ function IssueMeta({
           {line}
         </Text>
       ))}
-      <Box>
-        <Text color={statusColor(theme, issue.status.name)}>[{issue.status.name}]</Text>
-        <Text> </Text>
+      {/* Uma <Text> só, com o status cortado para caber com a prioridade: <Text> irmãos quebravam fora da conta (#402). */}
+      <Text wrap="truncate-end">
+        <Text color={statusColor(theme, issue.status.name)}>[{cutAtWord(issue.status.name, width - 3 - issue.priority.name.length, glyphs.ellipsis)}]</Text>{' '}
         <Text color={theme.accent}>{issue.priority.name}</Text>
-      </Box>
+      </Text>
       {/* Rótulos em muted; os valores, sem cor, ficam no texto padrão da paleta (OSC 10). */}
       {oneLine ? (
         <>
@@ -462,13 +462,13 @@ export function IssueDetailScreen() {
       {/* Erros quebrados aqui, uma <Text> por linha: deixados ao Ink, a continuação começava com espaço (#402). */}
       {state.status === 'error-network' ? (
         <Box marginTop={1}>
-          <WrappedText text={`${symbols.cross} Falha ao carregar a issue: ${state.message}`} width={contentWidth} color={theme.danger} />
+          <WrappedText marker={symbols.cross} text={`Falha ao carregar a issue: ${state.message}`} width={contentWidth} color={theme.danger} />
         </Box>
       ) : null}
 
       {state.status === 'error-forbidden' || state.status === 'error-not-found' ? (
         <Box marginTop={1}>
-          <WrappedText text={`${symbols.cross} ${state.message}`} width={contentWidth} color={theme.danger} />
+          <WrappedText marker={symbols.cross} text={state.message} width={contentWidth} color={theme.danger} />
         </Box>
       ) : null}
 

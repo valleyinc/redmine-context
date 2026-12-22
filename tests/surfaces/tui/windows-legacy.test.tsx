@@ -269,7 +269,7 @@ describe('Windows legado — IssueDetailScreen em 80 colunas, glyphs ASCII', () 
 describe('Windows legado — Breadcrumb dentro da moldura, glyphs ASCII (#402)', () => {
   // O separador vem do `figures` e segue Unicode aqui; o fallback dele está na #415.
   it.each([
-    [30, '... › M... › Detalhe da...'],
+    [30, '... › M... › Detalhe...'],
     [40, '... › Minhas... › Detalhe da issue'],
   ])('terminal de %i colunas: colapsa e corta com "...", numa linha', (width, path) => {
     const { lastFrame, cleanup } = renderAtWidth(

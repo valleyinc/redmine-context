@@ -40,7 +40,7 @@ import * as useStatusOptionsModule from '../../../src/surfaces/tui/hooks/use-sta
 import { TerminalHeightProvider } from '../../../src/surfaces/tui/hooks/use-terminal-width.js';
 import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { NavigationProvider, type NavigationValue } from '../../../src/surfaces/tui/navigation.js';
-import { fitRow, HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
+import { fitRow, HomeScreen, searchAssigneeMax } from '../../../src/surfaces/tui/screens/home.js';
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
 import { press } from './helpers/keys.js';
@@ -161,6 +161,12 @@ describe('#402 (M1) — lista da home na moldura', () => {
     expect(rendered.length).toBeLessThanOrEqual(HEIGHT);
     for (const line of rendered) expect(line.length).toBeLessThanOrEqual(width);
     expectOneLinePerItem(lastFrame(), RESULTS.map((item) => item.id));
+    const assignees = new Set(
+      lines(lastFrame())
+        .filter((line) => RESULTS.some((item) => line.includes(`#${item.id} `)))
+        .map((line) => line.slice(line.lastIndexOf(']') + 1).replace(/│/g, '').trim()),
+    );
+    expect(assignees.size).toBe(1); // o mesmo corte (ou nenhum) em todas as linhas
     cleanup();
   });
 });
@@ -173,6 +179,32 @@ describe('#402 (M1) — fitRow', () => {
 
   it('abaixo do piso do assunto (8), o status cede no limite de palavra', () => {
     expect(fitRow(40, 71200, LONG_STATUS)).toEqual({ subject: 13, status: 'Aguardando…', assignee: '' });
+  });
+
+  // M1 da revisão do designer: o status só cedia abaixo do piso, e a 50 colunas o assunto ficava menor que a 40.
+  it('o assunto fica com pelo menos metade do espaço: o status longo cede antes, de 40 a 100 colunas', () => {
+    for (let width = 40; width <= 100; width += 1) {
+      const room = width - 16; // assunto + status
+      const row = fitRow(width, 71200, LONG_STATUS);
+      expect(row.subject, `${width} colunas`).toBeGreaterThanOrEqual(Math.ceil(room / 2));
+      expect(row.subject + row.status.length, `${width} colunas`).toBe(room);
+    }
+    expect(fitRow(50, 71200, LONG_STATUS)).toEqual({ subject: 23, status: 'Aguardando…', assignee: '' });
+    expect(fitRow(60, 71200, LONG_STATUS)).toEqual({ subject: 23, status: 'Aguardando validação…', assignee: '' });
+    expect(fitRow(100, 71200, LONG_STATUS)).toEqual({ subject: 84 - 31, status: LONG_STATUS, assignee: '' });
+  });
+
+  it('o status não é cortado no meio da 1ª palavra enquanto o assunto tiver o piso de 8', () => {
+    expect(fitRow(36, 71200, LONG_STATUS)).toEqual({ subject: 9, status: 'Aguardando…', assignee: '' });
+  });
+
+  // m2 da revisão do designer: decidido linha a linha, o mesmo nome saía inteiro, cortado ou sumia na mesma lista.
+  it('searchAssigneeMax: uma largura de responsável para a lista inteira, pela linha mais apertada', () => {
+    const items = RESULTS.slice(0, 3); // Nova, Em andamento e o status longo
+    const max = searchAssigneeMax(60, items);
+    expect(max).toBe(Math.min(...items.map((item) => Math.floor(fitRow(60, item.id, item.status).subject / 2) - 1)));
+    const cuts = new Set(items.map((item) => fitRow(60, item.id, item.status, item.assignee, max).assignee));
+    expect(cuts.size).toBe(1);
   });
 
   it('o responsável fica com no máximo metade do que sobra ao assunto e sai da linha abaixo de 8 colunas', () => {

@@ -30,7 +30,7 @@ const SHORTCUTS: Array<{ key: string; description: string }> = [
   { key: 'Ctrl+T', description: 'abre o painel de jobs (na home e no detalhe)' },
   { key: 'b / Esc', description: 'volta para a tela anterior' },
   { key: 'q', description: 'sai da TUI' },
-  { key: 'Ctrl+C', description: 'duas vezes sai da TUI' }, // como o README (#402)
+  { key: 'Ctrl+C', description: 'sai da TUI (duas vezes)' }, // como o README; curto para caber numa linha a 40 colunas (#402)
 ];
 /** Coluna das teclas: "b / Esc", a mais larga (7), mais 2 de respiro; "Ctrl+O", "Ctrl+T" e "Ctrl+C" têm 6 (#399). */
 const KEY_COL = 9;

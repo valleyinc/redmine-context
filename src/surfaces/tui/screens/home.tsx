@@ -153,8 +153,8 @@ export function fitSearchLine(width: number, placeholderWidth: number, label: st
   const field = Math.min(fieldMax, Math.max(SEARCH_FIELD_MIN, width - label.length - BADGE_FRAME));
   const room = width - field - BADGE_FRAME;
   if (room >= label.length) return { field, label };
-  if (room <= glyphs.ellipsis.length) return { field: fieldMax, label: '' }; // escondido, o filtro devolve o espaço ao campo
   const cut = cutAtWord(label, room, glyphs.ellipsis);
+  if (cut.length - glyphs.ellipsis.length < label.split(' ')[0]!.length) return { field: fieldMax, label: '' }; // nem a 1ª palavra cabe: sai da linha e devolve o espaço ao campo
   return { field: Math.min(fieldMax, width - cut.length - BADGE_FRAME), label: cut }; // o que o corte liberou volta ao campo
 }
 
@@ -165,26 +165,47 @@ const ROW_FIXED_COLUMNS = 11;
  * Divide a linha da lista entre assunto, status e responsável (M2-16, #39; #402).
  *
  * A largura é a do terminal inteiro, com a moldura: sem descontá-la, cada item
- * passava 2 colunas e quebrava numa linha extra (achado M1). O assunto tem piso
- * de {@link MIN_SUBJECT_WIDTH}; abaixo dele, o status cede no limite de palavra
- * (`[Aguardando…]`). O responsável (só nos resultados da busca) fica com no
- * máximo metade do que sobra, e sai da linha quando essa metade não chega ao piso.
+ * passava 2 colunas e quebrava numa linha extra (achado M1). O assunto é o que se
+ * lê primeiro: fica com pelo menos metade do espaço, nunca menos que
+ * {@link MIN_SUBJECT_WIDTH}, e o status longo cede antes, no limite de palavra
+ * (`[Aguardando…]`), sem cortar no meio da 1ª palavra enquanto o assunto tiver o
+ * piso. O responsável (só nos resultados da busca) fica com no máximo metade do
+ * que sobra, e sai da linha quando isso não chega ao piso.
  *
  * @param width - Colunas do terminal.
  * @param id - Id da issue.
  * @param status - Nome do status.
  * @param assignee - Responsável; `''` na lista, que não o mostra.
+ * @param assigneeMax - Largura do responsável igual para a lista inteira ({@link searchAssigneeMax}); sem ela, decide a linha.
  * @returns Largura do assunto e os textos de status e responsável já cortados.
  * @example
- * fitRow(40, 71200, 'Aguardando validação do cliente'); // { subject: 13, status: 'Aguardando…', assignee: '' }
+ * fitRow(50, 71200, 'Aguardando validação do cliente'); // { subject: 23, status: 'Aguardando…', assignee: '' }
  */
-export function fitRow(width: number, id: number, status: string, assignee = ''): { subject: number; status: string; assignee: string } {
+export function fitRow(
+  width: number,
+  id: number,
+  status: string,
+  assignee = '',
+  assigneeMax?: number,
+): { subject: number; status: string; assignee: string } {
   const room = width - ROW_FIXED_COLUMNS - String(id).length; // assunto + status (+ responsável)
-  const statusFit = room - status.length >= MIN_SUBJECT_WIDTH ? status : cutAtWord(status, room - MIN_SUBJECT_WIDTH, glyphs.ellipsis);
+  const subjectMin = Math.max(MIN_SUBJECT_WIDTH, Math.ceil(room / 2));
+  const firstWord = `${status.split(' ')[0]}${glyphs.ellipsis}`; // o menor corte que ainda diz o status
+  const statusMax = Math.max(room - subjectMin, room - firstWord.length >= MIN_SUBJECT_WIDTH ? firstWord.length : 0);
+  const statusFit = status.length <= room - subjectMin ? status : cutAtWord(status, statusMax, glyphs.ellipsis);
   const rest = room - statusFit.length; // assunto (+ espaço + responsável)
-  const assigneeMax = Math.floor(rest / 2) - 1; // o assunto é o que se lê primeiro: fica com a outra metade
-  const who = assignee !== '' && assigneeMax >= MIN_SUBJECT_WIDTH ? cutAtWord(assignee, assigneeMax, glyphs.ellipsis) : '';
+  const whoMax = assigneeMax ?? Math.floor(rest / 2) - 1; // o responsável fica com no máximo a outra metade
+  const who = assignee !== '' && whoMax >= MIN_SUBJECT_WIDTH ? cutAtWord(assignee, whoMax, glyphs.ellipsis) : '';
   return { subject: Math.max(1, rest - (who === '' ? 0 : who.length + 1)), status: statusFit, assignee: who };
+}
+
+/**
+ * Largura do responsável nos resultados da busca, a mesma em todas as linhas (#402, m2 do designer):
+ * decidida linha a linha, o mesmo nome saía inteiro, cortado ou sumia na mesma lista. Vale a linha
+ * mais apertada (a do status mais longo).
+ */
+export function searchAssigneeMax(width: number, items: readonly SearchListItem[]): number {
+  return Math.min(...items.map((item) => Math.floor(fitRow(width, item.id, item.status).subject / 2) - 1));
 }
 
 /**
@@ -194,9 +215,9 @@ export function fitRow(width: number, id: number, status: string, assignee = '')
  * item estruturado da busca — sem passar pelo Markdown do bundle, que traria as
  * fences `<untrusted-content>` para a tela.
  */
-function SearchResultRow({ item, selected }: { item: SearchListItem; selected: boolean }) {
+function SearchResultRow({ item, selected, assigneeMax }: { item: SearchListItem; selected: boolean; assigneeMax: number }) {
   const theme = useTheme();
-  const row = fitRow(useTerminalWidth(), item.id, item.status, item.assignee);
+  const row = fitRow(useTerminalWidth(), item.id, item.status, item.assignee, assigneeMax);
   return (
     // UM <Text> por linha, com `truncate-end` de rede de segurança: quebrada, a linha empurrava a lista para fora (#402).
     <Text wrap="truncate-end">
@@ -461,6 +482,7 @@ export function HomeScreen() {
   const searchState = search.state;
   const statusLabel = statusFilterLabel(statusOptions, statusFilter);
   const messageWidth = terminalWidth - HEADER_WIDTH_OVERHEAD; // erros e avisos quebrados aqui, sem espaço no início da continuação (#402)
+  const resultsAssigneeMax = search.state.status === 'loaded' ? searchAssigneeMax(terminalWidth, search.state.items) : 0; // uma largura para a lista toda
   const searchLine = fitSearchLine(terminalWidth - HEADER_WIDTH_OVERHEAD - SEARCH_LABEL.length, SEARCH_PLACEHOLDER.length, statusLabel);
   const headerCount =
     state.status === 'loaded' ? ` ${glyphs.middleDot} ${issues.length} ${issues.length === 1 ? 'issue' : 'issues'}` : '';
@@ -574,7 +596,12 @@ export function HomeScreen() {
                 <Text color={theme.muted}>nenhuma issue encontrada</Text>
               ) : (
                 searchState.items.map((item, index) => (
-                  <SearchResultRow key={item.id} item={item} selected={index === searchIndex} />
+                  <SearchResultRow
+                    key={item.id}
+                    item={item}
+                    selected={index === searchIndex}
+                    assigneeMax={resultsAssigneeMax}
+                  />
                 ))
               )}
             </Box>
@@ -582,7 +609,7 @@ export function HomeScreen() {
 
           {searchState.status === 'error-network' || searchState.status === 'error-forbidden' ? (
             <Box marginTop={1}>
-              <WrappedText text={`${symbols.cross} ${searchState.message}`} width={messageWidth} color={theme.danger} />
+              <WrappedText marker={symbols.cross} text={searchState.message} width={messageWidth} color={theme.danger} />
             </Box>
           ) : null}
 
@@ -610,14 +637,14 @@ export function HomeScreen() {
 
           {state.status === 'error-network' ? (
             <Box marginTop={1} flexDirection="column">
-              <WrappedText text={`${symbols.cross} Falha ao carregar suas issues: ${state.message}`} width={messageWidth} color={theme.danger} />
+              <WrappedText marker={symbols.cross} text={`Falha ao carregar suas issues: ${state.message}`} width={messageWidth} color={theme.danger} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}
 
           {state.status === 'error-forbidden' ? (
             <Box marginTop={1} flexDirection="column">
-              <WrappedText text={`${symbols.cross} ${state.message}`} width={messageWidth} color={theme.danger} />
+              <WrappedText marker={symbols.cross} text={state.message} width={messageWidth} color={theme.danger} />
               <ShortcutFooter pairs={RETRY_SHORTCUT} marginTop={0} />
             </Box>
           ) : null}

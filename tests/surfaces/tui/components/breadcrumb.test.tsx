@@ -4,6 +4,7 @@
  * e renderiza o caminho "Início › Atalhos", sem depender do
  * `NavigationProvider`. Escrito ANTES da implementação (TDD).
  */
+import { Box } from 'ink';
 import { render } from 'ink-testing-library';
 import { describe, expect, it } from 'vitest';
 
@@ -57,29 +58,24 @@ describe('TUI: Breadcrumb', () => {
   });
 
   // #402: a 40 colunas o caminho quebrava em 2 linhas e cortava letras (`Iníci ›Minhas issue ›Detalhe da`).
-  it.each([30, 40, 60])('%i colunas: ocupa 1 linha de texto, com o › entre os títulos', (width) => {
+  // Dentro da moldura e na largura cheia, como no app: o componente desconta a moldura por conta própria.
+  it.each([
+    [30, '… › Mi… › Detalhe da issue'],
+    [40, '… › Minhas issues › Detalhe da issue'],
+    [60, 'Início › Minhas issues › Detalhe da issue'],
+  ])('terminal de %i colunas: 1 linha de texto, "%s"', (width, path) => {
     const { lastFrame, cleanup } = renderAtWidth(
       <ThemeProvider>
-        <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
+        <Box flexDirection="column" borderStyle="single">
+          <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
+        </Box>
       </ThemeProvider>,
-      width - 2, // o harness não tem a moldura da aplicação (2 colunas)
+      width,
     );
     const rendered = stripAnsi(lastFrame() ?? '').split('\n');
-    expect(rendered).toHaveLength(3); // texto, borda inferior e margem: a conta do CONTENT_OVERHEAD_ROWS do detalhe
-    expect(rendered[0]!.length).toBeLessThanOrEqual(width - 2);
-    expect(rendered[0]!.split(symbols.pointerSmall)).toHaveLength(3);
-    cleanup();
-  });
-
-  it('60 colunas: o caminho cabe e sai inteiro', () => {
-    const { lastFrame, cleanup } = renderAtWidth(
-      <ThemeProvider>
-        <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
-      </ThemeProvider>,
-      58,
-    );
-    const sep = ` ${symbols.pointerSmall} `;
-    expect(stripAnsi(lastFrame() ?? '')).toContain(['Início', 'Minhas issues', 'Detalhe da issue'].join(sep));
+    expect(rendered).toHaveLength(5); // moldura 2 + texto, borda e margem: a conta do CONTENT_OVERHEAD_ROWS do detalhe
+    for (const line of rendered) expect(line.length).toBeLessThanOrEqual(width);
+    expect(rendered[1]).toContain(path.replaceAll(' › ', ` ${symbols.pointerSmall} `));
     cleanup();
   });
 });

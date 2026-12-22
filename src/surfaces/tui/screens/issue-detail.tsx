@@ -63,7 +63,7 @@ import { symbols } from '../symbols.js';
 import { terminalIssue, terminalView } from '../terminal-view.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
-import { wrapLine, wrapText } from '../wrap.js';
+import { cutAtWord, wrapLine, wrapText } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
 import { hasModifier } from '../shortcut-key.js';
@@ -77,16 +77,18 @@ import { hasModifier } from '../shortcut-key.js';
  * pedir mais linhas do que cabem — o conteúdo transborda e o Ink, que redesenha
  * por diff, sobrescreve linhas já impressas.
  *
- * Conta: breadcrumb 3 (texto, borda e margem; o texto é sempre 1 linha, #402), `paddingY` 2, título 1, margem 1, meta 4 (o assunto que quebra entra à parte, #402), margem 1 e a
- * margem do rodapé 1. As linhas do rodapé entram à parte, pela largura
- * (`shortcutFooterRows`): em terminal estreito ele quebra em 2 (#399). O
- * indicador do `ScrollView` fica dentro da altura dele (#399).
+ * Conta: breadcrumb 3 (texto, borda e margem; o texto é sempre 1 linha, #402),
+ * `paddingY` 2, título 1, margem 1, meta 4, margem 1 e a margem do rodapé 1.
+ * Entram à parte: as linhas do rodapé, pela largura (`shortcutFooterRows`; em
+ * terminal estreito ele quebra em 2, #399), e as linhas a mais do assunto e da
+ * meta empilhada (#402). O indicador do `ScrollView` fica dentro da altura dele (#399).
  */
 const CONTENT_OVERHEAD_ROWS = 13;
 /**
  * Piso da viewport, só para terminais muito baixos: abaixo dele o frame passa da tela.
  * Era 6 e agia já num terminal de 24 linhas a 40 colunas, onde a conta dá 5 (#402).
- * Tamanho mínimo em que o detalhe cabe inteiro, a 40 colunas: 22 linhas, +1 por linha extra do assunto (no máximo +2).
+ * Menor terminal em que o detalhe cabe inteiro a 40 colunas: 22 linhas (20 sem a
+ * moldura), +1 por linha extra do assunto, no máximo +2.
  */
 const CONTENT_MIN_HEIGHT = 3;
 
@@ -341,19 +343,23 @@ function footerPairs(showRetry: boolean, showExport: boolean): ShortcutPair[] {
   return pairs;
 }
 
-/** Teto de linhas do assunto: o Redmine aceita 255 caracteres, e sem teto a viewport some (#402). */
-const SUBJECT_MAX_ROWS = 3;
+const SUBJECT_MAX_ROWS = 3; // teto do assunto: o Redmine aceita 255 caracteres, e sem teto a viewport some (#402)
 
 /**
  * Quebra `#id assunto` por palavra em até {@link SUBJECT_MAX_ROWS} linhas; a última
  * termina com reticência quando sobra texto. O assunto inteiro segue no export.
+ *
+ * @param subject - `#id assunto`, já na visão sanitizada para o terminal.
+ * @param width - Colunas do texto.
+ * @returns As linhas a mostrar.
+ * @example
+ * subjectRows('#7 Revisar contrato do fornecedor', 12); // ['#7 Revisar', 'contrato do', 'fornecedor']
  */
-function subjectRows(subject: string, width: number): string[] {
+export function subjectRows(subject: string, width: number): string[] {
   const rows = wrapLine(subject, width);
   if (rows.length <= SUBJECT_MAX_ROWS) return rows;
-  const last = rows[SUBJECT_MAX_ROWS - 1]!;
-  const kept = `${last} ${rows[SUBJECT_MAX_ROWS]}`; // o corte por palavra decide o que cabe junto da reticência
-  return [...rows.slice(0, SUBJECT_MAX_ROWS - 1), `${wrapLine(kept, width - glyphs.ellipsis.length)[0]!.trimEnd()}${glyphs.ellipsis}`];
+  const kept = `${rows[SUBJECT_MAX_ROWS - 1]} ${rows[SUBJECT_MAX_ROWS]}`; // passa da largura: o corte por palavra decide o que fica com a reticência
+  return [...rows.slice(0, SUBJECT_MAX_ROWS - 1), cutAtWord(kept, width, glyphs.ellipsis)];
 }
 
 /**

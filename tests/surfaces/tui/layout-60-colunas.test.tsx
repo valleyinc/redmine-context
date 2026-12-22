@@ -54,7 +54,7 @@ import { TerminalHeightProvider } from '../../../src/surfaces/tui/hooks/use-term
 import { resetTypingGuard } from '../../../src/surfaces/tui/hooks/use-typing-guard.js';
 import { fitSearchLine, HomeScreen } from '../../../src/surfaces/tui/screens/home.js';
 import { HomeSelectionProvider } from '../../../src/surfaces/tui/screens/home-selection.js';
-import { IssueDetailScreen } from '../../../src/surfaces/tui/screens/issue-detail.js';
+import { IssueDetailScreen, subjectRows } from '../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider } from '../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { ThemeProvider } from '../../../src/surfaces/tui/theme.js';
 import { press } from './helpers/keys.js';
@@ -512,6 +512,33 @@ describe('#392 — detalhe: linha de datas, journals e rodapé', () => {
     expectInsideTerminal(lastFrame(), width);
     cleanup();
   });
+
+  it('#402: terminal de 40×19, abaixo do mínimo de 22: a viewport fica no piso de 3 linhas (2 de texto + o indicador)', () => {
+    const description = Array.from({ length: 40 }, (_unused, index) => `Linha ${index + 1}`).join('\n');
+    vi.mocked(useIssueDetailModule.useIssueDetail).mockReturnValue({
+      state: { status: 'loaded', issue: { ...ISSUE, description }, lookups: {} },
+      retry: vi.fn(),
+    });
+    const { lastFrame, cleanup } = renderAtWidth(
+      <ThemeProvider>
+        <Box flexDirection="column" minHeight={19 - 2} borderStyle="single">
+          <Breadcrumb stack={['welcome', 'home', 'issue-detail']} />
+          <TerminalHeightProvider height={19 - 2}>
+            <NavigationProvider value={navMock()}>
+              <HomeSelectionProvider>
+                <LoadedIssueProvider>
+                  <IssueDetailScreen />
+                </LoadedIssueProvider>
+              </HomeSelectionProvider>
+            </NavigationProvider>
+          </TerminalHeightProvider>
+        </Box>
+      </ThemeProvider>,
+      40,
+    );
+    expect(flat(lastFrame())).toMatch(/ 1-2\/\d+ /); // piso 2 daria 1-1, piso 6 daria 1-5, piso 1 nem mostra o indicador
+    cleanup();
+  });
 });
 
 describe('#399 — detalhe: linha Autor/Responsável', () => {
@@ -635,7 +662,30 @@ describe('#402 — fitSearchLine', () => {
     expect(fitSearchLine(16, PLACEHOLDER, 'Abertas')).toEqual({ field: 16, label: '' });
   });
 
+  it('filtro escondido devolve o espaço ao campo, até o placeholder + cursor (review da PR #416)', () => {
+    expect(fitSearchLine(20, PLACEHOLDER, 'Todos')).toEqual({ field: 20, label: '' });
+    expect(fitSearchLine(18, PLACEHOLDER, 'Todos')).toEqual({ field: 18, label: '' });
+  });
+
   it('linha menor que o piso: o campo ocupa a linha toda', () => {
     expect(fitSearchLine(10, PLACEHOLDER, 'Abertas')).toEqual({ field: 10, label: '' });
+  });
+});
+
+describe('#402 — subjectRows (assunto do detalhe)', () => {
+  it('cabe em até 3 linhas: quebra por palavra, sem reticência', () => {
+    expect(subjectRows('#7 Revisar contrato', 40)).toEqual(['#7 Revisar contrato']);
+    expect(subjectRows('#7 Revisar contrato do fornecedor', 12)).toEqual(['#7 Revisar', 'contrato do', 'fornecedor']);
+  });
+
+  it('passa de 3 linhas: a 3ª termina com reticência no limite de palavra', () => {
+    expect(subjectRows('#7 Revisar contrato do fornecedor de licenças', 12)).toEqual(['#7 Revisar', 'contrato do', 'fornecedor…']);
+  });
+
+  it('palavra maior que a largura: corte à força, nenhuma linha passa da largura', () => {
+    const rows = subjectRows(`#7 ${'x'.repeat(50)}`, 12);
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.length).toBeLessThanOrEqual(12);
+    expect(rows[2]!.endsWith('…')).toBe(true);
   });
 });

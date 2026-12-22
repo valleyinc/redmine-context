@@ -154,7 +154,7 @@ describe('#402 (M1) — lista da home na moldura', () => {
   });
 
   it.each([40, 60, 80])('terminal de %i×24, resultados da busca com responsável longo: 1 linha por resultado', async (width) => {
-    const { lastFrame, stdin, cleanup } = renderFramedHome(width, { status: 'loaded', items: RESULTS });
+    const { lastFrame, stdin, cleanup } = renderFramedHome(width, { status: 'loaded', content: '', items: RESULTS, count: RESULTS.length, degraded: false, warnings: [] });
     await press(stdin, '/');
     await vi.waitFor(() => expect(stripAnsi(lastFrame() ?? '')).toContain('Buscar: '));
     const rendered = lines(lastFrame());

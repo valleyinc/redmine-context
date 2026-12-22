@@ -23,28 +23,15 @@ import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { SCREENS, type ScreenName } from '../screen.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
-import { wrapLine } from '../wrap.js';
+import { cutAtWord } from '../wrap.js';
 
 export interface BreadcrumbProps {
   /** Pilha de telas navegadas (base -> topo) — o topo é a tela atual. */
   stack: readonly ScreenName[];
 }
 
-/** Colunas fora do caminho: moldura da aplicação (2) e `paddingX` do breadcrumb (2). */
-const WIDTH_OVERHEAD = 4;
-/** Separador entre os títulos (` › `). */
-const SEPARATOR = ` ${symbols.pointerSmall} `;
-
-/**
- * Corta `title` em até `max` colunas no limite de palavra, terminando com a
- * reticência (`Detalhe da…`, não `Detalhe da i…`). Palavra maior que o espaço é
- * cortada à força, como no `wrapLine`.
- */
-function cutTitle(title: string, max: number, ellipsis: string): string {
-  if (title.length <= max) return title;
-  if (max <= ellipsis.length) return ellipsis;
-  return `${wrapLine(title, max - ellipsis.length)[0]!.trimEnd()}${ellipsis}`;
-}
+const WIDTH_OVERHEAD = 4; // moldura da aplicação 2 + paddingX do breadcrumb 2
+const SEPARATOR = ` ${symbols.pointerSmall} `; // entre os títulos
 
 /**
  * Encaixa o caminho em `width` colunas (#402). A tela atual é sempre a última a perder espaço.
@@ -94,7 +81,7 @@ export function fitBreadcrumb(
     for (const index of shrinkable) {
       if (excess <= 0) break;
       const title = fitted[index]!;
-      const cut = cutTitle(title, Math.max(floor, title.length - excess), ellipsis);
+      const cut = cutAtWord(title, Math.max(floor, title.length - excess), ellipsis);
       excess -= title.length - cut.length;
       fitted[index] = cut;
     }
@@ -105,10 +92,11 @@ export function fitBreadcrumb(
 /** Breadcrumb fixo no topo do app: título da tela atual em destaque, caminho anterior discreto. */
 export function Breadcrumb({ stack }: BreadcrumbProps) {
   const theme = useTheme();
+  const width = useTerminalWidth() - WIDTH_OVERHEAD;
   const segments: ReactNode[] = [];
   const titles = fitBreadcrumb(
     stack.map((name) => SCREENS[name].title),
-    useTerminalWidth() - WIDTH_OVERHEAD,
+    width,
     glyphs.ellipsis,
     SEPARATOR,
   );

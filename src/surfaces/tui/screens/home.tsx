@@ -100,9 +100,8 @@ const SEARCH_FOOTER_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
 ];
 /** Dica sob os erros e o login cancelado da lista, colada à mensagem. */
 const RETRY_SHORTCUT: ReadonlyArray<ShortcutPair> = [['r', 'tenta de novo.']];
-/** Rótulo do campo da busca, com o espaço que o separa do campo. */
-const SEARCH_LABEL = 'Buscar: ';
-const SEARCH_PLACEHOLDER = `digite para buscar${glyphs.ellipsis}`;
+const SEARCH_LABEL = 'Buscar: '; // com o espaço que o separa do campo
+const SEARCH_PLACEHOLDER = `digite para buscar${glyphs.ellipsis}`; // o campo não pede mais que ele + o cursor
 /** Colunas fora do cabeçalho: moldura da aplicação (2) e `paddingX` da tela (2). */
 const HEADER_WIDTH_OVERHEAD = 4;
 
@@ -132,8 +131,8 @@ function fitHeader(width: number, label: string, count: string, hints: string): 
   return { label: wrapLine(label, Math.max(1, room - glyphs.ellipsis.length))[0] + glyphs.ellipsis, hints: '' };
 }
 
-/** Piso do campo da busca: 15 colunas de texto e 1 de cursor (#402). */
-const SEARCH_FIELD_MIN = 16;
+const SEARCH_FIELD_MIN = 16; // piso do campo da busca: 15 de texto + 1 de cursor (#402)
+const BADGE_FRAME = 3; // ` [` e `]` em volta do filtro na linha da busca
 
 /**
  * Divide a linha da busca entre o campo e o filtro (#402): o campo tem
@@ -149,13 +148,13 @@ const SEARCH_FIELD_MIN = 16;
  * fitSearchLine(28, 19, 'Aguardando validação do cliente'); // { field: 16, label: 'Aguardan…' }
  */
 export function fitSearchLine(width: number, placeholderWidth: number, label: string): { field: number; label: string } {
-  const badge = label.length + 3; // " [" + "]"
-  const field = Math.min(width, placeholderWidth + 1, Math.max(SEARCH_FIELD_MIN, width - badge));
-  const room = width - field - 3;
+  const fieldMax = Math.min(width, placeholderWidth + 1);
+  const field = Math.min(fieldMax, Math.max(SEARCH_FIELD_MIN, width - label.length - BADGE_FRAME));
+  const room = width - field - BADGE_FRAME;
   if (room >= label.length) return { field, label };
-  if (room <= glyphs.ellipsis.length) return { field, label: '' };
-  const cut = wrapLine(label, room - glyphs.ellipsis.length)[0]!.trimEnd() + glyphs.ellipsis;
-  return { field: Math.min(placeholderWidth + 1, width - (cut.length + 3)), label: cut }; // o que o corte liberou volta ao campo
+  if (room <= glyphs.ellipsis.length) return { field: fieldMax, label: '' }; // escondido, o filtro devolve o espaço ao campo
+  const cut = cutAtWord(label, room, glyphs.ellipsis);
+  return { field: Math.min(fieldMax, width - cut.length - BADGE_FRAME), label: cut }; // o que o corte liberou volta ao campo
 }
 
 /** Colunas da linha da lista fora do id, do assunto e do status: moldura 2, `paddingX` 2, ponteiro 2, `#` e espaço 2, ` [` e `]` 3. */

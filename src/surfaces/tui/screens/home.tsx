@@ -39,7 +39,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Box, Text, useInput, type Key } from 'ink';
 
-import { ShortcutFooter, type ShortcutPair } from '../components/shortcut-footer.js';
+import { ShortcutFooter, shortcutFooterRows, type ShortcutPair } from '../components/shortcut-footer.js';
 import { Spinner } from '../components/spinner.js';
 import { TextInput } from '../components/text-input.js';
 import { glyphs } from '../glyphs.js';
@@ -57,15 +57,12 @@ import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
-import { wrapLine } from '../wrap.js';
+import { cutAtWord, wrapLine } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 import { hasModifier } from '../shortcut-key.js';
 
 /** Largura mínima garantida ao subject, mesmo em terminais muito estreitos. */
 const MIN_SUBJECT_WIDTH = 8;
-
-/** `paddingX={1}` dos dois lados do `Box` raiz da tela (ver o JSX abaixo). */
-const SCREEN_PADDING_X = 2;
 
 // Nit do review #120: referência ESTÁVEL para os estados sem lista — um
 // literal `[]` inline em cada render seria recriado a cada chamada,
@@ -73,9 +70,11 @@ const SCREEN_PADDING_X = 2;
 const EMPTY_ISSUES: MyIssue[] = [];
 
 /**
- * Linhas ocupadas fora da lista NESTA tela (breadcrumb, cabeçalho, contador,
- * rodapé, paddings). A moldura da aplicação não entra: o shell já entrega a
- * altura sem ela (ver `TerminalHeightProvider` em `../app.tsx`).
+ * Linhas ocupadas fora da lista NESTA tela: breadcrumb 3 (texto, borda e margem),
+ * `paddingY` 2, cabeçalho 1, margem 1, margem do rodapé 1 e a 1ª linha do rodapé.
+ * A moldura da aplicação não entra: o shell já entrega a altura sem ela (ver
+ * `TerminalHeightProvider` em `../app.tsx`). O rodapé quebrado e o contador
+ * `1-N de M` entram à parte, na conta da `listHeight` (#402).
  */
 const LIST_OVERHEAD_ROWS = 9;
 /** Piso da janela da lista (terminais muito baixos). */
@@ -159,21 +158,35 @@ export function fitSearchLine(width: number, placeholderWidth: number, label: st
   return { field: Math.min(placeholderWidth + 1, width - (cut.length + 3)), label: cut }; // o que o corte liberou volta ao campo
 }
 
+/** Colunas da linha da lista fora do id, do assunto e do status: moldura 2, `paddingX` 2, ponteiro 2, `#` e espaço 2, ` [` e `]` 3. */
+const ROW_FIXED_COLUMNS = 11;
+
 /**
- * Espaço fixo ocupado pela linha FORA do subject (M2-16, #39): ponteiro (2),
- * `#id ` (id + `#`/espaço), 1 espaço final após o subject, `[status]`
- * (colchetes + nome) e o `paddingX` da tela. O que sobrar da largura do
- * terminal é o orçamento do subject.
+ * Divide a linha da lista entre assunto, status e responsável (M2-16, #39; #402).
+ *
+ * A largura é a do terminal inteiro, com a moldura: sem descontá-la, cada item
+ * passava 2 colunas e quebrava numa linha extra (achado M1). O assunto tem piso
+ * de {@link MIN_SUBJECT_WIDTH}; abaixo dele, o status cede no limite de palavra
+ * (`[Aguardando…]`). O responsável (só nos resultados da busca) fica com no
+ * máximo metade do que sobra, e sai da linha quando essa metade não chega ao piso.
+ *
+ * @param width - Colunas do terminal.
+ * @param id - Id da issue.
+ * @param status - Nome do status.
+ * @param assignee - Responsável; `''` na lista, que não o mostra.
+ * @returns Largura do assunto e os textos de status e responsável já cortados.
+ * @example
+ * fitRow(40, 71200, 'Aguardando validação do cliente'); // { subject: 13, status: 'Aguardando…', assignee: '' }
  */
-function fixedRowOverhead(idLength: number, statusLength: number): number {
-  const POINTER_WIDTH = 2;
-  const ID_PREFIX_WIDTH = 1 + idLength + 1; // "#" + dígitos + espaço
-  const SUBJECT_TRAILING_SPACE = 1;
-  const STATUS_BRACKETS_WIDTH = 2 + statusLength; // "[" + nome + "]"
-  return POINTER_WIDTH + ID_PREFIX_WIDTH + SUBJECT_TRAILING_SPACE + STATUS_BRACKETS_WIDTH + SCREEN_PADDING_X;
+export function fitRow(width: number, id: number, status: string, assignee = ''): { subject: number; status: string; assignee: string } {
+  const room = width - ROW_FIXED_COLUMNS - String(id).length; // assunto + status (+ responsável)
+  const statusFit = room - status.length >= MIN_SUBJECT_WIDTH ? status : cutAtWord(status, room - MIN_SUBJECT_WIDTH, glyphs.ellipsis);
+  const rest = room - statusFit.length; // assunto (+ espaço + responsável)
+  const assigneeMax = Math.floor(rest / 2) - 1; // o assunto é o que se lê primeiro: fica com a outra metade
+  const who = assignee !== '' && assigneeMax >= MIN_SUBJECT_WIDTH ? cutAtWord(assignee, assigneeMax, glyphs.ellipsis) : '';
+  return { subject: Math.max(1, rest - (who === '' ? 0 : who.length + 1)), status: statusFit, assignee: who };
 }
 
-/** Uma linha da lista: `#id` em `theme.muted`, subject truncado ao orçamento de largura, badge de status. */
 /**
  * Uma linha de RESULTADO DE BUSCA.
  *
@@ -183,29 +196,28 @@ function fixedRowOverhead(idLength: number, statusLength: number): number {
  */
 function SearchResultRow({ item, selected }: { item: SearchListItem; selected: boolean }) {
   const theme = useTheme();
-  const terminalWidth = useTerminalWidth();
-  const overhead = fixedRowOverhead(String(item.id).length, item.status.length);
-  const subjectBudget = Math.max(terminalWidth - overhead, MIN_SUBJECT_WIDTH);
+  const row = fitRow(useTerminalWidth(), item.id, item.status, item.assignee);
   return (
-    <Box>
+    // UM <Text> por linha, com `truncate-end` de rede de segurança: quebrada, a linha empurrava a lista para fora (#402).
+    <Text wrap="truncate-end">
       <Text color={theme.primary}>{selected ? `${symbols.pointerSmall} ` : '  '}</Text>
       <Text color={theme.muted}>#{item.id} </Text>
       <Text {...(selected ? { color: theme.primary } : {})}>
-        {truncate(item.subject ?? '(sem assunto)', subjectBudget)}
+        {truncate(item.subject ?? '(sem assunto)', row.subject)}
       </Text>
-      <Text color={statusColor(theme, item.status)}> [{item.status}]</Text>
-      <Text color={theme.muted}> {item.assignee}</Text>
-    </Box>
+      <Text color={statusColor(theme, item.status)}> [{row.status}]</Text>
+      {row.assignee !== '' ? <Text color={theme.muted}> {row.assignee}</Text> : null}
+    </Text>
   );
 }
 
+/** Uma linha da lista: `#id` em `theme.muted`, subject truncado ao orçamento de largura, badge de status. */
 function IssueRow({ issue, selected }: { issue: MyIssue; selected: boolean }) {
   const theme = useTheme();
-  const terminalWidth = useTerminalWidth();
-  const overhead = fixedRowOverhead(String(issue.id).length, issue.statusName.length);
-  const subjectBudget = Math.max(terminalWidth - overhead, MIN_SUBJECT_WIDTH);
+  const row = fitRow(useTerminalWidth(), issue.id, issue.statusName);
   return (
-    <Box>
+    // Mesmo padrão do SearchResultRow: um <Text> com `truncate-end` (#402).
+    <Text wrap="truncate-end">
       <Text color={theme.primary}>{selected ? `${symbols.pointerSmall} ` : '  '}</Text>
       <Text color={theme.muted}>#{issue.id} </Text>
       {/* SEGURANÇA de contraste (#190): em alguns terminais (ex.: Terminal.app do
@@ -214,10 +226,10 @@ function IssueRow({ issue, selected }: { issue: MyIssue; selected: boolean }) {
           cor `theme.primary` + a setinha (`symbols.pointerSmall`) a destacam. O
           não-selecionado mantém a cor de texto padrão. */}
       <Text {...(selected ? { color: theme.primary } : {})}>
-        {truncate(issue.subject, subjectBudget)}{' '}
+        {truncate(issue.subject, row.subject)}{' '}
       </Text>
-      <Text color={statusColor(theme, issue.statusName)}>[{issue.statusName}]</Text>
-    </Box>
+      <Text color={statusColor(theme, issue.statusName)}>[{row.status}]</Text>
+    </Text>
   );
 }
 
@@ -287,8 +299,10 @@ export function HomeScreen() {
   // Altura da lista: o terminal menos a moldura, breadcrumb, cabeçalho, contador
   // e rodapé. A lista rola DENTRO dessa janela em vez de empurrar o resto da
   // tela para fora — e a mesma altura é o salto de uma página.
-  const listHeight = Math.max(LIST_MIN_HEIGHT, useTerminalHeight() - LIST_OVERHEAD_ROWS);
   const terminalWidth = useTerminalWidth();
+  const footerRows = shortcutFooterRows(isSearching ? SEARCH_FOOTER_SHORTCUTS : FOOTER_SHORTCUTS, terminalWidth - HEADER_WIDTH_OVERHEAD);
+  const listRoom = useTerminalHeight() - LIST_OVERHEAD_ROWS - (footerRows - 1); // quebrado, o rodapé cede linhas da lista (#402)
+  const listHeight = Math.max(LIST_MIN_HEIGHT, issues.length > listRoom ? listRoom - 1 : listRoom); // e o contador "1-N de M" também
 
   // Handlers ESTÁVEIS (useCallback + refs, padrão do repo): identidade nova a
   // cada render des/re-subscreve o useInput e pode perder uma tecla rápida.

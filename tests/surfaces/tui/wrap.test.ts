@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { wrapLine, wrapText } from '../../../src/surfaces/tui/wrap.js';
+import { cutAtWord, wrapLine, wrapText } from '../../../src/surfaces/tui/wrap.js';
 
 describe('wrapLine', () => {
   // Caso esperado: quebra entre palavras, respeitando a largura.
@@ -69,5 +69,26 @@ describe('wrapText', () => {
     for (const line of lines) expect([...line].length).toBeLessThanOrEqual(40);
     // Nenhum caractere se perde na quebra.
     expect(lines.join(' ')).toBe(paragrafo);
+  });
+});
+
+describe('cutAtWord (#402)', () => {
+  it('cabe: volta o texto igual', () => {
+    expect(cutAtWord('Detalhe da issue', 16, '…')).toBe('Detalhe da issue');
+  });
+
+  it('corta no limite de palavra, sem espaço antes da reticência', () => {
+    expect(cutAtWord('Detalhe da issue', 15, '…')).toBe('Detalhe da…');
+    expect(cutAtWord('Aguardando validação do cliente', 16, '…')).toBe('Aguardando…');
+  });
+
+  it('palavra maior que o espaço é cortada à força', () => {
+    expect(cutAtWord('Reautenticação', 6, '…')).toBe('Reaut…');
+  });
+
+  it('sem espaço nem para a reticência: só a reticência, inclusive em ASCII', () => {
+    expect(cutAtWord('Detalhe', 1, '…')).toBe('…');
+    expect(cutAtWord('Detalhe', 3, '...')).toBe('...');
+    expect(cutAtWord('Detalhe', 0, '…')).toBe('…');
   });
 });

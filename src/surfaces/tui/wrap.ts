@@ -85,3 +85,22 @@ export function wrapLine(text: string, width: number): string[] {
 export function wrapText(text: string, width: number): string[] {
   return text.split('\n').flatMap((line) => wrapLine(line, width));
 }
+
+/**
+ * Corta `text` em até `max` colunas no limite de palavra, terminando com a
+ * reticência: `Detalhe da…`, não `Detalhe da i…` (#402). Se cabe, volta igual;
+ * sem espaço nem para a reticência, volta só ela. Palavra maior que o espaço é
+ * cortada à força, como no {@link wrapLine}.
+ *
+ * @param text - Texto de uma linha.
+ * @param max - Colunas disponíveis.
+ * @param ellipsis - Marcador de corte (`…`, ou `...` em ASCII).
+ * @returns O texto inteiro, cortado com a reticência ou só a reticência.
+ * @example
+ * cutAtWord('Aguardando validação do cliente', 16, '…'); // 'Aguardando…'
+ */
+export function cutAtWord(text: string, max: number, ellipsis: string): string {
+  if (text.length <= max) return text;
+  if (max <= ellipsis.length) return ellipsis;
+  return `${wrapLine(text, max - ellipsis.length)[0]!.trimEnd()}${ellipsis}`;
+}

@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { AboutScreen } from '../../../../src/surfaces/tui/screens/about.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { ctrl, press } from '../helpers/keys.js';
+import { MODIFIERS, press } from '../helpers/keys.js';
 import { renderAtWidth, stripAnsi } from '../render-at-width.js';
 
 function navMock(): NavigationValue {
@@ -98,7 +98,7 @@ describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
     },
   );
 
-  it('"b" volta e Ctrl+B não (#407)', async () => {
+  it.each(MODIFIERS)('"b" volta e %s+B não (#407, #402)', async (_name, modified) => {
     const nav = navMock();
     const { stdin } = render(
       <ThemeProvider>
@@ -107,7 +107,7 @@ describe('TUI: AboutScreen — teclas em coluna (#399)', () => {
         </NavigationProvider>
       </ThemeProvider>,
     );
-    await press(stdin, ctrl('b'));
+    await press(stdin, modified('b'));
     expect(nav.pop).not.toHaveBeenCalled();
     await press(stdin, 'b');
     expect(nav.pop).toHaveBeenCalledOnce();

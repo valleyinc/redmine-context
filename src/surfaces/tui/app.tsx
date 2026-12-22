@@ -59,6 +59,7 @@ import {
 import { DEFAULT_PALETTE_ID, resolvePalette } from './palettes.js';
 import { INITIAL_SCREEN, SCREENS, type ScreenName } from './screen.js';
 import { symbols } from './symbols.js';
+import { hasModifier } from './shortcut-key.js';
 import {
   DEFAULT_THEME,
   ThemeControllerProvider,
@@ -248,8 +249,8 @@ function AppShell() {
   reAuthRef.current = reAuth;
   const abortReAuthRef = useRef(abortReAuth);
   abortReAuthRef.current = abortReAuth;
-  const handleGlobalInput = useCallback((input: string, key: { escape: boolean; ctrl: boolean }) => {
-    if (key.ctrl) return;
+  const handleGlobalInput = useCallback((input: string, key: { escape: boolean; ctrl: boolean; meta: boolean }) => {
+    if (hasModifier(key)) return; // Ctrl+Q e Alt+Q não saem (#407, #402)
     // `q` só sai FORA de campo de texto: o Ink entrega a tecla a todos os
     // handlers, então sem esta guarda digitar uma URL com "q" (ou uma senha)
     // fecharia a TUI no meio do onboarding (ver ./hooks/use-typing-guard.ts).

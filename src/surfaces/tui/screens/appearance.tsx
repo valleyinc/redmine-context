@@ -18,6 +18,7 @@ import { useNavigation } from '../navigation.js';
 import { PALETTES } from '../palettes.js';
 import { symbols } from '../symbols.js';
 import { useTheme, useThemeController } from '../theme.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** Índice da paleta com um dado id (0 se não achar). */
 function indexOfPalette(id: string): number {
@@ -57,12 +58,12 @@ export function AppearanceScreen() {
   });
 
   const handleInput = useCallback(
-    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean; ctrl: boolean }) => {
-      if (key.upArrow || (input === 'k' && !key.ctrl)) {
+    (input: string, key: { upArrow: boolean; downArrow: boolean; return: boolean; ctrl: boolean; meta: boolean; escape: boolean }) => {
+      if (key.upArrow || (input === 'k' && !hasModifier(key))) {
         move(-1);
         return;
       }
-      if (key.downArrow || (input === 'j' && !key.ctrl)) {
+      if (key.downArrow || (input === 'j' && !hasModifier(key))) {
         move(1);
         return;
       }

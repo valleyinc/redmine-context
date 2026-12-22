@@ -40,7 +40,7 @@ import { NavigationProvider, type NavigationValue } from '../../../../src/surfac
 import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home-selection.js';
 import { HomeScreen } from '../../../../src/surfaces/tui/screens/home.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { CTRL_J_CSI_U, ctrl, press, typeText } from '../helpers/keys.js';
+import { CTRL_J_CSI_U, MODIFIERS, alt, ctrl, press, typeText } from '../helpers/keys.js';
 import { HOSTILE_FILENAME, HOSTILE_REASON } from '../../../fixtures/hostile-server-text.js';
 
 /** Enter (retorno de carro). */
@@ -157,11 +157,11 @@ describe('TUI: HomeScreen — erro de rede', () => {
     await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith('jobs'));
   });
 
-  it('Ctrl+R não tenta de novo: só a letra solta é atalho (#407)', async () => {
+  it.each(MODIFIERS)('%s+R não tenta de novo: só a letra solta é atalho (#407, #402)', async (_name, modified) => {
     const retry = vi.fn();
     mockState({ status: 'error-network', message: 'network unreachable' }, retry);
     const { stdin } = renderHome();
-    await press(stdin, ctrl('r'));
+    await press(stdin, modified('r'));
     expect(retry).not.toHaveBeenCalled();
   });
 });
@@ -365,20 +365,22 @@ describe('TUI: HomeScreen — busca inline (M2-07, #30)', () => {
     );
   });
 
-  it('Ctrl+F não abre o seletor de status (#407)', async () => {
+  it.each(MODIFIERS)('%s+F não abre o seletor de status (#407, #402)', async (_name, modified) => {
     mockState({ status: 'loaded', issues: ISSUES });
     mockSearchState();
     const { lastFrame, stdin } = renderHome();
     await vi.waitFor(() => expect(lastFrame()).toContain('[Abertas]'));
 
-    await press(stdin, ctrl('f'));
+    await press(stdin, modified('f'));
     expect(lastFrame()).not.toContain('Filtrar por status');
   });
 
   it.each([
     ['Ctrl+K', ctrl('k')],
     ['Ctrl+J', CTRL_J_CSI_U],
-  ])('%s no seletor não move o cursor: o Enter mantém "Abertas" (#407)', async (_name, keys) => {
+    ['Alt+K', alt('k')],
+    ['Alt+J', alt('j')],
+  ])('%s no seletor não move o cursor: o Enter mantém "Abertas" (#407, #402)', async (_name, keys) => {
     mockState({ status: 'loaded', issues: ISSUES });
     mockSearchState();
     const { lastFrame, stdin } = renderHome();

@@ -66,6 +66,7 @@ import { truncate } from '../truncate.js';
 import { wrapLine, wrapText } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /**
  * Overhead de linhas FORA da viewport de descrição: breadcrumb, título, meta,
@@ -421,7 +422,7 @@ export function IssueDetailScreen() {
       push('jobs');
       return;
     }
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     if (input === 'b') {
       pop();
       return;

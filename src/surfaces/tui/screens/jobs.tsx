@@ -49,6 +49,7 @@ import { jobStatusColor, jobStatusIcon, jobStatusLabel } from '../job-status.js'
 import { useNavigation } from '../navigation.js';
 import { symbols } from '../symbols.js';
 import { useTheme, type Theme } from '../theme.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** Uma linha do painel: ícone/spinner de status, rótulo, badge textual e, quando selecionada, o hint de cancelamento. */
 function JobRow({ job, selected, theme }: { job: Job; selected: boolean; theme: Theme }) {
@@ -115,7 +116,7 @@ export function JobsScreen() {
       }
       return;
     }
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     if (input === 'b') {
       popRef.current();
     }

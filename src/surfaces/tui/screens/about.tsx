@@ -15,6 +15,7 @@ import { useTerminalWidth } from '../hooks/use-terminal-width.js';
 import { useNavigation } from '../navigation.js';
 import { useTheme } from '../theme.js';
 import { wrapLine } from '../wrap.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** Única ação da tela além do Esc global (#399). */
 const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
@@ -42,7 +43,7 @@ export function AboutScreen() {
   const descriptionWidth = useTerminalWidth() - DESCRIPTION_WIDTH_OVERHEAD;
 
   useInput((input, key) => {
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     if (input === 'b') {
       pop();
     }

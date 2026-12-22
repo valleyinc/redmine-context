@@ -12,8 +12,8 @@
  * teste falha (#350). Esperar o frame não basta — ele sai antes dos efeitos.
  *
  * Portas: {@link press} (sequências de teclado), {@link typeText} (campo de
- * texto), {@link pressUntil} (commit vindo de promise) e {@link ctrl} (byte de
- * Ctrl+letra).
+ * texto), {@link pressUntil} (commit vindo de promise), {@link ctrl} (byte de
+ * Ctrl+letra), {@link alt} (ESC + letra) e {@link MODIFIERS} (os dois, para `it.each`).
  */
 import { act } from 'react';
 import { expect, vi } from 'vitest';
@@ -37,6 +37,25 @@ export interface KeyboardStdin {
 export function ctrl(letter: string): string {
   return String.fromCharCode(letter.charCodeAt(0) - 96);
 }
+
+/**
+ * O que o terminal manda para Alt+`letter` (Option como Meta no macOS): ESC seguido da letra.
+ * O Ink decodifica em `key.meta` com o MESMO `input` da letra solta (#402).
+ *
+ * @param letter - A tecla.
+ * @returns ESC + `letter`.
+ * @example
+ * await press(stdin, alt('l')); // não pode fazer logout
+ */
+export function alt(letter: string): string {
+  return `\u001B${letter}`;
+}
+
+/** Modificadores que anulam o atalho de letra solta, para `it.each`: `['Ctrl', ctrl]` e `['Alt', alt]` (#407, #402). */
+export const MODIFIERS = [
+  ['Ctrl', ctrl],
+  ['Alt', alt],
+] as const;
 
 /**
  * Ctrl+J no protocolo de teclado CSI-u (kitty, WezTerm, foot): `j` com `key.ctrl`.

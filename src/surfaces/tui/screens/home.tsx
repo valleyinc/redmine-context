@@ -59,6 +59,7 @@ import { terminalLine, type SearchListItem } from '../../../index.js';
 import { truncate } from '../truncate.js';
 import { wrapLine } from '../wrap.js';
 import { useHomeSelection } from './home-selection.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** Largura mínima garantida ao subject, mesmo em terminais muito estreitos. */
 const MIN_SUBJECT_WIDTH = 8;
@@ -341,7 +342,7 @@ export function HomeScreen() {
   searchItemsRef.current = search.state.status === 'loaded' ? search.state.items : [];
   const handleRetryInput = useCallback((input: string, key: Key) => {
     // M2-07 (#30): "r" digitado como texto de busca não deve disparar retry.
-    if (isSearchingRef.current || key.ctrl) return;
+    if (isSearchingRef.current || hasModifier(key)) return;
     if (
       input === 'r' &&
       (statusRef.current === 'error-network' ||
@@ -358,7 +359,7 @@ export function HomeScreen() {
   // texto: com a busca aberta toda letra pertence à query (buscar "workflow"
   // exige digitar "f") — ver ../hooks/use-typing-guard.ts.
   const handleSearchControlInput = useCallback((input: string, key: Key) => {
-    if (isPickingStatusRef.current || key.ctrl) return;
+    if (isPickingStatusRef.current || hasModifier(key)) return;
     if (input === '/' && !isTyping()) {
       setIsSearching(true);
       return;
@@ -387,11 +388,11 @@ export function HomeScreen() {
         statusIndexRef.current = next;
         setStatusIndex(next);
       };
-      if (key.upArrow || (input === 'k' && !key.ctrl)) {
+      if (key.upArrow || (input === 'k' && !hasModifier(key))) {
         move(-1);
         return;
       }
-      if (key.downArrow || (input === 'j' && !key.ctrl)) {
+      if (key.downArrow || (input === 'j' && !hasModifier(key))) {
         move(1);
         return;
       }

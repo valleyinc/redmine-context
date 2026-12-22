@@ -40,7 +40,7 @@ import { HomeSelectionProvider } from '../../../../src/surfaces/tui/screens/home
 import { IssueDetailScreen } from '../../../../src/surfaces/tui/screens/issue-detail.js';
 import { LoadedIssueProvider, useLoadedIssue } from '../../../../src/surfaces/tui/screens/loaded-issue-context.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { ctrl, press } from '../helpers/keys.js';
+import { MODIFIERS, ctrl, press } from '../helpers/keys.js';
 
 /** Caractere ESC (0x1B) — prefixo das sequências CSI de seta abaixo. */
 const ESC = String.fromCharCode(0x1b);
@@ -143,11 +143,11 @@ describe('TUI: IssueDetailScreen — erro de rede', () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('Ctrl+R não tenta de novo: só a letra solta é atalho (#407)', async () => {
+  it.each(MODIFIERS)('%s+R não tenta de novo: só a letra solta é atalho (#407, #402)', async (_name, modified) => {
     const retry = vi.fn();
     mockState({ status: 'error-network', message: 'network unreachable' }, retry);
     const { stdin } = renderDetail();
-    await press(stdin, ctrl('r'));
+    await press(stdin, modified('r'));
     expect(retry).not.toHaveBeenCalled();
   });
 });
@@ -223,11 +223,11 @@ describe('TUI: IssueDetailScreen — render completo (fixture rica)', () => {
     expect(nav.pop).toHaveBeenCalledOnce();
   });
 
-  it('Ctrl+B não volta (#407)', async () => {
+  it.each(MODIFIERS)('%s+B não volta (#407, #402)', async (_name, modified) => {
     const nav = navMock();
     mockState({ status: 'loaded', lookups: {}, issue: RICH_ISSUE });
     const { stdin } = renderDetail(nav);
-    await press(stdin, ctrl('b'));
+    await press(stdin, modified('b'));
     expect(nav.pop).not.toHaveBeenCalled();
   });
 });

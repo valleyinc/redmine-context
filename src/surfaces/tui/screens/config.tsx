@@ -22,6 +22,7 @@ import { useInstance } from '../instance.js';
 import { useNavigation } from '../navigation.js';
 import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** Atalhos com a credencial ainda salva (#399). */
 const CONFIG_SHORTCUTS: ReadonlyArray<ShortcutPair> = [
@@ -75,7 +76,7 @@ export function ConfigScreen() {
   };
 
   useInput((input, key) => {
-    if (key.ctrl) return; // Ctrl+L chega como "l": sem isto, fazia logout sem confirmação (#407).
+    if (hasModifier(key)) return; // Ctrl+L e Alt+L chegam como "l": sem isto, faziam logout sem confirmação (#407, #402).
     if (logoutState === 'done' || logoutState === 'error') {
       // Qualquer tecla confirma e volta ao início — pilha zerada (resetTo).
       resetTo('welcome');

@@ -22,7 +22,7 @@ import * as core from '../../../../src/index.js';
 import { ConfigScreen } from '../../../../src/surfaces/tui/screens/config.js';
 import { NavigationProvider, type NavigationValue } from '../../../../src/surfaces/tui/navigation.js';
 import { ThemeProvider } from '../../../../src/surfaces/tui/theme.js';
-import { ctrl, press, pressUntil } from '../helpers/keys.js';
+import { MODIFIERS, press, pressUntil } from '../helpers/keys.js';
 import { HOSTILE_FILENAME } from '../../../fixtures/hostile-server-text.js';
 
 /** Segredo canário: se aparecer em qualquer frame, o teste falha (vazamento). */
@@ -100,7 +100,7 @@ describe('TUI: tela config', () => {
     expect(deleteMock).not.toHaveBeenCalled();
   });
 
-  it('Ctrl+L não faz logout e Ctrl+B não volta: o Ink entrega a letra com key.ctrl (#407)', async () => {
+  it.each(MODIFIERS)('%s com L não faz logout e com B não volta: o Ink entrega a letra solta junto do modificador (#407, #402)', async (_name, modified) => {
     const nav = navMock();
     vi.stubEnv('REDMINE_URL', 'https://redmine.example');
     vi.mocked(core.describeCredentialSource).mockResolvedValue('keyring');
@@ -108,8 +108,8 @@ describe('TUI: tela config', () => {
     await vi.waitFor(() => {
       expect(lastFrame()).toContain('https://redmine.example');
     });
-    await press(stdin, ctrl('l'));
-    await press(stdin, ctrl('b'));
+    await press(stdin, modified('l'));
+    await press(stdin, modified('b'));
     expect(deleteMock).not.toHaveBeenCalled();
     expect(nav.pop).not.toHaveBeenCalled();
   });

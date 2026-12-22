@@ -29,6 +29,7 @@ import { useNavigation } from '../navigation.js';
 import { symbols } from '../symbols.js';
 import { useTheme, type Theme } from '../theme.js';
 import { truncate } from '../truncate.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** Única ação da tela além do Esc global (#399). */
 const BACK_SHORTCUT: ReadonlyArray<ShortcutPair> = [['b', 'volta.']];
@@ -146,7 +147,7 @@ export function DoctorScreen() {
   const status = useDoctorStatus();
 
   useInput((input, key) => {
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     if (input === 'b') {
       pop();
     }

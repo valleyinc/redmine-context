@@ -59,6 +59,7 @@ import { symbols } from '../symbols.js';
 import { useTheme } from '../theme.js';
 import { truncate } from '../truncate.js';
 import { useLoadedIssue } from './loaded-issue-context.js';
+import { hasModifier } from '../shortcut-key.js';
 
 /** `paddingX={1}` dos dois lados do `Box` raiz da tela. */
 const SCREEN_PADDING_X = 2;
@@ -187,12 +188,12 @@ export function ExportScreen() {
   const resetRef = useRef(reset);
   resetRef.current = reset;
 
-  const handleControlInput = useCallback((input: string, key: { tab: boolean; ctrl: boolean }) => {
+  const handleControlInput = useCallback((input: string, key: { tab: boolean; ctrl: boolean; meta: boolean; escape: boolean }) => {
     if (key.tab && stateStatusRef.current === 'idle') {
       setField(otherField);
       return;
     }
-    if (key.ctrl) return;
+    if (hasModifier(key)) return;
     // "b" não interrompe uma exportação em andamento — evita voltar no meio
     // de uma gravação em disco — nem dispara enquanto o campo "Destino" está
     // capturando teclado: o Ink entrega a tecla aos dois handlers, então um

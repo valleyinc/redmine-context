@@ -171,14 +171,17 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    linha de fence ou `---` (#404). Também `<kbd>`, `<notextile>` e o atalho `==...==`: o redcloth3
    escapa o conteúdo de toda OFFTAG (`code|pre|kbd|notextile`), o que foi confirmado rodando o
    formatador do Redmine 6. Entra ainda a linha de citação com recuo de 4 colunas depois do `> `
-   (`>     x`), que é código no CommonMark, e o recuo logo depois de uma citação (#413). Código é a união de três leituras: Textile e CommonMark com as
+   (`>     x`), que é código no CommonMark, e o recuo logo depois de uma citação (#413). Essas formas
+   entram como passadas à parte, que só acrescentam trechos. No scanner compartilhado, um `==` da prosa
+   casava com um `==` dentro do código seguinte e escondia a abertura dele (revisão fft-security da
+   #413). Código é a união de três leituras: Textile e CommonMark com as
    quebras do Redmine (CRLF e CR; LS e PS só no CommonMark) e CommonMark com as quebras que o bloco mostra (NEL, VT e FF
    viram linha). Assim o recuo não esconde um `<pre>` do Textile, e um NEL não fecha uma fence que
    o Redmine mostra aberta. Na dúvida, não decodifica; isso é deliberadamente assimétrico: o recuo
    e a continuação recuada de item de lista ficam literais mesmo no Textile, que os mostra
    decodificados, porque o bundle não sabe o formatador do projeto. O mesmo vale para a linha
-   recuada que continua um parágrafo citado e para o `==...==` aberto no meio da linha que
-   atravessa linhas: o Redmine mostra os dois decodificados, e o bundle os mantém literais. Fence ou tag sem fechamento
+   recuada que continua um parágrafo citado e para o tab depois do `>` (2 colunas no CommonMark):
+   o Redmine mostra os dois decodificados, e o bundle os mantém literais. Fence ou tag sem fechamento
    vai até o fim do valor, e a varredura é linear. `bc.`/`pre.` não são código: o redcloth3 do
    Redmine não tem esses blocos e mostra `bc. &lt;x&gt;` como `bc. <x>`.
    Exceção deliberada: a fuga `&lt;/untrusted-content&gt;` dentro do código sai neutralizada

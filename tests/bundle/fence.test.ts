@@ -672,6 +672,43 @@ describe('decodeEntitiesOutsideCode: <kbd>, <notextile> e ==…== do Textile (#4
   });
 });
 
+describe('decodeEntitiesOutsideCode: as formas da #413 não escondem a abertura de outro código', () => {
+  // Revisão fft-security da #413: no scanner compartilhado, o `==` da prosa casava com um `==` dentro do código
+  // seguinte e engolia a abertura dele. Entradas conferidas no Redmine 6: todas mostram a entidade literal.
+  it.each([
+    ['== da prosa e == dentro da fence', 'Use == para comparar:\n\n```js\nif (a == b) { x = "&lt;script&gt;" }\n```\nfim'],
+    ['== da prosa e == no bloco indentado', 'Veja: == é igualdade.\n\n    if (a == b) &lt;x&gt;\n'],
+    ['== da prosa e == dentro do <pre>', 'x == y\n\n<pre>a == &lt;b&gt;</pre>'],
+    ['== da prosa e == no span de crase', 'O operador == compara; veja `a == &lt;b&gt;`'],
+    ['<kbd> com crase dentro e o span que ela abre', '<kbd>`</kbd> &lt;x&gt;`'],
+    ['<notextile> com crase dentro e o span que ela abre', '<notextile>`</notextile> &lt;x&gt;`'],
+    ['<pre> aberto dentro do <kbd>', '<kbd><pre></kbd>&lt;'],
+    ['<code> aberto dentro do <kbd>', '<kbd><code></kbd>&#62;'],
+    ['citação com tab e @…@ que atravessa', '>\t@<pre\n>@&#60;'],
+    ['citação com tab e <code> aberto', '>\t@<code\na@&lt;'],
+  ])('%s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['<kbd> dentro do ==…==: o <kbd> vale primeiro, como no redcloth3', '== x <kbd>y == &lt;z&gt; </kbd> &lt;w&gt;', '== x <kbd>y == &lt;z&gt; </kbd> <w>'],
+    ['<kbd/> (o redcloth3 usa \\b depois do nome)', '<kbd/>&lt;x&gt;', '<kbd/>&lt;x&gt;'],
+    ['<kbd-x>', '<kbd-x>&lt;x&gt;</kbd> &amp;', '<kbd-x>&lt;x&gt;</kbd> &'],
+    ['<pre/> também', '<pre/>&lt;x&gt;', '<pre/>&lt;x&gt;'],
+    ['==…== aberto no meio da linha atravessa linhas, como no redcloth3', 'a ==x\ny&lt;== b &amp;', 'a ==x\ny&lt;== b &'],
+    ['tab depois do >: conta como recuo (lado seguro; no CommonMark são 2 colunas)', '>\t&lt;x&gt;', '>\t&lt;x&gt;'],
+  ])('%s', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it('8 MiB de > numa linha não estouram a pilha da regex', () => {
+    const raw = '>'.repeat(1 << 23);
+    const start = performance.now();
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+  });
+});
+
 describe('decodeEntitiesOutsideCode: bloco indentado dentro de citação (#413)', () => {
   it.each([
     ['citação com recuo de 4 depois do "> "', 'texto &amp;\n\n>     &lt;script&gt;\nfim &amp;', 'texto &\n\n>     &lt;script&gt;\nfim &'],

@@ -245,15 +245,10 @@ export function decodeEntities(text: string): string {
   return chunks.join('');
 }
 
-/**
- * Onde o código pode começar: fence no início da linha (até 3 espaços), recuo de 4 colunas numa linha com texto
- * (depois dos `>` de citação, se houver), sequência de crases, `<pre`/`<code`/`<kbd`/`<notextile`, `==` ou `@`.
- * O espaço depois de cada `>` é dele: o `(?! )` impede o retrocesso de devolvê-lo ao recuo (`>    x` é parágrafo,
- * `>     x` é código) e de dividi-lo com o ` {0,3}` do `>` seguinte, o que seria exponencial em `> > > …` (#413).
- */
-const CODE_START = /^ {0,3}(`{3,}|~{3,})|^(?: {0,3}>(?: |(?! )))*( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|code|kbd|notextile)(?=[\s>])|(?<=^|\s)==(?=[^=])|@/gim;
-/** Linha depois da qual o recuo abre bloco (CommonMark): em branco, heading ATX, linha de fence, `---`/`***`/`___` ou citação (#413). */
-const INDENTED_AFTER = /^(?:[ \t]*| {0,3}(?:#{1,6}(?:[ \t].*)?|`{3,}.*|~{3,}.*|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}|>.*))$/my;
+/** Onde o código pode começar: fence no início da linha (até 3 espaços), recuo de 4 colunas numa linha com texto, sequência de crases, `<pre`/`<code` ou `@`. */
+const CODE_START = /^ {0,3}(`{3,}|~{3,})|^( {0,3}\t| {4})(?=[ \t]*\S)|`+|<(pre|code)(?=[\s>])|@/gim;
+/** Linha depois da qual o recuo abre bloco (CommonMark): em branco, heading ATX, linha de fence ou `---`/`***`/`___`. */
+const INDENTED_AFTER = /^(?:[ \t]*| {0,3}(?:#{1,6}(?:[ \t].*)?|`{3,}.*|~{3,}.*|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,}))$/my;
 /** Primeira linha que não continua o bloco indentado: nem recuada em 4 colunas, nem em branco. */
 const INDENTED_CLOSE = /^(?! {0,3}\t| {4}|[ \t]*$)/gm;
 /** CRLF e CR: as quebras que o Redmine vê (o redcloth3 normaliza as duas; LS e PS ele não quebra). */
@@ -263,7 +258,7 @@ const LINE_SEPARATOR = /[\u2028\u2029]/g;
 /** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
-const HTML_CODE_CLOSE = { pre: /<\/pre\s*>/gi, code: /<\/code\s*>/gi, kbd: /<\/kbd\s*>/gi, notextile: /<\/notextile\s*>/gi } as const;
+const HTML_CODE_CLOSE = { pre: /<\/pre\s*>/gi, code: /<\/code\s*>/gi } as const;
 const BACKTICKS = /`+/g;
 /** Primeira crase ou fim de linha: a busca para na linha da fence. */
 const BACKTICK_OR_EOL = /[`\n\r]/g;
@@ -345,7 +340,6 @@ function textileCodeEnd(text: string, at: number, lineEnd: number): number {
 function codeRanges(text: string, indented: boolean): number[] {
   const ranges: number[] = [];
   let lastRunAt: Map<number, number> | undefined;
-  let lastPairAt: number | undefined; // último `==`: a abertura depois dele não tem par, sem varrer o resto do texto
   let lineEnd = -1; // fim da linha do último `@` que abriu
   let noCloseUntil = -1; // fim da linha em que um `@` já buscou o fechamento sem achar
   CODE_START.lastIndex = 0;
@@ -354,14 +348,7 @@ function codeRanges(text: string, indented: boolean): number[] {
     const at = match.index;
     let end = -1;
     if (indent !== undefined) {
-      if (!indented) {
-        end = -1; // recusado, só o recuo foi consumido
-      } else if (token.length > indent.length) {
-        const lineBreak = text.indexOf('\n', at); // na citação, a linha recuada é código, mesmo continuando parágrafo (lado seguro)
-        end = lineBreak === -1 ? text.length : lineBreak;
-      } else {
-        end = opensIndented(text, at) ? indentedEnd(text, at) : -1;
-      }
+      end = indented && opensIndented(text, at) ? indentedEnd(text, at) : -1; // recusado, só o recuo foi consumido
     } else if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, at + token.length))) {
       end = fenceEnd(text, at + token.length, fence);
     } else if (tag !== undefined) {
@@ -372,9 +359,6 @@ function codeRanges(text: string, indented: boolean): number[] {
       const run = fence ?? token; // a fence recusada acima vira span a partir das crases, sem o recuo
       lastRunAt ??= lastBacktickRunByLength(text);
       end = backtickSpanEnd(text, at + token.length - run.length, run.length, lastRunAt);
-    } else if (token === '==') {
-      lastPairAt ??= text.lastIndexOf('==');
-      end = lastPairAt < at + 3 ? -1 : text.indexOf('==', at + 3) + 2; // ao menos um caractere entre os pares
     } else if (at > noCloseUntil && !ALNUM.test(text[at - 1] ?? '') && !SPACE.test(text[at + 1] ?? ' ')) {
       if (at > lineEnd) {
         const nextBreak = text.indexOf('\n', at);
@@ -389,6 +373,100 @@ function codeRanges(text: string, indented: boolean): number[] {
       ranges.push(at, end);
       CODE_START.lastIndex = end;
     }
+  }
+  return ranges;
+}
+
+/*
+ * Passadas independentes da #413. Cada uma só ACRESCENTA trechos à união: no scanner compartilhado, um `==` da
+ * prosa casava com um `==` dentro do código seguinte e engolia a abertura dele (revisão fft-security).
+ */
+/** Tag cujo conteúdo o redcloth3 escapa (OFFTAGS): `\b` depois do nome, como no `OFFTAG_MATCH` (`<kbd/>`, `<pre-x>`). */
+const OFFTAG = /<(pre|code|kbd|notextile)\b/gi;
+const OFFTAG_CLOSE = { ...HTML_CODE_CLOSE, kbd: /<\/kbd\s*>/gi, notextile: /<\/notextile\s*>/gi } as const;
+/** `==` do notextile do Textile: no início da linha ou depois de espaço, seguido de algo que não `=`. */
+const NOTEXTILE_OPEN = /(?<=^|\s)==(?=[^=])/gm;
+/** Recuo de 4 colunas numa linha com texto, a partir da posição (sticky). */
+const INDENTED_TEXT = /(?: {0,3}\t| {4})[ \t]*\S/y;
+
+/** Trechos de `<pre>`, `<code>`, `<kbd>` e `<notextile>` do Textile, cada um até o próprio fechamento (ou o fim). */
+function offtagRanges(text: string): number[] {
+  const ranges: number[] = [];
+  OFFTAG.lastIndex = 0;
+  for (let match = OFFTAG.exec(text); match !== null; match = OFFTAG.exec(text)) {
+    const close = OFFTAG_CLOSE[(match[1] ?? '').toLowerCase() as keyof typeof OFFTAG_CLOSE];
+    close.lastIndex = match.index + match[0].length;
+    const end = close.exec(text) === null ? text.length : close.lastIndex;
+    ranges.push(match.index, end);
+    OFFTAG.lastIndex = end;
+  }
+  return ranges;
+}
+
+/** Trechos `==…==` do Textile: até o próximo `==`, mesmo em outra linha, com ao menos um caractere entre os pares. */
+function notextileRanges(text: string): number[] {
+  const ranges: number[] = [];
+  const lastPairAt = text.lastIndexOf('=='); // a abertura depois dele não tem par: para, sem varrer o resto
+  NOTEXTILE_OPEN.lastIndex = 0;
+  for (let match = NOTEXTILE_OPEN.exec(text); match !== null && match.index + 3 <= lastPairAt; match = NOTEXTILE_OPEN.exec(text)) {
+    const end = text.indexOf('==', match.index + 3) + 2;
+    ranges.push(match.index, end);
+    NOTEXTILE_OPEN.lastIndex = end;
+  }
+  return ranges;
+}
+
+/**
+ * Fim do prefixo de citação em `at` (início de linha): `>` com até 3 espaços antes e o espaço opcional depois,
+ * repetido; `at` se não houver `>`. Laço, não regex: a repetição empilha um retrocesso por `>` e estoura a
+ * pilha numa linha de 8 MiB. O espaço depois do `>` é dele: `>    x` é parágrafo, `>     x` é código.
+ */
+function quotePrefixEnd(text: string, at: number): number {
+  let end = at;
+  for (;;) {
+    let i = end;
+    while (i - end < 3 && text[i] === ' ') {
+      i++;
+    }
+    if (text[i] !== '>') {
+      return end;
+    }
+    end = text[i + 1] === ' ' ? i + 2 : i + 1;
+  }
+}
+
+/** A linha em `at` tem texto recuado em 4 colunas? */
+function indentedText(text: string, at: number): boolean {
+  INDENTED_TEXT.lastIndex = at;
+  return INDENTED_TEXT.test(text);
+}
+
+/**
+ * Código dentro e logo depois de citação (CommonMark): a linha citada com recuo de 4 colunas depois do `> ` é
+ * código, mesmo continuando um parágrafo citado (lado seguro), e o recuo na linha seguinte à citação abre bloco
+ * indentado. Tab depois do `>` conta como recuo (no CommonMark seriam 2 colunas; lado seguro).
+ */
+function quoteRanges(text: string): number[] {
+  const ranges: number[] = [];
+  let quoted = false; // a linha anterior é de citação
+  for (let at = 0; at < text.length; ) {
+    const lineBreak = text.indexOf('\n', at);
+    const lineEnd = lineBreak === -1 ? text.length : lineBreak;
+    const body = quotePrefixEnd(text, at);
+    let next = lineEnd + 1;
+    if (body > at) {
+      if (indentedText(text, body)) {
+        ranges.push(at, lineEnd);
+      }
+      quoted = true;
+    } else {
+      if (quoted && indentedText(text, at)) {
+        next = indentedEnd(text, at); // início da linha que não continua o bloco
+        ranges.push(at, next);
+      }
+      quoted = false;
+    }
+    at = next;
   }
   return ranges;
 }
@@ -429,16 +507,19 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * - fence: até 3 espaços e 3+ crases ou tis; fecha na linha com o mesmo caractere, em quantidade ≥, e só espaço;
  *   com crase no info string, as crases são span (CommonMark), não fence;
  * - bloco indentado (só CommonMark): linha com texto recuada em 4 colunas (espaços ou tab), no início
- *   do valor ou depois de linha em branco, heading, linha de fence, `---` ou citação, até a primeira linha
- *   não recuada e não em branco. A continuação recuada de item de lista também conta. Na citação, a linha
- *   com recuo de 4 colunas depois do `> ` é código, mesmo continuando um parágrafo citado (#413);
- * - `<pre`, `<code`, `<kbd` e `<notextile` (qualquer caixa, seguidos de espaço ou `>`) até o fechamento da mesma
- *   tag: o redcloth3 escapa o conteúdo de todas as OFFTAGS (#413);
- * - `==…==` (notextile do Textile): `==` no início da linha ou depois de espaço, seguido de algo que não `=`, até o
- *   próximo `==`, mesmo em outra linha (o redcloth3 só atravessa linha com o `==` no início dela; lado seguro);
+ *   do valor ou depois de linha em branco, heading, linha de fence ou `---`, até a primeira linha não
+ *   recuada e não em branco. A continuação recuada de item de lista também conta;
+ * - `<pre` e `<code` (qualquer caixa, seguidos de espaço ou `>`) até `</pre>`/`</code>`;
  * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
  * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
  *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
+ * Somam-se passadas independentes, que só acrescentam trechos e não escondem a abertura de nada (#413):
+ * - `<pre`, `<code`, `<kbd` e `<notextile` do Textile (`\b` depois do nome) até o fechamento da mesma tag:
+ *   o redcloth3 escapa o conteúdo de todas as OFFTAGS;
+ * - `==…==` do Textile: `==` no início da linha ou depois de espaço, seguido de algo que não `=`, até o
+ *   próximo `==`, mesmo em outra linha;
+ * - na citação do CommonMark, a linha com recuo de 4 colunas depois do `> `, e o bloco indentado logo
+ *   depois da citação.
  * `bc.` e `pre.` não entram: o Textile do Redmine (redcloth3) não tem esses blocos e mostra a
  * entidade decodificada. Fence e tag sem fechamento vão até o fim do valor.
  *
@@ -449,7 +530,9 @@ export function decodeEntitiesOutsideCode(raw: string): string {
   const textile = raw.replace(CR_BREAK, '\n');
   const commonMark = textile.replace(LINE_SEPARATOR, '\n');
   const text = unifyBreaks(commonMark); // as quebras que sobram trocam 1 por 1: os índices batem
-  const code = unionRanges(unionRanges(codeRanges(textile, false), codeRanges(commonMark, true)), codeRanges(text, true));
+  const scanned = unionRanges(unionRanges(codeRanges(textile, false), codeRanges(commonMark, true)), codeRanges(text, true));
+  const added = unionRanges(unionRanges(offtagRanges(textile), notextileRanges(textile)), unionRanges(quoteRanges(commonMark), quoteRanges(text)));
+  const code = unionRanges(scanned, added);
   const chunks: string[] = [];
   let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
   let cursor = 0; // início do trecho fora de código ainda não decodificado

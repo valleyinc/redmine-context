@@ -259,8 +259,10 @@ via [`tesseract`](https://github.com/tesseract-ocr/tesseract) (idiomas `por+eng`
 por padrão), conforme o [ADR-002](https://github.com/valleyinc/redmine-context/blob/main/documentation/adr/ADR-002-midia-100-local-politica-binarios.md).
 O texto extraído é sempre marcado como **não confiável** (`<untrusted-content>`)
 no bundle. Áudio/vídeo entram no M4 pelo mesmo caminho. No Markdown, a citação do
-texto extraído tem teto de 1 Mi caracteres: acima dele, o texto para numa quebra de
-linha e uma nota avisa que o completo está no bundle JSON (`--json`), que não tem teto.
+texto extraído tem teto de 1 Mi caracteres, somados todos os anexos da issue e medido
+como sai (com o `    > ` de cada linha e os glifos dos controles). Acima dele, o texto
+para numa quebra de linha (ou no meio de uma linha maior que o teto) e uma nota avisa
+que o completo está no bundle JSON (`--json`), que não tem teto.
 
 Documentos **Office (OOXML)** — `.docx`, `.pptx`, `.xlsx` — também têm o texto
 extraído **100% localmente e SEM binário externo** (são contêineres ZIP com XML;

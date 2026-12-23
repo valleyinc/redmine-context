@@ -828,8 +828,8 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     const started = performance.now();
     const block = attachments(fullIssue(), [[20, `${'\n'.repeat(16 << 20)}x`]]); // 2^24 linhas: o teto do Map antigo
     expect(performance.now() - started).toBeLessThan(15_000);
-    // Só quebras até o teto: nada citado, só a nota (#369). Booleano: o diff de um toMatch falho em MiB estoura o heap.
-    expect(/  - Texto extraído \(done\):\n {4}- _Texto truncado em \d+ de 16777217 caracteres; o texto completo está no bundle JSON\._\n- \*\*Anexo #21\*\*/.test(block)).toBe(true);
+    // Só quebras até o teto: nada a citar, e a nota diz que o texto foi omitido (#369). Booleano: o diff de um toMatch falho em MiB estoura o heap.
+    expect(block.includes('  - Texto extraído (done):\n    - _Texto omitido: 16777217 caracteres, acima do teto do bundle Markdown; o texto completo está no bundle JSON._\n- **Anexo #21**')).toBe(true);
   }, 30_000);
 
   it('nome de anexo com surrogate órfão não derruba o bundle: U+FFFD na URL', () => {

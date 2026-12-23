@@ -37,7 +37,7 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { decodeEntitiesOutsideCode, fenceSection, fitQuoted, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine } from './fence.js';
+import { decodeEntitiesOutsideCode, fenceSection, fitQuoted, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine, type QuoteFit } from './fence.js';
 import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
@@ -69,11 +69,48 @@ const PURE_DATE_ATTRS = new Set(['start_date', 'due_date']);
 const ABSENT_VALUE = '∅';
 
 /**
- * Teto da citação do texto extraído no MD (#369), medido como ela sai: com o `    > ` de cada linha
- * e os glifos do `visibleControls`. Sem teto, 32 MiB de quebras viravam 192 MiB de MD e 32 MiB de
- * U+33AF hostil passavam de 1,9 GB de pico na dobra da fence. O JSON leva o texto inteiro.
+ * Teto da citação do texto extraído na seção de anexos do MD (#369), somados todos os anexos,
+ * medido como ela sai: com o `    > ` de cada linha e os glifos do `visibleControls`. Sem teto,
+ * 32 MiB de quebras viravam 192 MiB de MD e 32 MiB de U+33AF hostil passavam de 1,9 GB de pico na
+ * dobra da fence, que roda uma vez sobre a seção inteira: um teto por anexo deixava N anexos
+ * somarem N vezes isso. O JSON leva o texto inteiro.
  */
-export const EXTRACTED_TEXT_MAX = 1 << 20; // 1 Mi unidades UTF-16
+export const EXTRACTED_TEXT_MAX = 1 << 20; // 1 Mi unidades UTF-16, ~250 mil tokens
+/** Recuo da citação do texto extraído: item dentro do item do anexo. */
+const EXTRACTED_INDENT = '    ';
+
+/**
+ * Reparte o {@link EXTRACTED_TEXT_MAX} entre os textos extraídos da seção (#369). Na 1ª passada,
+ * cada um tem 1/N do teto, e o que coube fica como está. Na 2ª, o que sobrou vai aos cortados,
+ * cada um com o saldo dividido pelos que faltam. Ninguém fica com menos de 1/N, e a ordem dos ids
+ * não decide quem perde. Lê no máximo cerca de 2 vezes o teto, somados os anexos.
+ *
+ * @param texts - Texto extraído não vazio por id do anexo, na ordem da seção.
+ * @returns O corte de cada texto.
+ */
+function fitExtractedTexts(texts: ReadonlyMap<number, string>): Map<number, QuoteFit> {
+  const fits = new Map<number, QuoteFit>();
+  const share = Math.floor(EXTRACTED_TEXT_MAX / Math.max(1, texts.size));
+  let remaining = EXTRACTED_TEXT_MAX;
+  const cut: [number, string][] = [];
+  for (const [id, text] of texts) {
+    const fit = fitQuoted(text, EXTRACTED_INDENT, share);
+    if (fit.truncated) {
+      cut.push([id, text]);
+    } else {
+      fits.set(id, fit);
+      remaining -= fit.size;
+    }
+  }
+  let pending = cut.length;
+  for (const [id, text] of cut) {
+    const fit = fitQuoted(text, EXTRACTED_INDENT, Math.floor(remaining / pending));
+    fits.set(id, fit);
+    remaining -= fit.size;
+    pending--;
+  }
+  return fits;
+}
 
 /**
  * Isola conteúdo não confiável num bloco `<untrusted-content>` de várias linhas.
@@ -381,27 +418,32 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
  * mantém as quebras, mas cada linha sai citada por `quoteLines` (o `    > ` entra
  * depois da neutralização): sem isso, um texto de vários anexos forjaria a linha
  * `- **Anexo #…**` do vizinho, e uma tag aberta comeria o `>` da linha seguinte.
- * Acima do {@link EXTRACTED_TEXT_MAX}, o texto para numa quebra de linha e a nota do catálogo
- * sai fora da citação, apontando o JSON (#369).
+ * O texto cabe na parte do anexo no teto da seção ({@link fitExtractedTexts}, #369): acima dela, para numa quebra
+ * de linha (ou no meio de uma linha enorme) e a nota do catálogo sai fora da citação, apontando
+ * o JSON; sem nada a citar até ali, a nota diz que o texto foi omitido.
+ * Texto que só tem espaço e quebra (inclusive NEL e FS/GS/RS) conta como sem texto.
  * Sem texto (skip/falha/unsupported), mostra `status` + `reason`/`hint` — assim o
  * bundle continua saindo e, no caso de tesseract ausente, DIZ como instalar.
  * Artefatos derivados (keyframe, M4-08) são REFERENCIADOS ao final, sem embutir.
  *
  * @param result - Resultado da extração do anexo.
+ * @param fit - Corte do texto no teto da seção; `undefined` se não há texto.
  * @returns Linhas a concatenar às do anexo.
  */
-function renderExtraction(result: ExtractionResult): BlockLine[] {
+function renderExtraction(result: ExtractionResult, fit: QuoteFit | undefined): BlockLine[] {
   const lines: BlockLine[] = [`  - ${t('attachment.extractedText')} (${result.status}):`];
   const artifacts = renderArtifacts(result.artifacts);
   const reason = result.metadata?.['reason'];
   const hint = result.metadata?.['hint'];
-  if (typeof result.text === 'string' && result.text.trim() !== '') {
-    const shown = fitQuoted(result.text, '    > ', EXTRACTED_TEXT_MAX); // o prefixo do quoteLines com recuo '    '
-    for (const line of quoteLines(shown, '    ')) {
+  const total = (result.text ?? '').length;
+  const quoted = fit === undefined ? [] : quoteLines(fit.text, EXTRACTED_INDENT);
+  if (fit !== undefined && (quoted.length > 0 || fit.truncated)) {
+    for (const line of quoted) {
       lines.push(line);
     }
-    if (shown !== result.text) {
-      lines.push(`    - _${t('attachment.truncated', { shown: shown.length, total: result.text.length })}_`);
+    if (fit.truncated) {
+      const note = quoted.length === 0 ? t('attachment.omitted', { total }) : t('attachment.truncated', { shown: fit.text.length, total });
+      lines.push(`    - _${note}_`);
     }
   } else {
     if (typeof reason === 'string') lines.push(`    - ${t('attachment.reason')}: ${flatten(reason)}`);
@@ -424,9 +466,10 @@ function renderExtraction(result: ExtractionResult): BlockLine[] {
  * @param att - Anexo normalizado.
  * @param baseUrl - Base URL do Redmine.
  * @param extractions - Extrações por anexo; `undefined` = sem extração.
+ * @param fits - Corte do texto extraído de cada anexo ({@link fitExtractedTexts}).
  * @returns Linhas a concatenar ao bloco dos anexos.
  */
-function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined): BlockLine[] {
+function renderAttachment(att: Attachment, baseUrl: string, extractions: ExtractionMap | undefined, fits: ReadonlyMap<number, QuoteFit>): BlockLine[] {
   // toWellFormed: surrogate órfão vira U+FFFD; o encodeURIComponent o recusaria com URIError.
   const url = `${baseUrl}/attachments/download/${att.id}/${encodeURIComponent(att.filename.toWellFormed())}`;
   const lines: BlockLine[] = [`- **${t('attachment.title', { id: att.id })}** — ${t('attachment.size', { size: att.filesize })}`];
@@ -436,22 +479,29 @@ function renderAttachment(att: Attachment, baseUrl: string, extractions: Extract
   const extraction = extractions?.get(att.id);
   if (extraction !== undefined) {
     // Laço, não spread: o texto extraído pode ter centenas de milhares de linhas e estouraria a pilha.
-    for (const line of renderExtraction(extraction)) {
+    for (const line of renderExtraction(extraction, fits.get(att.id))) {
       lines.push(line);
     }
   }
   return lines;
 }
 
-/** Seção de anexos: um bloco com todos, ordenados por id. */
+/** Seção de anexos: um bloco com todos, ordenados por id, e um só teto para o texto extraído de todos. */
 function renderAttachments(issue: Issue, baseUrl: string, extractions: ExtractionMap | undefined): string {
   const title = `## ${t('section.attachments')}`;
   if (issue.attachments.length === 0) {
     return `${title}\n\n_${t('empty.none')}_`;
   }
+  const sorted = byId(issue.attachments);
+  const texts = new Map<number, string>();
+  for (const att of sorted) {
+    const text = extractions?.get(att.id)?.text;
+    if (typeof text === 'string' && text !== '') texts.set(att.id, text);
+  }
+  const fits = fitExtractedTexts(texts);
   const lines: BlockLine[] = [];
-  for (const att of byId(issue.attachments)) {
-    for (const line of renderAttachment(att, baseUrl, extractions)) {
+  for (const att of sorted) {
+    for (const line of renderAttachment(att, baseUrl, extractions, fits)) {
       lines.push(line);
     }
   }

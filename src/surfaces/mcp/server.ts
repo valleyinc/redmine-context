@@ -34,8 +34,9 @@ import {
   type GetLastArgs,
   type SearchIssuesArgs,
 } from './tools.js';
+import { t } from '../../i18n/index.js';
 import * as core from '../../index.js';
-import { fenceBlock, oneLine } from '../../index.js';
+import { EXTRACTED_TEXT_MAX, fenceBlock, fitBlock, oneLine } from '../../index.js';
 import type {
   AttachmentTextResult,
   BundleFormat,
@@ -413,13 +414,25 @@ function typedAttachmentErrorMessage(error: unknown, issueId: number, attachment
  * da fila), que assim não forja linha, não fecha a fence nem abre HTML. O rótulo
  * `Dica:` impede que o fim do motivo e o começo da dica formem uma tag entre linhas.
  *
+ * O texto passa pelo teto do texto extraído ({@link EXTRACTED_TEXT_MAX}) ANTES da fence (#421):
+ * o texto enorme nunca chega à dobra NFKD. Acima do teto, sai cortado ({@link fitBlock}) e a nota
+ * do catálogo, fora da fence, diz como pedir o completo; se nada visível cabe, sai só a nota.
+ *
  * @param result - Resultado da extração do anexo.
  * @returns CallToolResult de sucesso (não `isError`).
  */
 function renderAttachmentText(result: AttachmentTextResult): CallToolResult {
   const { extraction } = result;
-  if (typeof extraction.text === 'string' && extraction.text.trim() !== '') {
-    return textResult(fenceBlock(extraction.text));
+  const { text } = extraction;
+  if (typeof text === 'string' && text.trim() !== '') {
+    const fit = fitBlock(text, EXTRACTED_TEXT_MAX);
+    if (!fit.truncated) {
+      return textResult(fenceBlock(fit.text));
+    }
+    if (fit.text.trim() === '') {
+      return textResult(t('attachment.toolOmitted', { total: text.length }));
+    }
+    return textResult(`${fenceBlock(fit.text)}\n\n${t('attachment.toolTruncated', { shown: fit.text.length, total: text.length })}`);
   }
   const lines = [`Anexo #${result.attachmentId}: extração ${extraction.status} (sem texto disponível).`];
   const reason = extraction.metadata?.['reason'];

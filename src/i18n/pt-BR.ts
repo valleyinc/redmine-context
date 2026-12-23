@@ -53,6 +53,8 @@ export const ptBR = {
   'attachment.artifacts': 'Artefatos', // keyframe de vídeo e afins
   'attachment.truncated': 'Texto truncado em {shown} de {total} caracteres pelo teto do bundle Markdown; o texto completo está no bundle JSON.', // passou do teto do MD (#369)
   'attachment.omitted': 'Texto omitido ({total} caracteres): não coube no teto do bundle Markdown; o texto completo está no bundle JSON.', // nada a citar dentro do teto (#369)
+  'attachment.toolTruncated': "Texto truncado em {shown} de {total} caracteres pelo teto da get_attachment_text; o texto completo está no bundle JSON: get_issue_context com format: 'json' e extract_attachments: true.", // a nota do MD, pela tool (#421)
+  'attachment.toolOmitted': "Texto omitido ({total} caracteres): não coube no teto da get_attachment_text; o texto completo está no bundle JSON: get_issue_context com format: 'json' e extract_attachments: true.", // nada visível no teto da tool (#421)
   'empty.none': '(nenhum)',
   'empty.relations': '(nenhuma)', // uma chave por seção: o tradutor pode precisar de formas diferentes
   'empty.parent': '(nenhuma)',

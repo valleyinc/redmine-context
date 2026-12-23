@@ -642,7 +642,9 @@ export function oneLine(text: string): string {
  * Linha de bloco: texto externo puro, ou `[prefixo nosso, texto externo]`.
  *
  * O prefixo entra DEPOIS da neutralização e vale para CADA linha física (`\n`) do texto;
- * linha vazia recebe o prefixo sem o espaço do fim (`'    > '` vira `'    >'`).
+ * linha vazia recebe o prefixo sem o espaço do fim (`'    > '` vira `'    >'`). O texto pode
+ * ter qualquer fim de linha: o {@link fenceSection} unifica todos em `\n` antes de contar as
+ * linhas ({@link unifyBreaks}, #372), então um CR solto não desalinha o prefixo.
  */
 export type BlockLine = string | readonly [prefix: string, text: string];
 
@@ -683,6 +685,142 @@ export function quoteLines(text: string, indent = ''): BlockLine[] {
     end = Math.max(start - 1, 0); // descarta a linha em branco e a quebra antes dela
   }
   return end === 0 ? [] : [[`${indent}> `, body.slice(0, end)]];
+}
+
+/**
+ * O que custa diferente de 1 caractere na citação: a quebra, em qualquer forma (grupo 1, ganha o
+ * prefixo), e o que o {@link visibleControls} troca. A quebra vem antes: VT, CR e NEL também
+ * casam o {@link HIDDEN}, mas o {@link fenceSection} os unifica antes de mostrar os controles.
+ */
+const QUOTE_COST = new RegExp(String.raw`(\n|${OTHER_EOL.source})|${HIDDEN.source}`, 'gu');
+
+/** Primeiro caractere que não some no {@link quoteLines}: nem espaço (`trim`) nem quebra do {@link unifyBreaks}. */
+const NOT_BLANK = /[^\s\u001C-\u001E\u0085]/g;
+
+/** O resto do texto, a partir de `from`, só tem espaço e quebra: nada visível ficou de fora. Varre sem copiar. */
+function blankFrom(text: string, from: number): boolean {
+  NOT_BLANK.lastIndex = from;
+  return !NOT_BLANK.test(text);
+}
+
+/**
+ * Recua o corte no meio da linha para não partir o par substituto nem deixar no fim o ZWJ, ou o
+ * FE0E/FE0F do keycap, que só compõem com o caractere seguinte ({@link COMPOSES}). Sem esse
+ * caractere, sairiam como `\u{…}` e a citação passaria do teto. Não recua antes de `from`.
+ */
+function backOffCut(text: string, cut: number, from: number): number {
+  let end = cut;
+  const high = text.charCodeAt(end - 1);
+  if (end > from && high >= 0xd800 && high <= 0xdbff) {
+    end--; // antes de `from`, o substituto solto já é token medido: não recua
+  }
+  for (;;) {
+    const code = text.charCodeAt(end - 1);
+    const keycap = (code === 0xfe0e || code === 0xfe0f) && /[#*0-9]/.test(text.charAt(end - 2));
+    if (end <= from || (code !== 0x200d && !keycap)) {
+      return end;
+    }
+    end--;
+  }
+}
+
+/** Token só de espaço para o `trim` (o FEFF é o único que o {@link HIDDEN} casa): não torna a linha visível para o {@link quoteLines}. */
+const BLANK_ONLY = /^[\s\u001C-\u001E\u0085]+$/;
+
+/** Resultado do {@link fitQuoted}. */
+export interface QuoteFit {
+  /** Prefixo do texto bruto a citar, com as quebras como vieram; o próprio texto, se coube. */
+  readonly text: string;
+  /** Teto superior da citação que o {@link quoteLines} faz desse prefixo (sem as linhas em branco do fim), em unidades UTF-16. */
+  readonly size: number;
+  /** Ficou de fora algo além de espaço e quebra, que o {@link quoteLines} descartaria no fim. */
+  readonly truncated: boolean;
+}
+
+/**
+ * Corta o texto para a citação caber em `max` caracteres no bloco (#369). Mede o que o
+ * {@link fenceSection} escreve com o prefixo do {@link quoteLines}: `${indent}> ` em cada linha
+ * (sem o espaço na linha vazia) e o glifo ou `\u{…}` de cada controle ({@link visibleControls}).
+ * A neutralização nunca alonga o texto, então a medida é um teto superior. O `size` devolvido
+ * para na última linha visível, porque o {@link quoteLines} descarta as em branco do fim.
+ *
+ * Onde corta: na última quebra que cabe, se o que aparece até ela é ao menos metade do teto;
+ * senão no meio da linha, sem partir par substituto, `\u{…}` nem composição ({@link backOffCut}).
+ * Quanto lê: no máximo `max + 1` caracteres, porque cada um custa ao menos 1 (o CRLF custa o
+ * prefixo, que tem ao menos 2). Depois do corte, só VARRE o resto atrás de um caractere que não
+ * seja espaço nem quebra ({@link blankFrom}). Assim o texto enorme nunca chega à dobra da fence.
+ *
+ * @param text - Texto bruto derivado do Redmine, com qualquer fim de linha.
+ * @param indent - Recuo antes do sinal, o mesmo do {@link quoteLines} (ex.: `'    '`).
+ * @param max - Teto da citação, em unidades UTF-16.
+ */
+export function fitQuoted(text: string, indent: string, max: number): QuoteFit {
+  if (text === '') {
+    return { text, size: 0, truncated: false };
+  }
+  const prefix = `${indent}> `;
+  const head = text.slice(0, max + 1);
+  let size = prefix.length - 1; // a 1ª linha, ainda vazia: prefixo sem o espaço
+  let lineEmpty = true;
+  let lineVisible = false; // a linha tem algo além de espaço: o quoteLines a mantém
+  let shown = 0; // a citação até o fim da última linha visível
+  let pos = 0; // fim do trecho já medido
+  let lastBreak = -1;
+  let shownAtBreak = 0;
+  let nextVisible = -1; // próximo não branco do head a partir de pos; a busca só anda para frente
+  const visibleIn = (from: number, to: number): boolean => {
+    if (nextVisible < from) {
+      NOT_BLANK.lastIndex = from;
+      nextVisible = NOT_BLANK.exec(head)?.index ?? head.length;
+    }
+    return nextVisible < to;
+  };
+  // Estourou: candidato no meio da linha (`cut`, com a citação `cutShown`), ou a última quebra, se o que aparece até ela é metade do teto.
+  const finish = (cut: number, cutShown: number, atBreak: boolean): QuoteFit => {
+    const useBreak = !atBreak && lastBreak !== -1 && 2 * shownAtBreak >= max;
+    const end = useBreak ? lastBreak : cut;
+    return { text: text.slice(0, end), size: useBreak ? shownAtBreak : cutShown, truncated: !blankFrom(text, end) };
+  };
+  QUOTE_COST.lastIndex = 0;
+  for (;;) {
+    const match = QUOTE_COST.exec(head);
+    const at = match === null ? head.length : match.index;
+    if (at > pos) { // trecho comum: 1 por unidade, mais o espaço do prefixo se ele abre a linha
+      const run = at - pos + (lineEmpty ? 1 : 0);
+      if (size + run > max) {
+        const cut = backOffCut(head, Math.max(pos, pos + max - size - (lineEmpty ? 1 : 0)), pos);
+        const cutSize = size + (cut > pos ? cut - pos + (lineEmpty ? 1 : 0) : 0);
+        return finish(cut, lineVisible || visibleIn(pos, cut) ? cutSize : shown, false);
+      }
+      size += run;
+      lineEmpty = false;
+      lineVisible ||= visibleIn(pos, at);
+    }
+    if (match === null) {
+      return { text, size: lineVisible ? size : shown, truncated: false };
+    }
+    if (lineVisible) {
+      shown = size;
+    }
+    const isBreak = match[1] !== undefined;
+    const cost = isBreak ? prefix.length : visibleChar(match[0]).length + (lineEmpty ? 1 : 0); // a quebra: \n + prefixo sem o espaço
+    if (size + cost > max) {
+      return finish(at, shown, isBreak);
+    }
+    size += cost;
+    if (isBreak) {
+      lastBreak = at;
+      shownAtBreak = shown;
+      lineVisible = false;
+    } else {
+      lineVisible ||= !BLANK_ONLY.test(match[0]);
+      if (lineVisible) {
+        shown = size;
+      }
+    }
+    lineEmpty = isBreak;
+    pos = at + match[0].length;
+  }
 }
 
 /** Tamanho da janela do {@link pushPrefixed}: o `replace` guarda uma parte por quebra, e a janela limita isso. */

@@ -66,7 +66,21 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    órfão como U+FFFD) e os artefatos ficam no bloco; o texto extraído vem citado por
    `quoteLines(texto, '    ')`, que devolve UMA entrada `[prefixo, texto]`: o prefixo vale para
    cada linha física, e o `fenceSection` o aplica em janelas, sem estrutura por linha (32 MiB
-   de texto extraído em cerca de 1 s). A busca ganha a nota de topo; consulta e resultados vão num bloco
+   de texto extraído em cerca de 1 s). A citação tem teto de 1 Mi caracteres para a seção de
+   anexos inteira (`EXTRACTED_TEXT_MAX`, #369), medido como ela sai: com o prefixo de cada linha
+   e os glifos do `visibleControls`. O teto é da seção porque a dobra da fence roda uma vez sobre
+   o bloco inteiro: com teto só por anexo, 32 anexos de 1 Mi chegavam a 4 GB de pico. O
+   `fitExtractedTexts` reparte o teto em duas passadas: cada anexo com texto tem 1/N; o que os
+   pequenos não usam vai aos cortados. O `fitQuoted` corta na última quebra que cabe, se ela
+   guardar ao menos metade da parte do anexo, senão no meio da linha (sem partir par substituto,
+   `\u{…}` nem ZWJ/FE0F que compõe), e lê no máximo a parte mais 1 caractere, então o texto
+   enorme não chega à dobra da fence. Sem o teto, 32 MiB de U+33AF hostil chegavam a 1,9 GB de
+   pico; com ele, 32 anexos hostis (um de 32 MiB) ficam abaixo de 512 MiB. Uma nota do catálogo,
+   fora da citação, aponta o JSON, que leva o texto inteiro: "Texto truncado em N de M
+   caracteres pelo teto do bundle Markdown", ou "Texto omitido" quando nada visível coube; espaço
+   e quebra no fim não contam como corte nem gastam o teto (o `size` para na última linha visível,
+   como o `quoteLines`). Id de anexo repetido, que só um servidor hostil manda, cita o texto uma
+   vez: a repetição sai como omitida. A busca ganha a nota de topo; consulta e resultados vão num bloco
    só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
    a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
    *Teste de propriedade (M7-04, #211):* `tests/bundle/fence-property.test.ts` põe payload hostil
@@ -134,7 +148,7 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    leem, na expansão da NFKD, vale um caractere na visão: U+FDFA (18 caracteres) vira 1, e U+3316
    (`キロメ-トル`) vira `キ-ト`. Com 16 MiB de U+FDFA hostil, o pico de memória caiu de 2,3 GB para
    0,8 GB, e o tempo de 4,0 s para 1,4 s. A expansão feita só de caracteres relevantes (`㎯` vira
-   `rad∕s2`, 6 vezes) segue; o teto de tamanho é da #369.
+   `rad∕s2`, 6 vezes) segue; no texto extraído, o teto da seção (#369) limita o pico.
    *Entidades no MD (M7-05.1, `decodeEntities`):* o Markdown mostra `&quot;` como `"`, `&amp;`
    como `&` e as demais entidades conhecidas decodificadas; o JSON segue com o valor cru. A
    decodificação é de UM nível, como no navegador (`&amp;lt;` vira `&lt;`, que a detecção ainda
@@ -251,7 +265,8 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    igual. Trocas aceitas: o texto cresce até 8
    vezes no pior caso (um Cf como o RLO vira os 8 caracteres de `\u{202e}`), e por isso uma
    seção acima de ~64 MiB só de invisíveis estoura o limite de string do V8 (`RangeError`, sem
-   bundle; o teto de tamanho do texto extraído é da #369); um hífen suave ou BOM legítimo
+   bundle; o texto extraído tem o teto da seção desde a #369, mas descrição e notas seguem sem
+   teto); um hífen suave ou BOM legítimo
    aparece como `\u{ad}`/`\u{feff}`; um ANSI legítimo (log colado) passa a mostrar `␛[31m`; e um
    `\u{` digitado ganha uma barra a mais. Riscos residuais aceitos (revisão fft-security do
    #391), todos inertes: o glifo de Control Pictures digitado (`␛[31m`) não se distingue do ESC

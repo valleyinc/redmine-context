@@ -811,7 +811,9 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     const started = performance.now();
     const block = attachments(fullIssue(), [[20, text]]);
     expect(performance.now() - started).toBeLessThan(10_000);
-    expect(block.endsWith('    > linha de log\n- **Anexo #21** — 10 bytes\n  - Nome: b.log\n  - URL: https://redmine.example/attachments/download/21/b.log\n</untrusted-content>\n\n')).toBe(true);
+    // Passa do teto (#369): a citação para numa linha inteira e a nota vem antes do anexo seguinte.
+    expect(/\n {4}> linha de log\n {4}- _Texto truncado em \d+ de 2599999 caracteres pelo teto do bundle Markdown; o texto completo está no bundle JSON\._\n- \*\*Anexo #21\*\*/.test(block)).toBe(true);
+    expect(block.endsWith('- **Anexo #21** — 10 bytes\n  - Nome: b.log\n  - URL: https://redmine.example/attachments/download/21/b.log\n</untrusted-content>\n\n')).toBe(true);
   });
 
   // Limite folgado de propósito: o runner de macOS com cobertura leva ~6 s; quadrático levaria minutos.
@@ -826,7 +828,8 @@ describe('buildMarkdownBundle: relações, sub-issues e anexos num bloco cada (#
     const started = performance.now();
     const block = attachments(fullIssue(), [[20, `${'\n'.repeat(16 << 20)}x`]]); // 2^24 linhas: o teto do Map antigo
     expect(performance.now() - started).toBeLessThan(15_000);
-    expect(block).toContain('    >\n    > x\n- **Anexo #21**');
+    // Só quebras até o teto: nada a citar, e a nota diz que o texto foi omitido (#369). Booleano: o diff de um toMatch falho em MiB estoura o heap.
+    expect(block.includes('  - Texto extraído (done):\n    - _Texto omitido (16777217 caracteres): não coube no teto do bundle Markdown; o texto completo está no bundle JSON._\n- **Anexo #21**')).toBe(true);
   }, 30_000);
 
   it('nome de anexo com surrogate órfão não derruba o bundle: U+FFFD na URL', () => {

@@ -51,6 +51,8 @@ export const ptBR = {
   'attachment.extractedText': 'Texto extraído', // Texto extraído (ok):
   'attachment.reason': 'Motivo', // por que a extração não deu texto
   'attachment.artifacts': 'Artefatos', // keyframe de vídeo e afins
+  'attachment.truncated': 'Texto truncado em {shown} de {total} caracteres pelo teto do bundle Markdown; o texto completo está no bundle JSON.', // passou do teto do MD (#369)
+  'attachment.omitted': 'Texto omitido ({total} caracteres): não coube no teto do bundle Markdown; o texto completo está no bundle JSON.', // nada a citar dentro do teto (#369)
   'empty.none': '(nenhum)',
   'empty.relations': '(nenhuma)', // uma chave por seção: o tradutor pode precisar de formas diferentes
   'empty.parent': '(nenhuma)',

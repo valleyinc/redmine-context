@@ -377,22 +377,19 @@ function codeRanges(text: string, indented: boolean): number[] {
   return ranges;
 }
 
-/*
- * Passadas independentes da #413. Cada uma só ACRESCENTA trechos à união: no scanner compartilhado, um `==` da
- * prosa casava com um `==` dentro do código seguinte e engolia a abertura dele (revisão fft-security).
- */
-/** Tag cujo conteúdo o redcloth3 escapa (OFFTAGS): `\b` depois do nome, como no `OFFTAG_MATCH` (`<kbd/>`, `<pre-x>`); qualquer caixa (lado seguro). */
-const OFFTAG = /<(pre|code|kbd|notextile)\b/gi;
-/** Fechamento com a caixa exata: no redcloth3, `</KBD>` não fecha `<kbd>`. */
-const OFFTAG_CLOSE = { pre: /<\/pre\s*>/g, code: /<\/code\s*>/g, kbd: /<\/kbd\s*>/g, notextile: /<\/notextile\s*>/g } as const;
+/** Tag cujo conteúdo o redcloth3 escapa (OFFTAGS), como no `OFFTAG_MATCH`: minúsculas e `\b` depois do nome (`<kbd/>`, `<pre-x>`). */
+const OFFTAG = /<(pre|code|kbd|notextile)\b/g;
+const OFFTAG_CLOSE = { pre: /<\/pre\s*>/g, code: /<\/code\s*>/g, kbd: /<\/kbd\s*>/g, notextile: /<\/notextile\s*>/g } as const; // sem /i, ao contrário do HTML_CODE_CLOSE
 /** `==` do notextile do Textile: no início da linha ou depois de espaço, seguido de algo que não `=`. */
 const NOTEXTILE_OPEN = /(?<=^|\s)==(?=[^=])/gm;
-/** Recuo de 4 colunas numa linha com texto, a partir da posição (sticky). */
+/** Recuo de 4 colunas numa linha com texto, a partir da posição (sticky): o mesmo do {@link CODE_START}. */
 const INDENTED_TEXT = /(?: {0,3}\t| {4})[ \t]*\S/y;
 
 /**
  * Trechos de `<pre>`, `<code>`, `<kbd>` e `<notextile>` do Textile, cada um até o próprio fechamento (ou o fim).
  * A abertura vai até o primeiro `>`, como no redcloth3: um `</kbd>` antes dele é parte dela e não fecha.
+ * Passada à parte, como {@link notextileRanges} e {@link quoteRanges}: no {@link CODE_START}, varrido da
+ * esquerda para a direita, uma forma nova engolia a abertura do código seguinte (`== … ```js … == …`) (#413).
  */
 function offtagRanges(text: string): number[] {
   const ranges: number[] = [];
@@ -519,9 +516,9 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
  *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
  * Somam-se passadas independentes, que só acrescentam trechos e não escondem a abertura de nada (#413):
- * - `<pre`, `<code`, `<kbd` e `<notextile` do Textile (`\b` depois do nome, qualquer caixa) até o fechamento
- *   da mesma tag, com a caixa exata e procurado depois do primeiro `>`: o redcloth3 escapa o conteúdo de todas
- *   as OFFTAGS;
+ * - `<pre`, `<code`, `<kbd` e `<notextile` do Textile, em minúsculas e com `\b` depois do nome, até o
+ *   fechamento da mesma tag, com a mesma caixa e procurado depois do primeiro `>`: o redcloth3 escapa o
+ *   conteúdo de todas as OFFTAGS;
  * - `==…==` do Textile: `==` no início da linha ou depois de espaço, seguido de algo que não `=`, até o
  *   próximo `==`, mesmo em outra linha;
  * - na citação do CommonMark, a linha com recuo de 4 colunas depois do `> `, e o bloco indentado logo

@@ -438,8 +438,7 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['crase no info string: span, não fence (CommonMark)', '```js``` &amp;\n&quot;', '```js``` &\n"'],
     ['span de 3 crases no início da linha, com 3 de recuo', '   ``` &lt; ``` &amp;\n&quot;', '   ``` &lt; ``` &\n"'], // o span começa nas crases, não no recuo
     ['<pre>', 'a &quot;<pre>&lt;script&gt;\n&amp;</pre>&quot; b', 'a "<pre>&lt;script&gt;\n&amp;</pre>" b'],
-    ['<PRE> com atributo: o </PRE> maiúsculo não fecha, vai até o fim (lado seguro, #413)', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&amp;'],
-    ['<pre> com atributo e fechamento com espaço', '<pre class="x">&lt;</pre >&amp;', '<pre class="x">&lt;</pre >&'],
+    ['<PRE> com atributo e fechamento com espaço', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&'],
     ['<code>', '<code>&lt;b&gt;</code> &amp; <code >&quot;</code>', '<code>&lt;b&gt;</code> & <code >&quot;</code>'],
     ['<code> só fecha em </code>', '<code>&lt;</pre>&amp;</code>&quot;', '<code>&lt;</pre>&amp;</code>"'],
     ['span de crase', 'a `&lt;script&gt;` &quot;c&quot;', 'a `&lt;script&gt;` "c"'],
@@ -625,7 +624,6 @@ describe('decodeEntitiesOutsideCode: <kbd>, <notextile> e ==…== do Textile (#4
     ['<notextile>', '<notextile>&lt;x&gt;</notextile> &amp;', '<notextile>&lt;x&gt;</notextile> &'],
     ['<notextile> em várias linhas', '<notextile>\nlinha &lt;a&gt;\n</notextile>\n&amp;', '<notextile>\nlinha &lt;a&gt;\n</notextile>\n&'],
     ['<kbd> com atributo e fechamento com espaço', '<kbd class="k">&lt;</kbd >&amp;', '<kbd class="k">&lt;</kbd >&'],
-    ['<KBD> maiúsculo: o </KBD> não fecha, vai até o fim (lado seguro; no Redmine nem é OFFTAG)', '<KBD class="k">&lt;</KBD >&amp;', '<KBD class="k">&lt;</KBD >&amp;'],
     ['dois níveis dentro de <kbd>', '<kbd>&amp;lt;</kbd>', '<kbd>&amp;lt;</kbd>'],
     ['==…== no início da linha', '==&lt;x&gt;== &amp;', '==&lt;x&gt;== &'],
     ['==…== depois de espaço', 'a ==&lt;x&gt;== &amp;', 'a ==&lt;x&gt;== &'],
@@ -647,6 +645,8 @@ describe('decodeEntitiesOutsideCode: <kbd>, <notextile> e ==…== do Textile (#4
     ['== colado em letra', 'a==&lt;x&gt;== &amp;', 'a==<x>== &'],
     ['=== não abre', '=== &lt;x&gt; ===', '=== <x> ==='],
     ['== sem fechamento', '==&lt;x&gt; &amp;', '==<x> &'],
+    // O OFFTAG_MATCH do redcloth3 diferencia caixa, e o CommonMark não escapa <kbd>: o Redmine 6 mostra decodificado.
+    ['<KBD> e <Notextile> fora das minúsculas', '<KBD class="k">&lt;</KBD >&amp; <Notextile>&lt;</Notextile>', '<KBD class="k"><</KBD >& <Notextile><</Notextile>'],
   ])('%s não é código: decodifica', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });
@@ -665,8 +665,8 @@ describe('decodeEntitiesOutsideCode: <kbd>, <notextile> e ==…== do Textile (#4
     ['<kbd sem >', '<kbd'.repeat(1 << 18)],
     ['<notextile e </notextile sem >', '<notextile </notextile '.repeat(1 << 16)],
     ['==a sem fechamento', ' ==a'.repeat(1 << 18)],
-    ['==a== que fecham na linha', '==a== '.repeat(1 << 17)],
-    ['= solto e ==', ' ==a=b'.repeat(1 << 17)],
+    ['==a== que fecham na linha', '==a== '.repeat(1 << 18)],
+    ['= solto e ==', ' ==a=b'.repeat(1 << 18)],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
     const start = performance.now();
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
@@ -688,33 +688,36 @@ describe('decodeEntitiesOutsideCode: as formas da #413 não escondem a abertura 
     ['<code> aberto dentro do <kbd>', '<kbd><code></kbd>&#62;'],
     ['citação com tab e @…@ que atravessa', '>\t@<pre\n>@&#60;'],
     ['citação com tab e <code> aberto', '>\t@<code\na@&lt;'],
-    // Recheck fft-security: no redcloth3 a abertura vai até o 1º `>` e o fechamento diferencia caixa.
+  ])('%s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+});
+
+describe('decodeEntitiesOutsideCode: OFFTAG e ==…== seguem o redcloth3 (#413)', () => {
+  // A abertura da tag vai até o 1º `>` e o fechamento tem a caixa exata. Conferido no Redmine 6.1.3.
+  it.each([
     ['abertura de <kbd> que engole o </kbd>', '<kbd&#x003c;</kbd> &lt;y&gt;'],
     ['abertura de <kbd> com @ que engole o </kbd>', '<kbd @</kbd>1. &lt;y&gt;'],
     ['abertura de <code> com entidade que engole o </code>', '<code&amp;</code> &lt;y&gt;'],
+    ['<kbd sem > até o fim', '<kbd &lt;y&gt;'],
     ['</KBD> não fecha <kbd>', '<kbd>&lt;</KBD> &lt;y&gt;'],
     ['</PRE> não fecha <pre>', '<pre>&lt;</PRE> &lt;y&gt;'],
-    ['<kbd sem > até o fim', '<kbd &lt;y&gt;'],
+    ['</CODE> não fecha <code>', '<code>&lt;</CODE> &lt;y&gt;'],
+    ['</NOTEXTILE> não fecha <notextile>', '<notextile>&lt;</NOTEXTILE> &lt;y&gt;'],
   ])('%s: fica literal', (_name, raw) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
   });
 
   it.each([
-    ['<kbd> dentro do ==…==: o <kbd> vale primeiro, como no redcloth3', '== x <kbd>y == &lt;z&gt; </kbd> &lt;w&gt;', '== x <kbd>y == &lt;z&gt; </kbd> <w>'],
-    ['<kbd/> (o redcloth3 usa \\b depois do nome)', '<kbd/>&lt;x&gt;', '<kbd/>&lt;x&gt;'],
+    ['<kbd> dentro do ==…==: o <kbd> vale primeiro', '== x <kbd>y == &lt;z&gt; </kbd> &lt;w&gt;', '== x <kbd>y == &lt;z&gt; </kbd> <w>'],
+    ['<kbd/> (\\b depois do nome)', '<kbd/>&lt;x&gt;', '<kbd/>&lt;x&gt;'],
     ['<kbd-x>', '<kbd-x>&lt;x&gt;</kbd> &amp;', '<kbd-x>&lt;x&gt;</kbd> &'],
-    ['<pre/> também', '<pre/>&lt;x&gt;', '<pre/>&lt;x&gt;'],
-    ['==…== aberto no meio da linha atravessa linhas, como no redcloth3', 'a ==x\ny&lt;== b &amp;', 'a ==x\ny&lt;== b &'],
-    ['tab depois do >: conta como recuo (lado seguro; no CommonMark são 2 colunas)', '>\t&lt;x&gt;', '>\t&lt;x&gt;'],
+    ['<pre/>', '<pre/>&lt;x&gt;', '<pre/>&lt;x&gt;'],
+    ['==…== aberto no meio da linha atravessa linhas', 'a ==x\ny&lt;== b &amp;', 'a ==x\ny&lt;== b &'],
+    ['==…== atravessa parágrafos (no CommonMark, lado seguro)', 'x == 1\n\nTexto &quot;a&quot;\n\ny == 2 &amp;', 'x == 1\n\nTexto &quot;a&quot;\n\ny == 2 &'],
+    ['==…== com = antes da quebra: o redcloth3 não casa (lado seguro)', 'a ==x=y\nz&lt;== b', 'a ==x=y\nz&lt;== b'],
   ])('%s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
-  });
-
-  it('8 MiB de > numa linha não estouram a pilha da regex', () => {
-    const raw = '>'.repeat(1 << 23);
-    const start = performance.now();
-    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
-    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
   });
 });
 
@@ -730,7 +733,22 @@ describe('decodeEntitiesOutsideCode: bloco indentado dentro de citação (#413)'
     ['linha recuada logo depois da citação: o bloco indentado abre', '>     &lt;a&gt;\n    &lt;b&gt;\nfim &amp;', '>     &lt;a&gt;\n    &lt;b&gt;\nfim &'],
     ['continuação recuada de parágrafo citado: fica literal (lado seguro)', '> par &amp;\n>     cont &amp;', '> par &\n>     cont &amp;'],
     ['só a linha recuada: o resto da citação decodifica', '> a &amp;\n>\n>     &lt;x&gt;\n> b &amp;', '> a &\n>\n>     &lt;x&gt;\n> b &'],
+    ['tab depois do >: conta como recuo (lado seguro; no CommonMark são 2 colunas)', '>\t&lt;x&gt;', '>\t&lt;x&gt;'],
   ])('%s', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  // O Redmine não quebra a linha em NEL, VT e FF, e em LS/PS só o CommonMark quebra; o bloco mostra todas
+  // como quebra, e aí o recuo depois da citação parece código. Fica literal (lado seguro).
+  it.each([
+    ['NEL', '>\u0085    &lt;x&gt;', '>\n    &lt;x&gt;'],
+    ['VT', '>\v    &lt;x&gt;', '>\n    &lt;x&gt;'],
+    ['FF', '>\f    &lt;x&gt;', '>\n    &lt;x&gt;'],
+    ['CRLF', '> a\r\n    &lt;x&gt;', '> a\n    &lt;x&gt;'],
+    ['CR', '> a\r    &lt;x&gt;', '> a\n    &lt;x&gt;'],
+    ['LS', '> a\u2028    &lt;x&gt;', '> a\n    &lt;x&gt;'],
+    ['PS', '> a\u2029    &lt;x&gt;', '> a\n    &lt;x&gt;'],
+  ])('%s depois da citação: o recuo fica literal', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });
 
@@ -753,9 +771,16 @@ describe('decodeEntitiesOutsideCode: bloco indentado dentro de citação (#413)'
     ['linhas citadas recuadas', '>     x\n'.repeat(1 << 17)],
     ['> aninhados sem recuo no fim', `${'> '.repeat(1 << 19)}x`],
     ['> aninhados com recuo no fim', `${'> '.repeat(1 << 19)}    x`],
-    ['citação recuada e linha recuada alternadas', '>     x\n    y\n'.repeat(1 << 16)],
-    ['"> " e 3 espaços', '>    x\n'.repeat(1 << 17)],
+    ['citação recuada e linha recuada alternadas', '>     x\n    y\n'.repeat(1 << 17)],
+    ['"> " e 3 espaços', '>    x\n'.repeat(1 << 18)],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
+    const start = performance.now();
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+  });
+
+  it('8 MiB de > numa linha não estouram a pilha da regex', () => {
+    const raw = '>'.repeat(1 << 23);
     const start = performance.now();
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento

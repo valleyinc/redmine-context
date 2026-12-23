@@ -496,7 +496,9 @@ function renderAttachments(issue: Issue, baseUrl: string, extractions: Extractio
   const texts = new Map<number, string>();
   for (const att of sorted) {
     const text = extractions?.get(att.id)?.text;
-    if (typeof text === 'string' && text !== '') texts.set(att.id, text);
+    if (typeof text === 'string' && text !== '') {
+      texts.set(att.id, text);
+    }
   }
   const fits = fitExtractedTexts(texts);
   const lines: BlockLine[] = [];
@@ -506,7 +508,9 @@ function renderAttachments(issue: Issue, baseUrl: string, extractions: Extractio
     }
     // Id repetido (servidor hostil): o texto sai uma vez só, senão cada repetição citaria de novo e furaria o teto.
     const fit = fits.get(att.id);
-    if (fit !== undefined) fits.set(att.id, { text: '', size: 0, truncated: fit.truncated || fit.size > 0 });
+    if (fit !== undefined) {
+      fits.set(att.id, { text: '', size: 0, truncated: fit.truncated || fit.size > 0 });
+    }
   }
   return `${title}\n\n${fenceSection(lines)}`;
 }

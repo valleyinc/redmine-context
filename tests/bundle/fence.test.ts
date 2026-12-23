@@ -345,7 +345,7 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
     expect(fitQuoted('a  \n\t', '', 100).size).toBe(quotedSize('a  ')); // o espaço no fim da linha visível fica
     expect(fitQuoted('a\n\uFEFF', '', 100).size).toBe(3); // FEFF é espaço para o trim
     expect(fitQuoted('\n \n\t', '', 100)).toEqual({ text: '\n \n\t', size: 0, truncated: false });
-    expect(fitQuoted(`a\n${'\n'.repeat(200)}b`, '', 100).size).toBeGreaterThanOrEqual(quotedSize(fitQuoted(`a\n${'\n'.repeat(200)}b`, '', 100).text));
+    expect(fitQuoted(`a\n${'\n'.repeat(200)}b`, '', 100)).toMatchObject({ size: 3, truncated: true }); // cortado entre as linhas em branco: só o '> a' conta
   });
 
   it('a regra da metade conta o que aparece: linhas em branco antes da quebra não valem', () => {
@@ -376,6 +376,10 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
     expect(fitQuoted('a1\uFE0F\u20E3', '', 5).text).toBe('a1'); // keycap
     expect(fitQuoted('aक्\u200Dष', '', 6).text).toBe('aक्'); // ZWJ índico depois do virama
     expect(fitQuoted('a❤\uFE0F\u200D🔥', '', 6).text).toBe('a❤\uFE0F'); // o FE0F depois do ❤ compõe sozinho
+  });
+
+  it('o substituto solto já medido como \\u{…} não é recuado pelo corte do trecho seguinte', () => {
+    expect(fitQuoted('\uDBFF<<<<', '', 10)).toEqual({ text: '\uDBFF', size: 10, truncated: true }); // '> ' + \u{dbff}
   });
 
   it('teto menor que o prefixo: nada cabe', () => {

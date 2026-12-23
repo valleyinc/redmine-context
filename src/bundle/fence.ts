@@ -711,8 +711,8 @@ function blankFrom(text: string, from: number): boolean {
 function backOffCut(text: string, cut: number, from: number): number {
   let end = cut;
   const high = text.charCodeAt(end - 1);
-  if (high >= 0xd800 && high <= 0xdbff) {
-    end--;
+  if (end > from && high >= 0xd800 && high <= 0xdbff) {
+    end--; // antes de `from`, o substituto solto já é token medido: não recua
   }
   for (;;) {
     const code = text.charCodeAt(end - 1);
@@ -724,7 +724,7 @@ function backOffCut(text: string, cut: number, from: number): number {
   }
 }
 
-/** Token só de espaço para o `trim` (o FEFF): não torna a linha visível para o {@link quoteLines}. */
+/** Token só de espaço para o `trim` (o FEFF é o único que o {@link HIDDEN} casa): não torna a linha visível para o {@link quoteLines}. */
 const BLANK_ONLY = /^[\s\u001C-\u001E\u0085]+$/;
 
 /** Resultado do {@link fitQuoted}. */

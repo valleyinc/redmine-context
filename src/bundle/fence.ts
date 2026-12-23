@@ -697,12 +697,12 @@ const QUOTE_COST = new RegExp(String.raw`(\n|${OTHER_EOL.source})|${HIDDEN.sourc
 /** Primeiro caractere que não some no {@link quoteLines}: nem espaço (`trim`) nem quebra do {@link unifyBreaks}. */
 const NOT_BLANK = /[^\s\u001C-\u001E\u0085]/g;
 
-/** O resto do texto, a partir de `from`, só tem espaço e quebra: nada visível ficou de fora. Varre sem copiar. */
 /** O texto só tem espaço e quebra: o vazio do {@link quoteLines}, que o `trim` do JS não dá (ele mantém NEL e FS/GS/RS). Varre sem copiar. */
 export function isBlank(text: string): boolean {
   return blankFrom(text, 0);
 }
 
+/** O resto do texto, a partir de `from`, só tem espaço e quebra: nada visível ficou de fora. Varre sem copiar. */
 function blankFrom(text: string, from: number): boolean {
   NOT_BLANK.lastIndex = from;
   return !NOT_BLANK.test(text);
@@ -780,7 +780,7 @@ export function fitBlock(text: string, max: number): QuoteFit {
 
 /** Núcleo do {@link fitQuoted} e do {@link fitBlock}: `prefix` em cada linha, ou nenhum (`''`, o bloco sem citação). */
 function fitLines(text: string, prefix: string, limit: number): QuoteFit {
-  const max = limit >= 0 ? limit : 0; // NaN, ausente ou negativo falha fechado; o infinito é sem teto
+  const max = typeof limit === 'number' && limit >= 0 ? Math.floor(limit) : 0; // NaN, ausente, negativo ou não número falha fechado; o infinito é sem teto
   if (text === '') {
     return { text, size: 0, truncated: false };
   }

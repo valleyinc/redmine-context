@@ -467,14 +467,20 @@ describe('fitBlock: teto do bloco sem citação, o da get_attachment_text (#421)
   it('a regra da metade conta só o que aparece: linhas em branco antes da quebra não valem, e o texto visível que cabe não some', () => {
     expect(fitBlock(`${'\n'.repeat(60)}${'x'.repeat(100)}`, 100)).toEqual({ text: `${'\n'.repeat(60)}${'x'.repeat(40)}`, size: 100, truncated: true });
     expect(fitBlock(`a\n${'\n'.repeat(60)}${'x'.repeat(100)}`, 100)).toEqual({ text: `a\n${'\n'.repeat(60)}${'x'.repeat(38)}`, size: 100, truncated: true });
+    expect(fitBlock(`     \n${'x'.repeat(10)}`, 8)).toEqual({ text: '     \nxx', size: 8, truncated: true }); // a 1ª linha, só de espaço, também não vale
+  });
+
+  it('com a quebra escolhida, o tamanho conta as linhas em branco antes dela: o fenceBlock as escreve', () => {
+    expect(fitBlock(`aaaa\n\n\n${'b'.repeat(8)}`, 8)).toEqual({ text: 'aaaa\n\n', size: 6, truncated: true });
   });
 
   it('teto NaN, ausente ou negativo falha fechado: nada cabe; o infinito é sem teto', () => {
-    for (const max of [Number.NaN, undefined as unknown as number, -1]) {
+    for (const max of [Number.NaN, undefined as unknown as number, -1, '10' as unknown as number]) { // string: a soma viraria concatenação
       expect(fitBlock('abc', max)).toEqual({ text: '', size: 0, truncated: true });
       expect(fitQuoted('abc', '', max)).toEqual({ text: '', size: 0, truncated: true });
     }
     expect(fitBlock('abc', Number.POSITIVE_INFINITY)).toEqual({ text: 'abc', size: 3, truncated: false });
+    expect(fitBlock('abc', 1.5)).toEqual({ text: 'a', size: 1, truncated: true }); // fracionário: o piso
   });
 
   it('o invisível conta como o \\u{…} que vai sair, não como 1 caractere', () => {

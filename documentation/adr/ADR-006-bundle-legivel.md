@@ -66,7 +66,12 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    órfão como U+FFFD) e os artefatos ficam no bloco; o texto extraído vem citado por
    `quoteLines(texto, '    ')`, que devolve UMA entrada `[prefixo, texto]`: o prefixo vale para
    cada linha física, e o `fenceSection` o aplica em janelas, sem estrutura por linha (32 MiB
-   de texto extraído em cerca de 1 s). A busca ganha a nota de topo; consulta e resultados vão num bloco
+   de texto extraído em cerca de 1 s). A citação tem teto de 1 Mi caracteres
+   (`EXTRACTED_TEXT_MAX`, #369), medido como ela sai: com o prefixo de cada linha e os glifos do
+   `visibleControls`. O `fitQuoted` corta na última quebra que cabe e lê no máximo o dobro do
+   teto, então o texto enorme não chega à dobra da fence. Sem o teto, 32 MiB de U+33AF hostil
+   chegavam a 1,9 GB de pico. Uma nota do catálogo, fora da citação, aponta o JSON, que leva o
+   texto inteiro. A busca ganha a nota de topo; consulta e resultados vão num bloco
    só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
    a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
    *Teste de propriedade (M7-04, #211):* `tests/bundle/fence-property.test.ts` põe payload hostil

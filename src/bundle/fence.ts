@@ -377,6 +377,106 @@ function codeRanges(text: string, indented: boolean): number[] {
   return ranges;
 }
 
+/** Tag cujo conteúdo o redcloth3 escapa (OFFTAGS), como no `OFFTAG_MATCH`: minúsculas e `\b` depois do nome (`<kbd/>`, `<pre-x>`). */
+const OFFTAG = /<(pre|code|kbd|notextile)\b/g;
+const OFFTAG_CLOSE = { pre: /<\/pre\s*>/g, code: /<\/code\s*>/g, kbd: /<\/kbd\s*>/g, notextile: /<\/notextile\s*>/g } as const; // sem /i, ao contrário do HTML_CODE_CLOSE
+/** `==` do notextile do Textile: no início da linha ou depois de espaço, seguido de algo que não `=`. */
+const NOTEXTILE_OPEN = /(?<=^|\s)==(?=[^=])/gm;
+/** Recuo de 4 colunas numa linha com texto, a partir da posição (sticky): o mesmo do {@link CODE_START}. */
+const INDENTED_TEXT = /(?: {0,3}\t| {4})[ \t]*\S/y;
+
+/**
+ * Trechos de `<pre>`, `<code>`, `<kbd>` e `<notextile>` do Textile, cada um até o próprio fechamento (ou o fim).
+ * A abertura vai até o primeiro `>`, como no redcloth3: um `</kbd>` antes dele é parte dela e não fecha.
+ * Passada à parte, como {@link notextileRanges} e {@link quoteRanges}: no {@link CODE_START}, varrido da
+ * esquerda para a direita, uma forma nova engolia a abertura do código seguinte (`== … ```js … == …`) (#413).
+ */
+function offtagRanges(text: string): number[] {
+  const ranges: number[] = [];
+  OFFTAG.lastIndex = 0;
+  for (let match = OFFTAG.exec(text); match !== null; match = OFFTAG.exec(text)) {
+    const close = OFFTAG_CLOSE[(match[1] ?? '').toLowerCase() as keyof typeof OFFTAG_CLOSE];
+    const openEnd = text.indexOf('>', match.index + match[0].length);
+    close.lastIndex = openEnd + 1;
+    const end = openEnd === -1 || close.exec(text) === null ? text.length : close.lastIndex;
+    ranges.push(match.index, end);
+    OFFTAG.lastIndex = end;
+  }
+  return ranges;
+}
+
+/**
+ * Trechos `==…==` do Textile: até o próximo `==`, mesmo em outra linha, com ao menos um caractere entre os pares.
+ * O `==` que fecha pode abrir o par seguinte: com `=` e quebra no meio, o redcloth3 não casa o primeiro par e o
+ * segundo `==` abre o dele. Os trechos se sobrepõem em 2, e o {@link unionRanges} os funde.
+ */
+function notextileRanges(text: string): number[] {
+  const ranges: number[] = [];
+  const lastPairAt = text.lastIndexOf('=='); // a abertura depois dele não tem par: para, sem varrer o resto
+  NOTEXTILE_OPEN.lastIndex = 0;
+  for (let match = NOTEXTILE_OPEN.exec(text); match !== null && match.index + 3 <= lastPairAt; match = NOTEXTILE_OPEN.exec(text)) {
+    const end = text.indexOf('==', match.index + 3) + 2;
+    ranges.push(match.index, end);
+    NOTEXTILE_OPEN.lastIndex = end - 2;
+  }
+  return ranges;
+}
+
+/**
+ * Fim do prefixo de citação em `at` (início de linha): `>` com até 3 espaços antes e o espaço opcional depois,
+ * repetido; `at` se não houver `>`. Laço, não regex: a repetição empilha um retrocesso por `>` e estoura a
+ * pilha numa linha de 8 MiB. O espaço depois do `>` é dele: `>    x` é parágrafo, `>     x` é código.
+ */
+function quotePrefixEnd(text: string, at: number): number {
+  let end = at;
+  for (;;) {
+    let i = end;
+    while (i - end < 3 && text[i] === ' ') {
+      i++;
+    }
+    if (text[i] !== '>') {
+      return end;
+    }
+    end = text[i + 1] === ' ' ? i + 2 : i + 1;
+  }
+}
+
+/** A linha em `at` tem texto recuado em 4 colunas? */
+function indentedText(text: string, at: number): boolean {
+  INDENTED_TEXT.lastIndex = at;
+  return INDENTED_TEXT.test(text);
+}
+
+/**
+ * Código dentro e logo depois de citação (CommonMark): a linha citada com recuo de 4 colunas depois do `> ` é
+ * código, mesmo continuando um parágrafo citado (lado seguro), e o recuo na linha seguinte à citação abre bloco
+ * indentado. Tab depois do `>` conta como recuo (no CommonMark seriam 2 colunas; lado seguro).
+ */
+function quoteRanges(text: string): number[] {
+  const ranges: number[] = [];
+  let quoted = false; // a linha anterior é de citação
+  for (let at = 0; at < text.length; ) {
+    const lineBreak = text.indexOf('\n', at);
+    const lineEnd = lineBreak === -1 ? text.length : lineBreak;
+    const body = quotePrefixEnd(text, at);
+    let next = lineEnd + 1;
+    if (body > at) {
+      if (indentedText(text, body)) {
+        ranges.push(at, lineEnd);
+      }
+      quoted = true;
+    } else {
+      if (quoted && indentedText(text, at)) {
+        next = indentedEnd(text, at); // início da linha que não continua o bloco
+        ranges.push(at, next);
+      }
+      quoted = false;
+    }
+    at = next;
+  }
+  return ranges;
+}
+
 /** União de duas listas de {@link codeRanges}: um merge, linear. */
 function unionRanges(a: readonly number[], b: readonly number[]): number[] {
   const union: number[] = [];
@@ -419,6 +519,14 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * - N crases fecham na próxima sequência de exatamente N; sem par, são literais;
  * - `@` com início ou não-alfanumérico antes e não-espaço depois, até o `@` da mesma linha com
  *   não-espaço antes e fim ou não-alfanumérico depois (`a@b.com` e `@ana e @bia` não são código).
+ * Somam-se passadas independentes, que só acrescentam trechos e não escondem a abertura de nada (#413):
+ * - `<pre`, `<code`, `<kbd` e `<notextile` do Textile, em minúsculas e com `\b` depois do nome, até o
+ *   fechamento da mesma tag, com a mesma caixa e procurado depois do primeiro `>`: o redcloth3 escapa o
+ *   conteúdo de todas as OFFTAGS;
+ * - `==…==` do Textile: `==` no início da linha ou depois de espaço, seguido de algo que não `=`, até o
+ *   próximo `==`, mesmo em outra linha;
+ * - na citação do CommonMark, a linha com recuo de 4 colunas depois do `> `, e o bloco indentado logo
+ *   depois da citação.
  * `bc.` e `pre.` não entram: o Textile do Redmine (redcloth3) não tem esses blocos e mostra a
  * entidade decodificada. Fence e tag sem fechamento vão até o fim do valor.
  *
@@ -429,7 +537,9 @@ export function decodeEntitiesOutsideCode(raw: string): string {
   const textile = raw.replace(CR_BREAK, '\n');
   const commonMark = textile.replace(LINE_SEPARATOR, '\n');
   const text = unifyBreaks(commonMark); // as quebras que sobram trocam 1 por 1: os índices batem
-  const code = unionRanges(unionRanges(codeRanges(textile, false), codeRanges(commonMark, true)), codeRanges(text, true));
+  const scanned = unionRanges(unionRanges(codeRanges(textile, false), codeRanges(commonMark, true)), codeRanges(text, true));
+  const added = unionRanges(unionRanges(offtagRanges(textile), notextileRanges(textile)), unionRanges(quoteRanges(commonMark), quoteRanges(text)));
+  const code = unionRanges(scanned, added);
   const chunks: string[] = [];
   let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho
   let cursor = 0; // início do trecho fora de código ainda não decodificado

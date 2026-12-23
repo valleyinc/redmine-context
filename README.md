@@ -245,8 +245,9 @@ o bloco — sai como `‹/untrusted-content›` ([ADR-006](https://github.com/va
 - **Entidades HTML** (`&quot;`, `&amp;`, `&lt;`) saem decodificadas, como o Redmine
   mostra. Dentro de código elas ficam **literais**, para um relato de XSS com
   `&lt;script&gt;` não chegar como `<script>`: fence de crases ou tis, span de crases,
-  `<pre>`/`<code>`, `@…@` do Textile e bloco recuado em 4 espaços (ou tab) depois de
-  linha em branco ou título. Na dúvida, não decodifica. `bc.`/`pre.` do Textile decodificam: o
+  `<pre>`/`<code>`/`<kbd>`/`<notextile>`, `@…@` e `==…==` do Textile e bloco recuado em 4
+  espaços (ou tab) depois de linha em branco, título ou citação, inclusive dentro dela
+  (`>     x`). Na dúvida, não decodifica. `bc.`/`pre.` do Textile decodificam: o
   Redmine não tem esses blocos e mostra a entidade decodificada.
 - **Controles e invisíveis** do original ficam visíveis e inertes: `␛` (ESC), `␇` (BEL)
   ou `\u{…}` com o código; `\\u{` com barra dupla é texto do autor.

@@ -42,8 +42,8 @@ const ISSUE: Issue = {
 describe('texto extraído enorme: memória do bundle Markdown (#369, gap #406)', () => {
   it('32 anexos hostis, um deles com 32 MiB: o pico de memória fica abaixo de 512 MiB', () => {
     expect(isMainThread).toBe(true); // processo próprio: o maxRSS mede só este arquivo
-    const huge = `<​\u001B[&lt;${'㎯'.repeat(32 << 20)}`;
-    const mib = `<​\u001B[&lt;${'㎯'.repeat(1 << 20)}`;
+    const huge = `<\u200B\u001B[&lt;${'㎯'.repeat(32 << 20)}`;
+    const mib = `<\u200B\u001B[&lt;${'㎯'.repeat(1 << 20)}`;
     const extractions = new Map<number, ExtractionResult>(ISSUE.attachments.map((att, i) => [att.id, { status: 'done', text: i === 0 ? huge : mib }]));
     const before = process.resourceUsage().maxRSS; // KiB
     const md = buildMarkdownBundle(ISSUE, { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC', extractions });

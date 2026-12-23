@@ -257,9 +257,9 @@ describe('bundle Markdown: teto do texto extraído (#369)', () => {
     return total;
   }
   // Asserções sobre o MD inteiro são booleanas: o diff de um toMatch falho em MiB estoura o heap do worker.
-  const NOTE = /\n {4}- _Texto truncado em (\d+) de (\d+) caracteres; o texto completo está no bundle JSON\._\n/;
-  const ANY_NOTE = /\n {4}- _Texto (?:truncado em \d+|omitido:) /;
-  const OMITTED = /\n {4}- _Texto omitido: (\d+) caracteres, acima do teto do bundle Markdown; o texto completo está no bundle JSON\._\n/;
+  const NOTE = /\n {4}- _Texto truncado em (\d+) de (\d+) caracteres pelo teto do bundle Markdown; o texto completo está no bundle JSON\._\n/;
+  const ANY_NOTE = /\n {4}- _Texto (?:truncado em \d+|omitido \()/;
+  const OMITTED = /\n {4}- _Texto omitido \((\d+) caracteres\): não coube no teto do bundle Markdown; o texto completo está no bundle JSON\._\n/;
 
   it('abaixo do teto: o texto inteiro, sem nota', () => {
     const md = attachmentsMd('linha\n'.repeat(1000));
@@ -304,6 +304,21 @@ describe('bundle Markdown: teto do texto extraído (#369)', () => {
     expect(Number(first?.[1])).toBeGreaterThan((EXTRACTED_TEXT_MAX / 3 / 2) * 0.99); // cada um tem garantido 1/3 do teto; a citação dobra 'linha\n'
   });
 
+  it('um anexo só de linhas em branco não gasta o teto do vizinho', () => {
+    const md = attachmentsMd('\n \n'.repeat(2 << 20), 'linha\n'.repeat(400_000));
+    expect(md.includes('  - Texto extraído (done):\n    - _(sem texto)_\n')).toBe(true);
+    expect(quotedChars(md)).toBeGreaterThan(EXTRACTED_TEXT_MAX * 0.9);
+  });
+
+  it('id de anexo repetido (servidor hostil) não cita o texto de novo: a repetição sai como omitida', () => {
+    const text = 'linha\n'.repeat(400_000);
+    const atts = Array.from({ length: 8 }, (_, i) => attachment({ filename: `dup${i}.pdf` }));
+    const md = buildMarkdownBundle(issueWith(atts), { ...BASE, extractions: extractions([[20, { status: 'done', text }]]) });
+    expect(quotedChars(md)).toBeLessThanOrEqual(EXTRACTED_TEXT_MAX + 1);
+    expect(md.match(/\n {4}- _Texto truncado em /g)?.length).toBe(1);
+    expect(md.match(/\n {4}- _Texto omitido \(/g)?.length).toBe(7);
+  });
+
   it('vários anexos que cabem sozinhos, mas não juntos: a soma respeita o teto', () => {
     const mid = 'linha\n'.repeat(60_000); // cerca de 0,7 do teto cada, citado
     const md = attachmentsMd(mid, mid);
@@ -336,8 +351,8 @@ describe('bundle Markdown: teto do texto extraído (#369)', () => {
   it.each([
     ['32 MiB só de quebras', `${'\n'.repeat(32 << 20)}x`],
     ['32 MiB de linhas curtas', 'x\n'.repeat(16 << 20)],
-    ['32 MiB de ZWSP numa linha', '​'.repeat(32 << 20)],
-    ['32 MiB de U+33AF/U+3316, < e ZWSP', '㎯㌖<​'.repeat(8 << 20)],
+    ['32 MiB de ZWSP numa linha', '\u200B'.repeat(32 << 20)],
+    ['32 MiB de U+33AF/U+3316, < e ZWSP', '㎯㌖<\u200B'.repeat(8 << 20)],
   ])('tamanho máximo da saída: %s', (_name, text) => {
     const start = performance.now();
     const md = attachmentsMd(text);

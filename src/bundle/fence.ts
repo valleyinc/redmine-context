@@ -724,11 +724,14 @@ function backOffCut(text: string, cut: number, from: number): number {
   }
 }
 
+/** Token só de espaço para o `trim` (o FEFF): não torna a linha visível para o {@link quoteLines}. */
+const BLANK_ONLY = /^[\s\u001C-\u001E\u0085]+$/;
+
 /** Resultado do {@link fitQuoted}. */
 export interface QuoteFit {
   /** Prefixo do texto bruto a citar, com as quebras como vieram; o próprio texto, se coube. */
   readonly text: string;
-  /** Teto superior da citação desse prefixo, em unidades UTF-16; 0 se nada sobrar para citar. */
+  /** Teto superior da citação que o {@link quoteLines} faz desse prefixo (sem as linhas em branco do fim), em unidades UTF-16. */
   readonly size: number;
   /** Ficou de fora algo além de espaço e quebra, que o {@link quoteLines} descartaria no fim. */
   readonly truncated: boolean;
@@ -738,10 +741,11 @@ export interface QuoteFit {
  * Corta o texto para a citação caber em `max` caracteres no bloco (#369). Mede o que o
  * {@link fenceSection} escreve com o prefixo do {@link quoteLines}: `${indent}> ` em cada linha
  * (sem o espaço na linha vazia) e o glifo ou `\u{…}` de cada controle ({@link visibleControls}).
- * A neutralização nunca alonga o texto, então a medida é um teto superior.
+ * A neutralização nunca alonga o texto, então a medida é um teto superior. O `size` devolvido
+ * para na última linha visível, porque o {@link quoteLines} descarta as em branco do fim.
  *
- * Onde corta: na última quebra que cabe, se ela guarda ao menos metade do teto; senão no meio da
- * linha, sem partir par substituto, `\u{…}` nem composição ({@link backOffCut}).
+ * Onde corta: na última quebra que cabe, se o que aparece até ela é ao menos metade do teto;
+ * senão no meio da linha, sem partir par substituto, `\u{…}` nem composição ({@link backOffCut}).
  * Quanto lê: no máximo `max + 1` caracteres, porque cada um custa ao menos 1 (o CRLF custa o
  * prefixo, que tem ao menos 2). Depois do corte, só VARRE o resto atrás de um caractere que não
  * seja espaço nem quebra ({@link blankFrom}). Assim o texto enorme nunca chega à dobra da fence.
@@ -758,15 +762,24 @@ export function fitQuoted(text: string, indent: string, max: number): QuoteFit {
   const head = text.slice(0, max + 1);
   let size = prefix.length - 1; // a 1ª linha, ainda vazia: prefixo sem o espaço
   let lineEmpty = true;
+  let lineVisible = false; // a linha tem algo além de espaço: o quoteLines a mantém
+  let shown = 0; // a citação até o fim da última linha visível
   let pos = 0; // fim do trecho já medido
   let lastBreak = -1;
-  let sizeAtBreak = 0; // a citação até a última quebra, sem ela
-  // Estourou: candidato no meio da linha (`cut`, com a citação `cutSize`), ou a última quebra, se guardar metade do teto.
-  const finish = (cut: number, cutSize: number, atBreak: boolean): QuoteFit => {
-    const useBreak = !atBreak && lastBreak !== -1 && 2 * sizeAtBreak >= max;
+  let shownAtBreak = 0;
+  let nextVisible = -1; // próximo não branco do head a partir de pos; a busca só anda para frente
+  const visibleIn = (from: number, to: number): boolean => {
+    if (nextVisible < from) {
+      NOT_BLANK.lastIndex = from;
+      nextVisible = NOT_BLANK.exec(head)?.index ?? head.length;
+    }
+    return nextVisible < to;
+  };
+  // Estourou: candidato no meio da linha (`cut`, com a citação `cutShown`), ou a última quebra, se o que aparece até ela é metade do teto.
+  const finish = (cut: number, cutShown: number, atBreak: boolean): QuoteFit => {
+    const useBreak = !atBreak && lastBreak !== -1 && 2 * shownAtBreak >= max;
     const end = useBreak ? lastBreak : cut;
-    const endSize = useBreak ? sizeAtBreak : cutSize;
-    return { text: text.slice(0, end), size: end === 0 ? 0 : endSize, truncated: !blankFrom(text, end) };
+    return { text: text.slice(0, end), size: useBreak ? shownAtBreak : cutShown, truncated: !blankFrom(text, end) };
   };
   QUOTE_COST.lastIndex = 0;
   for (;;) {
@@ -776,24 +789,35 @@ export function fitQuoted(text: string, indent: string, max: number): QuoteFit {
       const run = at - pos + (lineEmpty ? 1 : 0);
       if (size + run > max) {
         const cut = backOffCut(head, Math.max(pos, pos + max - size - (lineEmpty ? 1 : 0)), pos);
-        return finish(cut, size + (cut > pos ? cut - pos + (lineEmpty ? 1 : 0) : 0), false);
+        const cutSize = size + (cut > pos ? cut - pos + (lineEmpty ? 1 : 0) : 0);
+        return finish(cut, lineVisible || visibleIn(pos, cut) ? cutSize : shown, false);
       }
       size += run;
       lineEmpty = false;
+      lineVisible ||= visibleIn(pos, at);
     }
     if (match === null) {
-      return { text, size, truncated: false };
+      return { text, size: lineVisible ? size : shown, truncated: false };
+    }
+    if (lineVisible) {
+      shown = size;
     }
     const isBreak = match[1] !== undefined;
     const cost = isBreak ? prefix.length : visibleChar(match[0]).length + (lineEmpty ? 1 : 0); // a quebra: \n + prefixo sem o espaço
     if (size + cost > max) {
-      return finish(at, size, isBreak);
-    }
-    if (isBreak) {
-      lastBreak = at;
-      sizeAtBreak = size;
+      return finish(at, shown, isBreak);
     }
     size += cost;
+    if (isBreak) {
+      lastBreak = at;
+      shownAtBreak = shown;
+      lineVisible = false;
+    } else {
+      lineVisible ||= !BLANK_ONLY.test(match[0]);
+      if (lineVisible) {
+        shown = size;
+      }
+    }
     lineEmpty = isBreak;
     pos = at + match[0].length;
   }

@@ -330,39 +330,52 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
     expect(fitQuoted('aaaa\nbbbb\ncccc', '', 15)).toEqual({ text: 'aaaa\nbbbb', size: 13, truncated: true }); // a quebra seguinte já passa
     expect(fitQuoted('aaaa\nbbbb\ncccc', '', 19).text).toBe('aaaa\nbbbb'); // a linha seguinte não cabe inteira
     expect(fitQuoted('aa\r\nbb\r\ncc', '', 12).text).toBe('aa\r\nbb'); // CRLF é uma quebra, e o corte é um prefixo do texto bruto
-    expect(fitQuoted('a\vb c\u0085d', '', 13).text).toBe('a\vb c'); // VT, LS e NEL são quebras, não \u{…}
+    expect(fitQuoted('a\vb\u2028c\u0085d', '', 13).text).toBe('a\vb\u2028c'); // VT, LS e NEL são quebras, não \u{…}
   });
 
   it('a quebra só vale se guardar ao menos metade do teto; senão corta no meio da linha', () => {
     const fit = fitQuoted(`x\n${'y'.repeat(1000)}`, '', 100);
     expect(fit.text).toBe(`x\n${'y'.repeat(94)}`); // '> x' + '\n' + '> ' + 94 y = 100
     expect(quotedSize(fit.text)).toBe(100);
-    expect(fitQuoted('ab\ncd​', '', 10).text).toBe('ab\ncd'); // o invisível não cabe, e a quebra guardaria só 4
+    expect(fitQuoted('ab\ncd\u200B', '', 10).text).toBe('ab\ncd'); // o invisível não cabe, e a quebra guardaria só 4
+  });
+
+  it('o tamanho conta só até a última linha visível: as linhas em branco do fim o quoteLines descarta', () => {
+    expect(fitQuoted('a\n\n  \n', '', 100)).toEqual({ text: 'a\n\n  \n', size: 3, truncated: false });
+    expect(fitQuoted('a  \n\t', '', 100).size).toBe(quotedSize('a  ')); // o espaço no fim da linha visível fica
+    expect(fitQuoted('a\n\uFEFF', '', 100).size).toBe(3); // FEFF é espaço para o trim
+    expect(fitQuoted('\n \n\t', '', 100)).toEqual({ text: '\n \n\t', size: 0, truncated: false });
+    expect(fitQuoted(`a\n${'\n'.repeat(200)}b`, '', 100).size).toBeGreaterThanOrEqual(quotedSize(fitQuoted(`a\n${'\n'.repeat(200)}b`, '', 100).text));
+  });
+
+  it('a regra da metade conta o que aparece: linhas em branco antes da quebra não valem', () => {
+    const text = `x${'\n'.repeat(60)}${'y'.repeat(1000)}`;
+    expect(fitQuoted(text, '', 200).text.length).toBeGreaterThan(61); // cortar na última quebra mostraria só o x
   });
 
   it('quebras e espaços no fim não contam como texto cortado: o quoteLines os descarta', () => {
     expect(fitQuoted('aaaa\n', '', 6)).toEqual({ text: 'aaaa', size: 6, truncated: false });
-    expect(fitQuoted('aaaa\n \n\t\r\n\u0085  ', '', 6).truncated).toBe(false);
+    expect(fitQuoted('aaaa\n \n\t\r\n\u0085\u2028 ', '', 6).truncated).toBe(false);
     expect(fitQuoted('aaaa\n b', '', 6).truncated).toBe(true);
     expect(fitQuoted('\n'.repeat(5000), '', 100)).toMatchObject({ truncated: false });
   });
 
   it('o invisível conta como o \\u{…} que vai sair, não como 1 caractere', () => {
-    expect(fitQuoted('a​\nb', '', 12)).toEqual({ text: 'a​', size: 11, truncated: true }); // '> a' + \u{200b}; a quebra e o b passam de 12
+    expect(fitQuoted('a\u200B\nb', '', 12)).toEqual({ text: 'a\u200B', size: 11, truncated: true }); // '> a' + \u{200b}; a quebra e o b passam de 12
     expect(fitQuoted('\\u{41}x', '', 9).text).toBe('\\u{41}'); // a barra do autor antes de u{ sai dobrada
   });
 
   it('linha maior que o teto: corta no meio dela, sem partir par substituto nem \\u{…}', () => {
     expect(fitQuoted('abcdefghij', '', 6).text).toBe('abcd');
     expect(fitQuoted('😀😀😀', '', 5).text).toBe('😀');
-    expect(fitQuoted('ab​cd', '', 7).text).toBe('ab');
+    expect(fitQuoted('ab\u200Bcd', '', 7).text).toBe('ab');
   });
 
   it('o corte no meio da linha não deixa no fim o ZWJ, FE0E ou FE0F que compunha com o caractere seguinte', () => {
-    expect(fitQuoted('a👩‍💻', '', 6).text).toBe('a👩'); // ZWJ de emoji
-    expect(fitQuoted('a1️⃣', '', 5).text).toBe('a1'); // keycap
-    expect(fitQuoted('aक्‍ष', '', 6).text).toBe('aक्'); // ZWJ índico depois do virama
-    expect(fitQuoted('a❤️‍🔥', '', 6).text).toBe('a❤️'); // o FE0F depois do ❤ compõe sozinho
+    expect(fitQuoted('a👩\u200D💻', '', 6).text).toBe('a👩'); // ZWJ de emoji
+    expect(fitQuoted('a1\uFE0F\u20E3', '', 5).text).toBe('a1'); // keycap
+    expect(fitQuoted('aक्\u200Dष', '', 6).text).toBe('aक्'); // ZWJ índico depois do virama
+    expect(fitQuoted('a❤\uFE0F\u200D🔥', '', 6).text).toBe('a❤\uFE0F'); // o FE0F depois do ❤ compõe sozinho
   });
 
   it('teto menor que o prefixo: nada cabe', () => {
@@ -375,17 +388,17 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
     ['linhas curtas', 'x\n'.repeat(5000)],
     ['CRLF', 'a\r\n'.repeat(3000)],
     ['CR solto', 'a\r'.repeat(3000)],
-    ['ZWSP numa linha', '​'.repeat(5000)],
-    ['U+33AF/U+3316, < e ZWSP', '㎯㌖<​'.repeat(2000)],
+    ['ZWSP numa linha', '\u200B'.repeat(5000)],
+    ['U+33AF/U+3316, < e ZWSP', '㎯㌖<\u200B'.repeat(2000)],
     ['ESC e sequência', '\u001B[8m'.repeat(2000)],
     ['barras antes de u{', '\\\\u{'.repeat(2000)],
     ['emoji', '😀'.repeat(3000)],
-    ['emoji com ZWJ', '👩‍💻'.repeat(1000)],
-    ['keycap', '1️⃣'.repeat(1000)],
-    ['ZWJ índico', 'क्‍ष'.repeat(1000)],
+    ['emoji com ZWJ', '👩\u200D💻'.repeat(1000)],
+    ['keycap', '1\uFE0F\u20E3'.repeat(1000)],
+    ['ZWJ índico', 'क्\u200Dष'.repeat(1000)],
     ['substituto solto', '\uD800a\uDC00'.repeat(1000)],
     ['tag da fence partida', 'a <\n/untrusted-content> b\n'.repeat(500)],
-    ['VT, FF, NEL, LS e PS', 'a\v\f\u0085  '.repeat(1000)],
+    ['VT, FF, NEL, LS e PS', 'a\v\f\u0085\u2028\u2029'.repeat(1000)],
   ])('%s: a citação nunca passa do teto nem do tamanho medido, aproveita o teto, e o corte é um prefixo', (_name, text) => {
     for (const max of [1, 7, 100, 4096]) {
       for (const indent of ['', '    ']) {
@@ -402,7 +415,7 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
   });
 
   it('toda borda do trecho lido: CRLF, par substituto e ZWJ partidos no fim', () => {
-    for (const text of ['a\r\n'.repeat(200), '\r\n'.repeat(200), '😀a'.repeat(200), '👩‍💻\r\n'.repeat(100)]) {
+    for (const text of ['a\r\n'.repeat(200), '\r\n'.repeat(200), '😀a'.repeat(200), '👩\u200D💻\r\n'.repeat(100)]) {
       for (let max = 0; max <= 80; max++) {
         const fit = fitQuoted(text, '', max);
         expect(quotedSize(fit.text)).toBeLessThanOrEqual(max);
@@ -413,9 +426,10 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
 
   it('linear no teto, não no texto: 32 MiB numa linha, em linhas curtas e só de quebras', () => {
     const start = performance.now();
-    expect(fitQuoted('​'.repeat(32 << 20), '    ', 1 << 20).text.length).toBeLessThanOrEqual(1 << 20);
+    expect(fitQuoted('\u200B'.repeat(32 << 20), '    ', 1 << 20).text.length).toBeLessThanOrEqual(1 << 20);
     expect(fitQuoted('x\n'.repeat(16 << 20), '    ', 1 << 20).text.length).toBeLessThanOrEqual(1 << 20);
     expect(fitQuoted('\n'.repeat(32 << 20), '    ', 1 << 20).truncated).toBe(false); // o resto em branco é varrido, sem cópia
+    expect(fitQuoted(`${' \n'.repeat(16 << 20)}x`, '    ', 1 << 20)).toMatchObject({ size: 0, truncated: true }); // linhas só de espaço: a busca do visível não volta atrás
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
   });
 });

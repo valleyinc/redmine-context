@@ -504,6 +504,9 @@ function renderAttachments(issue: Issue, baseUrl: string, extractions: Extractio
     for (const line of renderAttachment(att, baseUrl, extractions, fits)) {
       lines.push(line);
     }
+    // Id repetido (servidor hostil): o texto sai uma vez só, senão cada repetição citaria de novo e furaria o teto.
+    const fit = fits.get(att.id);
+    if (fit !== undefined) fits.set(att.id, { text: '', size: 0, truncated: fit.truncated || fit.size > 0 });
   }
   return `${title}\n\n${fenceSection(lines)}`;
 }

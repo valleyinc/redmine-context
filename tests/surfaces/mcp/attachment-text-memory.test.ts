@@ -14,7 +14,6 @@ import { isMainThread } from 'node:worker_threads';
 
 import { describe, expect, it } from 'vitest';
 
-import { EXTRACTED_TEXT_MAX } from '../../../src/bundle/markdown.js';
 import * as core from '../../../src/index.js';
 import { createGetAttachmentTextHandler, type McpServerDeps } from '../../../src/surfaces/mcp/server.js';
 
@@ -37,6 +36,6 @@ describe('get_attachment_text: memória com o texto extraído enorme (#421)', ()
     const peak = (process.resourceUsage().maxRSS - before) * 1024;
     expect(peak).toBeLessThan(512 * 1024 * 1024);
     const [first] = result.content;
-    expect(first?.type === 'text' ? first.text.length : 0).toBeLessThan(EXTRACTED_TEXT_MAX + 64 * 1024);
+    expect(first?.type === 'text' ? first.text.length : 0).toBeLessThan(core.EXTRACTED_TEXT_MAX + 64 * 1024);
   }, 60_000);
 });

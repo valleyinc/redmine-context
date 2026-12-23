@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, fitBlock, fitQuoted, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
+import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, fitBlock, fitQuoted, flatten, isBlank, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fold } from '../../src/bundle/fence-fold.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, EOL_ENTITIES, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
@@ -464,6 +464,19 @@ describe('fitBlock: teto do bloco sem citação, o da get_attachment_text (#421)
     expect(fitBlock(`a\n${'b'.repeat(50)}`, 20)).toEqual({ text: `a\n${'b'.repeat(18)}`, size: 20, truncated: true });
   });
 
+  it('a regra da metade conta só o que aparece: linhas em branco antes da quebra não valem, e o texto visível que cabe não some', () => {
+    expect(fitBlock(`${'\n'.repeat(60)}${'x'.repeat(100)}`, 100)).toEqual({ text: `${'\n'.repeat(60)}${'x'.repeat(40)}`, size: 100, truncated: true });
+    expect(fitBlock(`a\n${'\n'.repeat(60)}${'x'.repeat(100)}`, 100)).toEqual({ text: `a\n${'\n'.repeat(60)}${'x'.repeat(38)}`, size: 100, truncated: true });
+  });
+
+  it('teto NaN, ausente ou negativo falha fechado: nada cabe; o infinito é sem teto', () => {
+    for (const max of [Number.NaN, undefined as unknown as number, -1]) {
+      expect(fitBlock('abc', max)).toEqual({ text: '', size: 0, truncated: true });
+      expect(fitQuoted('abc', '', max)).toEqual({ text: '', size: 0, truncated: true });
+    }
+    expect(fitBlock('abc', Number.POSITIVE_INFINITY)).toEqual({ text: 'abc', size: 3, truncated: false });
+  });
+
   it('o invisível conta como o \\u{…} que vai sair, não como 1 caractere', () => {
     expect(fitBlock('\u200B', 8)).toEqual({ text: '\u200B', size: 8, truncated: false });
     expect(fitBlock('\u200B', 7)).toEqual({ text: '', size: 0, truncated: true });
@@ -498,6 +511,17 @@ describe('fitBlock: teto do bloco sem citação, o da get_attachment_text (#421)
     expect(fitBlock('\r\n'.repeat(16 << 20), 1 << 20).text.length).toBe(2 << 20); // 1 Mi CRLF custam 1 Mi
     expect(fitBlock('\n'.repeat(32 << 20), 1 << 20).truncated).toBe(false); // o resto em branco é varrido, sem cópia
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+  });
+});
+
+describe('isBlank: o critério de vazio do quoteLines e da get_attachment_text (#421)', () => {
+  it('só espaço e quebra, incluindo NEL e FS/GS/RS, que o trim do JS mantém', () => {
+    for (const text of ['', ' \t\n', '\u0085', '\u001C\u001D\u001E', '\uFEFF', '\u3000']) {
+      expect(isBlank(text)).toBe(true);
+    }
+    for (const text of ['x', '\u200B', ' \u001B ']) {
+      expect(isBlank(text)).toBe(false);
+    }
   });
 });
 

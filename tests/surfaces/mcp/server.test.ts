@@ -34,9 +34,10 @@ import {
   defaultMcpDeps,
   type McpServerDeps,
 } from '../../../src/surfaces/mcp/server.js';
-import { EXTRACTED_TEXT_MAX } from '../../../src/bundle/markdown.js';
 import { countFenceTags } from '../../fixtures/fence-escape-matrix.js';
 import { HOSTILE_FILENAME, HOSTILE_REASON as HOSTILE } from '../../fixtures/hostile-server-text.js';
+
+const { EXTRACTED_TEXT_MAX } = core;
 
 /** Stream de bundle bem-sucedido: um progresso + o resultado. */
 function bundleStream(content: string, format: 'md' | 'json' = 'md'): AsyncIterable<CoreEvent<IssueBundleResult>> {
@@ -496,6 +497,34 @@ describe('MCP: get_attachment_text handler', () => {
 
     expect(out.length).toBeLessThan(400);
     expect(out).toMatch(new RegExp(`^Texto omitido \\(${2 * EXTRACTED_TEXT_MAX + 1} caracteres\\): não coube no teto da get_attachment_text; .*get_issue_context com format: 'json' e extract_attachments: true\\.$`));
+  });
+
+  it('linhas em branco antes do texto (#421): a regra da metade conta o que aparece, e o texto visível que cabe sai', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    const blank = (EXTRACTED_TEXT_MAX / 8) * 5; // mais que metade do teto, só de quebras
+    vi.mocked(core.fetchAttachmentText).mockResolvedValue(attachmentResult({ status: 'done', text: `${'\n'.repeat(blank)}${'x'.repeat(EXTRACTED_TEXT_MAX)}` }));
+
+    const out = textOf(await createGetAttachmentTextHandler(makeDeps())({ issue_id: 42, attachment_id: 77 }));
+
+    const fence = `<untrusted-content>\n${'\n'.repeat(blank)}${'x'.repeat(EXTRACTED_TEXT_MAX - blank)}\n</untrusted-content>`;
+    expect(out.length).toBeLessThan(fence.length + 400);
+    expect(out.startsWith(fence)).toBe(true);
+    expect(out.slice(fence.length)).toMatch(new RegExp(`^\\n\\nTexto truncado em ${EXTRACTED_TEXT_MAX} de ${blank + EXTRACTED_TEXT_MAX} caracteres`));
+  });
+
+  it('NEL e FS/GS/RS contam como espaço (#421): só eles no teto saem como omitido, e só eles no texto, como sem texto', async () => {
+    vi.mocked(core.resolveApiKey).mockResolvedValue('key');
+    const handler = createGetAttachmentTextHandler(makeDeps());
+
+    vi.mocked(core.fetchAttachmentText).mockResolvedValueOnce(attachmentResult({ status: 'done', text: `${'\u0085\u001E'.repeat(EXTRACTED_TEXT_MAX)}x` }));
+    const omitted = textOf(await handler({ issue_id: 42, attachment_id: 77 }));
+    expect(omitted.length).toBeLessThan(400);
+    expect(omitted).toMatch(new RegExp(`^Texto omitido \\(${2 * EXTRACTED_TEXT_MAX + 1} caracteres\\)`));
+
+    vi.mocked(core.fetchAttachmentText).mockResolvedValueOnce(attachmentResult({ status: 'done', text: '\u0085\u001C\u001D\u001E' }));
+    const empty = textOf(await handler({ issue_id: 42, attachment_id: 77 }));
+    expect(empty).not.toContain('<untrusted-content>');
+    expect(empty).toContain('sem texto disponível');
   });
 
   it('tamanho máximo da resposta (#421): 32 MiB hostis (o caso da #406) saem no teto, com a fence íntegra', async () => {

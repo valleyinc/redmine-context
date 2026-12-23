@@ -438,7 +438,8 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['crase no info string: span, não fence (CommonMark)', '```js``` &amp;\n&quot;', '```js``` &\n"'],
     ['span de 3 crases no início da linha, com 3 de recuo', '   ``` &lt; ``` &amp;\n&quot;', '   ``` &lt; ``` &\n"'], // o span começa nas crases, não no recuo
     ['<pre>', 'a &quot;<pre>&lt;script&gt;\n&amp;</pre>&quot; b', 'a "<pre>&lt;script&gt;\n&amp;</pre>" b'],
-    ['<PRE> com atributo e fechamento com espaço', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&'],
+    ['<PRE> com atributo: o </PRE> maiúsculo não fecha, vai até o fim (lado seguro, #413)', '<PRE class="x">&lt;</PRE >&amp;', '<PRE class="x">&lt;</PRE >&amp;'],
+    ['<pre> com atributo e fechamento com espaço', '<pre class="x">&lt;</pre >&amp;', '<pre class="x">&lt;</pre >&'],
     ['<code>', '<code>&lt;b&gt;</code> &amp; <code >&quot;</code>', '<code>&lt;b&gt;</code> & <code >&quot;</code>'],
     ['<code> só fecha em </code>', '<code>&lt;</pre>&amp;</code>&quot;', '<code>&lt;</pre>&amp;</code>"'],
     ['span de crase', 'a `&lt;script&gt;` &quot;c&quot;', 'a `&lt;script&gt;` "c"'],
@@ -623,7 +624,8 @@ describe('decodeEntitiesOutsideCode: <kbd>, <notextile> e ==…== do Textile (#4
     ['<kbd>', '<kbd>&lt;x&gt;</kbd> &amp;', '<kbd>&lt;x&gt;</kbd> &'],
     ['<notextile>', '<notextile>&lt;x&gt;</notextile> &amp;', '<notextile>&lt;x&gt;</notextile> &'],
     ['<notextile> em várias linhas', '<notextile>\nlinha &lt;a&gt;\n</notextile>\n&amp;', '<notextile>\nlinha &lt;a&gt;\n</notextile>\n&'],
-    ['<KBD> com atributo e fechamento com espaço', '<KBD class="k">&lt;</KBD >&amp;', '<KBD class="k">&lt;</KBD >&'],
+    ['<kbd> com atributo e fechamento com espaço', '<kbd class="k">&lt;</kbd >&amp;', '<kbd class="k">&lt;</kbd >&'],
+    ['<KBD> maiúsculo: o </KBD> não fecha, vai até o fim (lado seguro; no Redmine nem é OFFTAG)', '<KBD class="k">&lt;</KBD >&amp;', '<KBD class="k">&lt;</KBD >&amp;'],
     ['dois níveis dentro de <kbd>', '<kbd>&amp;lt;</kbd>', '<kbd>&amp;lt;</kbd>'],
     ['==…== no início da linha', '==&lt;x&gt;== &amp;', '==&lt;x&gt;== &'],
     ['==…== depois de espaço', 'a ==&lt;x&gt;== &amp;', 'a ==&lt;x&gt;== &'],
@@ -686,6 +688,13 @@ describe('decodeEntitiesOutsideCode: as formas da #413 não escondem a abertura 
     ['<code> aberto dentro do <kbd>', '<kbd><code></kbd>&#62;'],
     ['citação com tab e @…@ que atravessa', '>\t@<pre\n>@&#60;'],
     ['citação com tab e <code> aberto', '>\t@<code\na@&lt;'],
+    // Recheck fft-security: no redcloth3 a abertura vai até o 1º `>` e o fechamento diferencia caixa.
+    ['abertura de <kbd> que engole o </kbd>', '<kbd&#x003c;</kbd> &lt;y&gt;'],
+    ['abertura de <kbd> com @ que engole o </kbd>', '<kbd @</kbd>1. &lt;y&gt;'],
+    ['abertura de <code> com entidade que engole o </code>', '<code&amp;</code> &lt;y&gt;'],
+    ['</KBD> não fecha <kbd>', '<kbd>&lt;</KBD> &lt;y&gt;'],
+    ['</PRE> não fecha <pre>', '<pre>&lt;</PRE> &lt;y&gt;'],
+    ['<kbd sem > até o fim', '<kbd &lt;y&gt;'],
   ])('%s: fica literal', (_name, raw) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
   });

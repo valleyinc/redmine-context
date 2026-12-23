@@ -37,7 +37,7 @@ import type {
 } from '../contract.js';
 import { dateFormats, formatDateTime, formatPureDate, type DateFormats } from '../i18n/dates.js';
 import { t } from '../i18n/index.js';
-import { decodeEntitiesOutsideCode, fenceSection, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine } from './fence.js';
+import { decodeEntitiesOutsideCode, fenceSection, fitQuoted, flatten, neutralizeFence, oneLine, quoteLines, redmineLine, unifyBreaks, visibleControls, type BlockLine } from './fence.js';
 import { journalDetailLabel, journalDetailValue, type DetailLookups } from './journal-detail.js';
 import { byId, compareJournals, type ExtractionMap } from './json.js';
 
@@ -67,6 +67,13 @@ const PURE_DATE_ATTRS = new Set(['start_date', 'due_date']);
 
 /** Placeholder de valor ausente numa alteração de journal. */
 const ABSENT_VALUE = '∅';
+
+/**
+ * Teto da citação do texto extraído no MD (#369), medido como ela sai: com o `    > ` de cada linha
+ * e os glifos do `visibleControls`. Sem teto, 32 MiB de quebras viravam 192 MiB de MD e 32 MiB de
+ * U+33AF hostil passavam de 1,9 GB de pico na dobra da fence. O JSON leva o texto inteiro.
+ */
+export const EXTRACTED_TEXT_MAX = 1 << 20; // 1 Mi unidades UTF-16
 
 /**
  * Isola conteúdo não confiável num bloco `<untrusted-content>` de várias linhas.
@@ -374,6 +381,8 @@ function renderArtifacts(artifacts: ExtractionResult['artifacts']): string[] {
  * mantém as quebras, mas cada linha sai citada por `quoteLines` (o `    > ` entra
  * depois da neutralização): sem isso, um texto de vários anexos forjaria a linha
  * `- **Anexo #…**` do vizinho, e uma tag aberta comeria o `>` da linha seguinte.
+ * Acima do {@link EXTRACTED_TEXT_MAX}, o texto para numa quebra de linha e a nota do catálogo
+ * sai fora da citação, apontando o JSON (#369).
  * Sem texto (skip/falha/unsupported), mostra `status` + `reason`/`hint` — assim o
  * bundle continua saindo e, no caso de tesseract ausente, DIZ como instalar.
  * Artefatos derivados (keyframe, M4-08) são REFERENCIADOS ao final, sem embutir.
@@ -387,8 +396,12 @@ function renderExtraction(result: ExtractionResult): BlockLine[] {
   const reason = result.metadata?.['reason'];
   const hint = result.metadata?.['hint'];
   if (typeof result.text === 'string' && result.text.trim() !== '') {
-    for (const line of quoteLines(result.text, '    ')) {
+    const shown = fitQuoted(result.text, '    > ', EXTRACTED_TEXT_MAX); // o prefixo do quoteLines com recuo '    '
+    for (const line of quoteLines(shown, '    ')) {
       lines.push(line);
+    }
+    if (shown !== result.text) {
+      lines.push(`    - _${t('attachment.truncated', { shown: shown.length, total: result.text.length })}_`);
     }
   } else {
     if (typeof reason === 'string') lines.push(`    - ${t('attachment.reason')}: ${flatten(reason)}`);

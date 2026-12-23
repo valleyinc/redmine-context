@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { buildJsonBundle, buildMarkdownBundle } from '../../src/bundle/index.js';
+import { EXTRACTED_TEXT_MAX } from '../../src/bundle/markdown.js';
 import type { Attachment, ExtractionResult, Issue } from '../../src/contract.js';
 
 const BASE = { baseUrl: 'https://redmine.example', toolVersion: '0.1.0', timeZone: 'UTC' } as const;
@@ -235,5 +236,51 @@ describe('bundle Markdown: extraction', () => {
     // A transcrição foi pulada (motivo), mas o keyframe segue referenciado.
     expect(md).toContain('video-sem-audio');
     expect(md).toContain(`- keyframe: ${keyPath}`);
+  });
+});
+
+describe('bundle Markdown: teto do texto extraído (#369)', () => {
+  /** Seção de anexos do MD com o texto extraído do anexo 20. */
+  function attachmentsMd(text: string): string {
+    const md = buildMarkdownBundle(issueWith([attachment()]), { ...BASE, extractions: extractions([[20, { status: 'done', text }]]) });
+    return md.slice(md.indexOf('## Anexos'), md.indexOf('\n---'));
+  }
+  // Asserções sobre o MD inteiro são booleanas: o diff de um toMatch falho em MiB estoura o heap do worker.
+  const NOTE = /\n {4}- _Texto truncado em (\d+) de (\d+) caracteres; o texto completo está no bundle JSON\._\n/;
+
+  it('abaixo do teto: o texto inteiro, sem nota', () => {
+    const md = attachmentsMd('linha\n'.repeat(1000));
+    expect(NOTE.test(md)).toBe(false);
+    expect(md.includes('    > linha\n</untrusted-content>')).toBe(true);
+  });
+
+  it('acima do teto: corta numa quebra de linha e a nota do catálogo sai fora da citação', () => {
+    const text = 'linha\n'.repeat(300_000);
+    const md = attachmentsMd(text);
+    const note = NOTE.exec(md);
+    expect(note).not.toBeNull();
+    expect(Number(note?.[2])).toBe(text.length);
+    expect(Number(note?.[1]) % 'linha\n'.length).toBe('linha'.length); // termina numa linha inteira
+    expect(/\n {4}> linha$/.test(md.slice(0, note?.index ?? 0))).toBe(true); // a última linha citada é inteira e a nota vem logo depois
+  });
+
+  // Limite folgado de propósito: o runner de macOS com cobertura é lento; sem teto, estes MD passavam de 100 MiB.
+  it.each([
+    ['32 MiB só de quebras', `${'\n'.repeat(32 << 20)}x`],
+    ['32 MiB de linhas curtas', 'x\n'.repeat(16 << 20)],
+    ['32 MiB de ZWSP numa linha', '\u200B'.repeat(32 << 20)],
+    ['32 MiB de U+33AF/U+3316, < e ZWSP', '㎯㌖<\u200B'.repeat(8 << 20)],
+  ])('tamanho máximo da saída: %s', (_name, text) => {
+    const start = performance.now();
+    const md = attachmentsMd(text);
+    expect(performance.now() - start).toBeLessThan(15_000);
+    expect(md.length).toBeLessThan(EXTRACTED_TEXT_MAX + 2048); // o resto da seção é o anexo e a nota
+    expect(NOTE.test(md)).toBe(true);
+  }, 30_000);
+
+  it('o JSON continua com o texto inteiro', () => {
+    const text = 'linha\n'.repeat(400_000);
+    const { canonical } = buildJsonBundle(issueWith([attachment()]), { ...BASE, extractions: extractions([[20, { status: 'done', text }]]) });
+    expect(canonical.includes(JSON.stringify(text))).toBe(true);
   });
 });

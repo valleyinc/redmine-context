@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
+import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, fitQuoted, flatten, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fold } from '../../src/bundle/fence-fold.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, EOL_ENTITIES, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
@@ -304,6 +304,63 @@ describe('quoteLines: texto externo citado linha a linha', () => {
 
   it.each(EOLS)('todo fim de linha (%j) vira \\n', (eol) => {
     expect(quoteLines(`a${eol}${eol}- Status: X`)).toEqual([['> ', 'a\n\n- Status: X']]);
+  });
+});
+
+describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
+  /** Caracteres da citação dentro do bloco: prefixo em cada linha, glifos e \u{…} do visibleControls. */
+  function quotedSize(text: string, indent = ''): number {
+    const block = fenceSection(quoteLines(text, indent));
+    return Math.max(0, block.length - '<untrusted-content>\n'.length - '\n</untrusted-content>'.length);
+  }
+
+  it('cabe: devolve o próprio texto, sem unificar as quebras', () => {
+    expect(fitQuoted('a\nb', '> ', 100)).toBe('a\nb');
+    expect(fitQuoted('a\r\nb', '> ', 100)).toBe('a\r\nb');
+    expect(fitQuoted('aaaa\nbbbb\ncccc', '> ', 20)).toBe('aaaa\nbbbb\ncccc'); // exatamente no teto
+  });
+
+  it('corta na última quebra de linha que cabe', () => {
+    expect(fitQuoted('aaaa\nbbbb\ncccc', '> ', 15)).toBe('aaaa\nbbbb'); // a quebra seguinte já passa
+    expect(fitQuoted('aaaa\nbbbb\ncccc', '> ', 19)).toBe('aaaa\nbbbb'); // a linha seguinte não cabe inteira
+    expect(fitQuoted('aa\r\nbb\r\ncc', '', 5)).toBe('aa\nbb'); // CRLF é uma quebra
+  });
+
+  it('o invisível conta como o \\u{…} que vai sair, não como 1 caractere', () => {
+    expect(fitQuoted('a\u200B\nb', '', 10)).toBe('a\u200B'); // a + \u{200b} = 9; a quebra e o b passam de 10
+    expect(fitQuoted('\\u{41}x', '', 7)).toBe('\\u{41}'); // a barra do autor antes de u{ sai dobrada
+    expect(fitQuoted('ab\ncd\u200B', '', 6)).toBe('ab'); // o invisível não cabe na 2ª linha: corta na quebra
+  });
+
+  it('linha maior que o teto: corta no meio dela, sem partir par substituto nem \\u{…}', () => {
+    expect(fitQuoted('abcdefghij', '> ', 6)).toBe('abcd');
+    expect(fitQuoted('😀😀😀', '', 3)).toBe('😀');
+    expect(fitQuoted('ab\u200Bcd', '', 5)).toBe('ab');
+  });
+
+  it.each([
+    ['só quebras', '\n'.repeat(5000)],
+    ['linhas curtas', 'x\n'.repeat(5000)],
+    ['CRLF', 'a\r\n'.repeat(3000)],
+    ['ZWSP numa linha', '\u200B'.repeat(5000)],
+    ['U+33AF/U+3316, < e ZWSP', '㎯㌖<\u200B'.repeat(2000)],
+    ['ESC e sequência', '\u001B[8m'.repeat(2000)],
+    ['barras antes de u{', '\\\\u{'.repeat(2000)],
+    ['emoji', '😀'.repeat(3000)],
+    ['tag da fence partida', 'a <\n/untrusted-content> b\n'.repeat(500)],
+  ])('%s: a citação nunca passa do teto', (_name, text) => {
+    for (const max of [1, 7, 100, 4096]) {
+      for (const indent of ['', '    ']) {
+        expect(quotedSize(fitQuoted(text, `${indent}> `, max), indent)).toBeLessThanOrEqual(max);
+      }
+    }
+  });
+
+  it('linear no teto, não no texto: 32 MiB numa linha e em linhas curtas', () => {
+    const start = performance.now();
+    expect(fitQuoted('\u200B'.repeat(32 << 20), '    > ', 1 << 20).length).toBeLessThanOrEqual(1 << 20);
+    expect(fitQuoted('x\n'.repeat(16 << 20), '    > ', 1 << 20).length).toBeLessThanOrEqual(1 << 20);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
   });
 });
 

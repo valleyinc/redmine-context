@@ -609,6 +609,9 @@ function visibleChar(match: string): string {
   return CONTROL_PICTURES[match] ?? `\\u{${(match.codePointAt(0) ?? 0).toString(16)}}`;
 }
 
+/** O que custa diferente de 1 caractere na citação: a quebra (ganha o prefixo) e o que o {@link visibleControls} troca. */
+const QUOTE_COST = new RegExp(String.raw`\n|${HIDDEN.source}`, 'gu');
+
 /**
  * Mostra o controle e o formato crus como texto visível e inerte (ADR-006, decisão 2; #372).
  * Roda DEPOIS da neutralização: o glifo não forma tag, e a troca da fence continua sendo a do
@@ -642,7 +645,9 @@ export function oneLine(text: string): string {
  * Linha de bloco: texto externo puro, ou `[prefixo nosso, texto externo]`.
  *
  * O prefixo entra DEPOIS da neutralização e vale para CADA linha física (`\n`) do texto;
- * linha vazia recebe o prefixo sem o espaço do fim (`'    > '` vira `'    >'`).
+ * linha vazia recebe o prefixo sem o espaço do fim (`'    > '` vira `'    >'`). O texto pode
+ * ter qualquer fim de linha: o {@link fenceSection} unifica todos em `\n` antes de contar as
+ * linhas ({@link unifyBreaks}, #372), então um CR solto não desalinha o prefixo.
  */
 export type BlockLine = string | readonly [prefix: string, text: string];
 
@@ -683,6 +688,53 @@ export function quoteLines(text: string, indent = ''): BlockLine[] {
     end = Math.max(start - 1, 0); // descarta a linha em branco e a quebra antes dela
   }
   return end === 0 ? [] : [[`${indent}> `, body.slice(0, end)]];
+}
+
+/**
+ * Corta o texto para a citação caber em `max` caracteres no bloco (#369). Mede o que o
+ * {@link fenceSection} escreve: o prefixo em cada linha e o glifo ou `\u{…}` de cada controle
+ * ({@link visibleControls}); a neutralização nunca alonga o texto. Corta na última quebra que
+ * cabe; sem quebra antes do teto, no meio da linha, sem partir par substituto nem `\u{…}`.
+ * Lê no máximo `2 * max + 2` caracteres: depois de unificar as quebras (CRLF vira 1), cada um
+ * custa ao menos 1, então nada além disso cabe. Assim o texto enorme nunca chega à dobra da fence.
+ *
+ * @param text - Texto bruto derivado do Redmine, com qualquer fim de linha.
+ * @param prefix - Prefixo de cada linha, o mesmo do {@link quoteLines} (ex.: `'    > '`).
+ * @param max - Teto da citação, em unidades UTF-16.
+ * @returns O próprio `text`, se couber; senão o começo dele, com as quebras unificadas.
+ */
+export function fitQuoted(text: string, prefix: string, max: number): string {
+  const head = unifyBreaks(text.slice(0, 2 * max + 2));
+  let size = prefix.length;
+  let pos = 0; // fim do trecho já medido
+  let lastBreak = -1;
+  QUOTE_COST.lastIndex = 0;
+  for (let match = QUOTE_COST.exec(head); ; match = QUOTE_COST.exec(head)) {
+    const at = match === null ? head.length : match.index;
+    if (size + at - pos > max) {
+      if (lastBreak !== -1) {
+        return head.slice(0, lastBreak);
+      }
+      let cut = Math.max(0, pos + max - size);
+      const code = head.charCodeAt(cut - 1);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        cut--; // não parte o par substituto
+      }
+      return head.slice(0, cut);
+    }
+    if (match === null) {
+      return text;
+    }
+    const isBreak = match[0] === '\n';
+    size += at - pos + (isBreak ? 1 + prefix.length : visibleChar(match[0]).length);
+    if (size > max) {
+      return head.slice(0, isBreak || lastBreak === -1 ? at : lastBreak);
+    }
+    if (isBreak) {
+      lastBreak = at;
+    }
+    pos = at + match[0].length;
+  }
 }
 
 /** Tamanho da janela do {@link pushPrefixed}: o `replace` guarda uma parte por quebra, e a janela limita isso. */

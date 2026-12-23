@@ -51,6 +51,7 @@ export const ptBR = {
   'attachment.extractedText': 'Texto extraído', // Texto extraído (ok):
   'attachment.reason': 'Motivo', // por que a extração não deu texto
   'attachment.artifacts': 'Artefatos', // keyframe de vídeo e afins
+  'attachment.truncated': 'Texto truncado em {shown} de {total} caracteres; o texto completo está no bundle JSON.', // passou do teto do MD (#369)
   'empty.none': '(nenhum)',
   'empty.relations': '(nenhuma)', // uma chave por seção: o tradutor pode precisar de formas diferentes
   'empty.parent': '(nenhuma)',

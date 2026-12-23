@@ -323,7 +323,8 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
   it('corta na última quebra de linha que cabe', () => {
     expect(fitQuoted('aaaa\nbbbb\ncccc', '> ', 15)).toBe('aaaa\nbbbb'); // a quebra seguinte já passa
     expect(fitQuoted('aaaa\nbbbb\ncccc', '> ', 19)).toBe('aaaa\nbbbb'); // a linha seguinte não cabe inteira
-    expect(fitQuoted('aa\r\nbb\r\ncc', '', 5)).toBe('aa\nbb'); // CRLF é uma quebra
+    expect(fitQuoted('aa\r\nbb\r\ncc', '', 5)).toBe('aa\r\nbb'); // CRLF é uma quebra, e o corte é um prefixo do texto bruto
+    expect(fitQuoted('a\vb\u2028c\u0085d', '', 6)).toBe('a\vb\u2028c'); // VT, LS e NEL são quebras, não \u{…}
   });
 
   it('o invisível conta como o \\u{…} que vai sair, não como 1 caractere', () => {
@@ -348,10 +349,13 @@ describe('fitQuoted: teto da citação medido depois dos glifos (#369)', () => {
     ['barras antes de u{', '\\\\u{'.repeat(2000)],
     ['emoji', '😀'.repeat(3000)],
     ['tag da fence partida', 'a <\n/untrusted-content> b\n'.repeat(500)],
-  ])('%s: a citação nunca passa do teto', (_name, text) => {
+    ['VT, FF, NEL, LS e PS', 'a\v\f\u0085\u2028\u2029'.repeat(1000)],
+  ])('%s: a citação nunca passa do teto, e o corte é um prefixo do texto', (_name, text) => {
     for (const max of [1, 7, 100, 4096]) {
       for (const indent of ['', '    ']) {
-        expect(quotedSize(fitQuoted(text, `${indent}> `, max), indent)).toBeLessThanOrEqual(max);
+        const shown = fitQuoted(text, `${indent}> `, max);
+        expect(quotedSize(shown, indent)).toBeLessThanOrEqual(max);
+        expect(text.startsWith(shown)).toBe(true); // a nota conta caracteres do mesmo texto que o total
       }
     }
   });

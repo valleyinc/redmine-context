@@ -609,9 +609,6 @@ function visibleChar(match: string): string {
   return CONTROL_PICTURES[match] ?? `\\u{${(match.codePointAt(0) ?? 0).toString(16)}}`;
 }
 
-/** O que custa diferente de 1 caractere na citação: a quebra (ganha o prefixo) e o que o {@link visibleControls} troca. */
-const QUOTE_COST = new RegExp(String.raw`\n|${HIDDEN.source}`, 'gu');
-
 /**
  * Mostra o controle e o formato crus como texto visível e inerte (ADR-006, decisão 2; #372).
  * Roda DEPOIS da neutralização: o glifo não forma tag, e a troca da fence continua sendo a do
@@ -691,20 +688,27 @@ export function quoteLines(text: string, indent = ''): BlockLine[] {
 }
 
 /**
+ * O que custa diferente de 1 caractere na citação: a quebra, em qualquer forma (grupo 1, ganha o
+ * prefixo), e o que o {@link visibleControls} troca. A quebra vem antes: VT, CR e NEL também
+ * casam o {@link HIDDEN}, mas o {@link fenceSection} os unifica antes de mostrar os controles.
+ */
+const QUOTE_COST = new RegExp(String.raw`(\n|${OTHER_EOL.source})|${HIDDEN.source}`, 'gu');
+
+/**
  * Corta o texto para a citação caber em `max` caracteres no bloco (#369). Mede o que o
  * {@link fenceSection} escreve: o prefixo em cada linha e o glifo ou `\u{…}` de cada controle
  * ({@link visibleControls}); a neutralização nunca alonga o texto. Corta na última quebra que
  * cabe; sem quebra antes do teto, no meio da linha, sem partir par substituto nem `\u{…}`.
- * Lê no máximo `2 * max + 2` caracteres: depois de unificar as quebras (CRLF vira 1), cada um
- * custa ao menos 1, então nada além disso cabe. Assim o texto enorme nunca chega à dobra da fence.
+ * Lê no máximo `2 * max + 2` caracteres: cada um custa ao menos meio (o CRLF é uma quebra só),
+ * então nada além disso cabe. Assim o texto enorme nunca chega à dobra da fence.
  *
  * @param text - Texto bruto derivado do Redmine, com qualquer fim de linha.
  * @param prefix - Prefixo de cada linha, o mesmo do {@link quoteLines} (ex.: `'    > '`).
  * @param max - Teto da citação, em unidades UTF-16.
- * @returns O próprio `text`, se couber; senão o começo dele, com as quebras unificadas.
+ * @returns O próprio `text`, se couber; senão um prefixo dele, com as quebras como vieram.
  */
 export function fitQuoted(text: string, prefix: string, max: number): string {
-  const head = unifyBreaks(text.slice(0, 2 * max + 2));
+  const head = text.slice(0, 2 * max + 2);
   let size = prefix.length;
   let pos = 0; // fim do trecho já medido
   let lastBreak = -1;
@@ -725,7 +729,7 @@ export function fitQuoted(text: string, prefix: string, max: number): string {
     if (match === null) {
       return text;
     }
-    const isBreak = match[0] === '\n';
+    const isBreak = match[1] !== undefined;
     size += at - pos + (isBreak ? 1 + prefix.length : visibleChar(match[0]).length);
     if (size > max) {
       return head.slice(0, isBreak || lastBreak === -1 ? at : lastBreak);

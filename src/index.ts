@@ -123,9 +123,13 @@ export { normalizeIssue } from './normalize/index.js';
 export {
   buildMarkdownBundle,
   buildJsonBundle,
+  EXTRACTED_TEXT_MAX, // teto do texto extraído: a seção de anexos do MD e a get_attachment_text (#369, #421)
   fenceBlock,
+  fitBlock, // corta o texto antes do fenceBlock, no teto da get_attachment_text (#421)
+  isBlank, // vazio é só espaço e quebra, NEL e FS/GS/RS inclusive (#421)
   oneLine, // valor externo fora de bloco: uma linha, sem tag e sem HTML ativo (#381)
   type MarkdownBundleMeta,
+  type QuoteFit,
   type JsonBundle,
   type JsonBundleEnvelope,
   type JsonBundleMeta,

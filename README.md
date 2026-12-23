@@ -210,7 +210,7 @@ O subcomando `redmine-context mcp` sobe um servidor [MCP](https://modelcontextpr
 
 - `get_issue_context(issue_id: number, format?: 'markdown' | 'json', extract_attachments?: boolean)` — busca a issue na instância configurada, normaliza e retorna o bundle (Markdown por padrão). Com `extract_attachments: true`, embute o texto (OCR) dos anexos de imagem no bundle (default `false`, pois adiciona latência de download+OCR).
 - `search_issues(query?, project_id?, status_id?, assigned_to_id?, updated_on?, limit?)` — busca issues por filtros estruturados e, opcionalmente, texto livre (`query`, best-effort via `/search`); retorna uma lista compacta paginada.
-- `get_attachment_text(issue_id: number, attachment_id: number)` — retorna o texto extraído (OCR, com cache) de um anexo, dentro de uma fence de conteúdo não confiável. Anexo não processável retorna o status/motivo legível (`skipped`/`unsupported`/`failed`), nunca um erro genérico.
+- `get_attachment_text(issue_id: number, attachment_id: number)` — retorna o texto extraído (OCR, com cache) de um anexo, dentro de uma fence de conteúdo não confiável. Anexo não processável retorna o status/motivo legível (`skipped`/`unsupported`/`failed`), nunca um erro genérico. Texto acima de 1 Mi caracteres (medido como sai na fence) vem cortado, com uma nota fora da fence que diz como pedir o completo: `get_issue_context` com `format: 'json'` e `extract_attachments: true`.
 - `get_last(order?, count?, format?, extract_attachments?)` — retorna o **bundle completo** das issues mais recentes, sem exigir o id. `order` é `updated` (padrão, mexida mais recente), `created` (entrada mais recente) ou `priority` (mais urgente, desempatando pela mais recente); `count` vai até 5 (padrão 1). Considera apenas issues **abertas** — para filtrar por projeto/status/responsável, use `search_issues`. Em `format: 'json'` a saída é **sempre um array**, pois a tool devolve uma coleção.
 
 A instância vem sempre da configuração do processo (`REDMINE_URL` + cascata de credencial, `REDMINE_API_KEY` no modo headless): **nenhuma tool aceita URL/host arbitrário**. Erros 403/404 e credencial ausente retornam um erro MCP claro (`isError`). O stdout é reservado ao protocolo; logs vão para stderr.
@@ -265,7 +265,8 @@ cada anexo com texto tem ao menos 1/N dele, e o que os pequenos não usam vai ao
 O texto que passa da sua parte para na última quebra de linha que cabe (ou no meio da
 linha, se essa quebra guardaria menos da metade da parte) e uma nota avisa que o completo
 está no bundle JSON (`--json`), que não tem teto. Se nada visível couber, a nota diz que
-o texto foi omitido.
+o texto foi omitido. A tool `get_attachment_text` do MCP aplica o mesmo teto ao texto de
+um anexo.
 
 Documentos **Office (OOXML)** — `.docx`, `.pptx`, `.xlsx` — também têm o texto
 extraído **100% localmente e SEM binário externo** (são contêineres ZIP com XML;

@@ -80,7 +80,18 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    caracteres pelo teto do bundle Markdown", ou "Texto omitido" quando nada visível coube; espaço
    e quebra no fim não contam como corte nem gastam o teto (o `size` para na última linha visível,
    como o `quoteLines`). Id de anexo repetido, que só um servidor hostil manda, cita o texto uma
-   vez: a repetição sai como omitida. A busca ganha a nota de topo; consulta e resultados vão num bloco
+   vez: a repetição sai como omitida. A `get_attachment_text` usa o mesmo teto para o texto de um
+   anexo (#421): o `fitBlock` é a medida do `fitQuoted` sem prefixo e corta antes da fence. Sem
+   prefixo, a quebra custa 1 (o CRLF, 1 para 2 unidades, então lê até o dobro do teto mais 1), e
+   as linhas em branco contam no tamanho, porque o `fenceBlock` as mantém; a regra da metade conta
+   só o que aparece, como na citação. Vazio é o do `quoteLines` (`isBlank`: NEL e FS/GS/RS são
+   espaço), não o `trim` do JS. A nota da tool diz o mesmo que a do Markdown e como pedir o
+   completo: `get_issue_context` com `format: 'json'` e `extract_attachments: true` (sem a flag, o
+   JSON não leva o texto). A nota do Markdown não cita a `get_issue_context` nem o
+   `format: 'json'`: o mesmo bundle sai pela CLI, pela TUI e pelo MCP; quem o lê pelo MCP já pediu
+   `extract_attachments`; e o renderizador saber a superfície acoplaria o bundle ao MCP. Com 32 MiB
+   hostis (a carga do teste de memória: um gatilho de cada leitura e o resto de U+33AF), o pico da
+   tool caiu de 3,7 a 5 GB para cerca de 280 MiB. A busca ganha a nota de topo; consulta e resultados vão num bloco
    só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
    a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
    *Teste de propriedade (M7-04, #211):* `tests/bundle/fence-property.test.ts` põe payload hostil

@@ -73,7 +73,8 @@ const ABSENT_VALUE = '∅';
  * medido como ela sai: com o `    > ` de cada linha e os glifos do `visibleControls`. Sem teto,
  * 32 MiB de quebras viravam 192 MiB de MD e 32 MiB de U+33AF hostil passavam de 1,9 GB de pico na
  * dobra da fence, que roda uma vez sobre a seção inteira: um teto por anexo deixava N anexos
- * somarem N vezes isso. O JSON leva o texto inteiro.
+ * somarem N vezes isso. O JSON leva o texto inteiro. É também o teto da resposta da
+ * `get_attachment_text` (#421), medido sem prefixo pelo `fitBlock`.
  */
 export const EXTRACTED_TEXT_MAX = 1 << 20; // 1 Mi unidades UTF-16, ~250 mil tokens
 /** Recuo da citação do texto extraído: item dentro do item do anexo. */

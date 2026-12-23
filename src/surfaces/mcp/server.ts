@@ -36,7 +36,7 @@ import {
 } from './tools.js';
 import { t } from '../../i18n/index.js';
 import * as core from '../../index.js';
-import { EXTRACTED_TEXT_MAX, fenceBlock, fitBlock, oneLine } from '../../index.js';
+import { EXTRACTED_TEXT_MAX, fenceBlock, fitBlock, isBlank, oneLine } from '../../index.js';
 import type {
   AttachmentTextResult,
   BundleFormat,
@@ -417,6 +417,7 @@ function typedAttachmentErrorMessage(error: unknown, issueId: number, attachment
  * O texto passa pelo teto do texto extraído ({@link EXTRACTED_TEXT_MAX}) ANTES da fence (#421):
  * o texto enorme nunca chega à dobra NFKD. Acima do teto, sai cortado ({@link fitBlock}) e a nota
  * do catálogo, fora da fence, diz como pedir o completo; se nada visível cabe, sai só a nota.
+ * Vazio é só espaço e quebra ({@link isBlank}): o `trim` do JS manteria NEL e FS/GS/RS.
  *
  * @param result - Resultado da extração do anexo.
  * @returns CallToolResult de sucesso (não `isError`).
@@ -424,12 +425,12 @@ function typedAttachmentErrorMessage(error: unknown, issueId: number, attachment
 function renderAttachmentText(result: AttachmentTextResult): CallToolResult {
   const { extraction } = result;
   const { text } = extraction;
-  if (typeof text === 'string' && text.trim() !== '') {
+  if (typeof text === 'string' && !isBlank(text)) {
     const fit = fitBlock(text, EXTRACTED_TEXT_MAX);
     if (!fit.truncated) {
       return textResult(fenceBlock(fit.text));
     }
-    if (fit.text.trim() === '') {
+    if (isBlank(fit.text)) {
       return textResult(t('attachment.toolOmitted', { total: text.length }));
     }
     return textResult(`${fenceBlock(fit.text)}\n\n${t('attachment.toolTruncated', { shown: fit.text.length, total: text.length })}`);
@@ -525,7 +526,7 @@ export function createMcpServer(deps: McpServerDeps): McpServer {
     {
       title: 'Texto extraído de um anexo do Redmine',
       description:
-        'Extrai (com cache) o texto de um anexo de uma issue na instância configurada (REDMINE_URL) e o retorna dentro de uma fence de conteúdo não confiável. Anexo não processável retorna o status/motivo legível (skipped/unsupported/failed), não um erro. Read-only.',
+        'Extrai (com cache) o texto de um anexo de uma issue na instância configurada (REDMINE_URL) e o retorna dentro de uma fence de conteúdo não confiável. Anexo não processável retorna o status/motivo legível (skipped/unsupported/failed), não um erro. Texto acima de 1 Mi caracteres vem cortado, com uma nota que diz como pedir o completo. Read-only.',
       inputSchema: ATTACHMENT_INPUT_SCHEMA,
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

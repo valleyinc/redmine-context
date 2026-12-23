@@ -405,7 +405,11 @@ function offtagRanges(text: string): number[] {
   return ranges;
 }
 
-/** Trechos `==…==` do Textile: até o próximo `==`, mesmo em outra linha, com ao menos um caractere entre os pares. */
+/**
+ * Trechos `==…==` do Textile: até o próximo `==`, mesmo em outra linha, com ao menos um caractere entre os pares.
+ * O `==` que fecha pode abrir o par seguinte: com `=` e quebra no meio, o redcloth3 não casa o primeiro par e o
+ * segundo `==` abre o dele. Os trechos se sobrepõem em 2, e o {@link unionRanges} os funde.
+ */
 function notextileRanges(text: string): number[] {
   const ranges: number[] = [];
   const lastPairAt = text.lastIndexOf('=='); // a abertura depois dele não tem par: para, sem varrer o resto
@@ -413,7 +417,7 @@ function notextileRanges(text: string): number[] {
   for (let match = NOTEXTILE_OPEN.exec(text); match !== null && match.index + 3 <= lastPairAt; match = NOTEXTILE_OPEN.exec(text)) {
     const end = text.indexOf('==', match.index + 3) + 2;
     ranges.push(match.index, end);
-    NOTEXTILE_OPEN.lastIndex = end;
+    NOTEXTILE_OPEN.lastIndex = end - 2;
   }
   return ranges;
 }

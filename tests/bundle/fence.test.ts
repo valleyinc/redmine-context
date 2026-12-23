@@ -716,6 +716,7 @@ describe('decodeEntitiesOutsideCode: OFFTAG e ==…== seguem o redcloth3 (#413)'
     ['==…== aberto no meio da linha atravessa linhas', 'a ==x\ny&lt;== b &amp;', 'a ==x\ny&lt;== b &'],
     ['==…== atravessa parágrafos (no CommonMark, lado seguro)', 'x == 1\n\nTexto &quot;a&quot;\n\ny == 2 &amp;', 'x == 1\n\nTexto &quot;a&quot;\n\ny == 2 &'],
     ['==…== com = antes da quebra: o redcloth3 não casa (lado seguro)', 'a ==x=y\nz&lt;== b', 'a ==x=y\nz&lt;== b'],
+    ['o == que fecha um par que o redcloth3 não casa abre o par seguinte', 'x == a=\nb ==&lt;y&gt;== c &amp;', 'x == a=\nb ==&lt;y&gt;== c &'],
   ])('%s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });

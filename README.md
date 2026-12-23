@@ -260,9 +260,12 @@ por padrão), conforme o [ADR-002](https://github.com/valleyinc/redmine-context/
 O texto extraído é sempre marcado como **não confiável** (`<untrusted-content>`)
 no bundle. Áudio/vídeo entram no M4 pelo mesmo caminho. No Markdown, a citação do
 texto extraído tem teto de 1 Mi caracteres, somados todos os anexos da issue e medido
-como sai (com o `    > ` de cada linha e os glifos dos controles). Acima dele, o texto
-para numa quebra de linha (ou no meio de uma linha maior que o teto) e uma nota avisa
-que o completo está no bundle JSON (`--json`), que não tem teto.
+como sai (com o `    > ` de cada linha e os glifos dos controles). O teto é repartido:
+cada anexo com texto tem ao menos 1/N dele, e o que os pequenos não usam vai aos maiores.
+O texto que passa da sua parte para na última quebra de linha que cabe (ou no meio da
+linha, se essa quebra guardaria menos da metade da parte) e uma nota avisa que o completo
+está no bundle JSON (`--json`), que não tem teto. Se nada visível couber, a nota diz que
+o texto foi omitido.
 
 Documentos **Office (OOXML)** — `.docx`, `.pptx`, `.xlsx` — também têm o texto
 extraído **100% localmente e SEM binário externo** (são contêineres ZIP com XML;

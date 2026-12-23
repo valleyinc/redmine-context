@@ -77,8 +77,10 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    enorme não chega à dobra da fence. Sem o teto, 32 MiB de U+33AF hostil chegavam a 1,9 GB de
    pico; com ele, 32 anexos hostis (um de 32 MiB) ficam abaixo de 512 MiB. Uma nota do catálogo,
    fora da citação, aponta o JSON, que leva o texto inteiro: "Texto truncado em N de M
-   caracteres", ou "Texto omitido" quando nada visível coube; espaço e quebra no fim não contam
-   como corte. A busca ganha a nota de topo; consulta e resultados vão num bloco
+   caracteres pelo teto do bundle Markdown", ou "Texto omitido" quando nada visível coube; espaço
+   e quebra no fim não contam como corte nem gastam o teto (o `size` para na última linha visível,
+   como o `quoteLines`). Id de anexo repetido, que só um servidor hostil manda, cita o texto uma
+   vez: a repetição sai como omitida. A busca ganha a nota de topo; consulta e resultados vão num bloco
    só. A degradação sai como aviso de texto fixo do catálogo (`search.warning`), fora do bloco:
    a mensagem do erro traz reason phrase, corpo e URL do servidor e fica só em `warnings`.
    *Teste de propriedade (M7-04, #211):* `tests/bundle/fence-property.test.ts` põe payload hostil

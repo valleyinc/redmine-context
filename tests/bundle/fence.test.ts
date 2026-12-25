@@ -5,12 +5,16 @@
  * formas da fence: inline (payload colado às tags reais, pega o prefixo sem `>`
  * que engole o fechamento) e bloco (payload no meio de texto comum).
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, fitBlock, fitQuoted, flatten, isBlank, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fold } from '../../src/bundle/fence-fold.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, EOL_ENTITIES, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
+
+// O arquivo é síncrono e tem formas de 1 a 32 MiB: sem devolver o event loop entre os testes, o worker do Vitest
+// passa de 60 s sem responder ao RPC `onTaskUpdate` (Windows com coverage) e o run falha (ver tests/packaging/exec-async.ts).
+beforeEach(() => new Promise((resolve) => setImmediate(resolve)));
 
 describe('matriz de fuga: só as duas tags reais sobrevivem', () => {
   it.each(FENCE_ESCAPE_MATRIX)('inline: $name', ({ payload }) => {

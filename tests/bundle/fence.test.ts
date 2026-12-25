@@ -1036,6 +1036,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['a citação acaba e leva a fence junto', '> ~~~\n&lt;x&gt;', '> ~~~\n<x>'],
     ['a linha sem o recuo do item acaba o item e a fence', '- ~~~\n&lt;x&gt;\n  ~~~', '- ~~~\n<x>\n  ~~~'],
     ['a fence do item fecha com o recuo do item', '10. ~~~\n    &lt;x&gt;\n    ~~~\n&lt;z&gt;', '10. ~~~\n    &lt;x&gt;\n    ~~~\n<z>'],
+    ['a linha em branco acaba a citação do item e leva a fence junto', '* > ~~~\n\n  > &lt;x&gt;', '* > ~~~\n\n  > <x>'],
   ])('item 1, %s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });
@@ -1218,6 +1219,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
 
   it.each([
     ['o span atravessa a quebra simples do parágrafo', 'a `b\nc` &lt;y&gt; `d`', 'a `b\nc` <y> `d`'],
+    ['o span atravessa três linhas do parágrafo', 'a `b\nc\nd` &lt;y&gt; `e`', 'a `b\nc\nd` <y> `e`'],
     ['o span atravessa linhas da mesma citação', '> a `b\n> c` &lt;y&gt; `d`', '> a `b\n> c` <y> `d`'],
   ])('itens 9 e 12, %s: decodifica', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);

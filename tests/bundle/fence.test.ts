@@ -1107,6 +1107,10 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['citação aninhada antes', '>>\nx\n\n z &lt;x&gt;'],
     ['bloco recuado depois de citação e linha em branco: começa com a quebra que sobra e é comum', '> a\n\n z\n\n w &lt;x&gt;'],
     ['duas linhas em branco depois da citação', '> a\n\n\n z\n\n w &lt;x&gt;'],
+    ['> que fecha <code>: o rip_offtags roda antes e a linha não é citação', 'x <code>y\n> a</code>\n\n &lt;x&gt;'],
+    ['saída do irb em <pre> e o stack trace depois', 'Saída: <pre>\n>> 1 + 1\n> 2</pre>\n\n  from (irb):1:in &lt;main&gt;'],
+    ['> que fecha <kbd>, e lista depois', 'x <kbd>y\n> a</kbd>\n* b\n\n &lt;x&gt;'],
+    ['> que fecha <notextile>', 'x <notextile>y\n> a</notextile>\n\n &lt;x&gt;'],
   ])('item 2, recuo do Textile, %s: fica literal', (_name, raw) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
   });
@@ -1118,6 +1122,9 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['linha sem recuo depois de linha em branco acaba o código', 'texto\n\n x\n\n\ny &lt;x&gt;', 'texto\n\n x\n\n\ny <x>'],
     ['1ª linha do bloco depois da citação: o strip! tira o recuo', '> a\n\n z &lt;x&gt;', '> a\n\n z <x>'],
     ['recuo logo depois da citação: o bloco é o da citação', '> a\n y\n\n z &lt;x&gt;', '> a\n y\n\n z <x>'],
+    ['> dentro de ==…== é citação', 'x ==y\n> a==\n\n &lt;x&gt;', 'x ==y\n> a==\n\n <x>'],
+    ['> dentro de tag aberta é citação', 'x <b title="\n> a">\n\n &lt;x&gt;', 'x <b title="\n> a">\n\n <x>'],
+    ['> depois do <code> fechado é citação', 'x <code>y</code>\n> a\n\n &lt;x&gt;', 'x <code>y</code>\n> a\n\n <x>'],
   ])('item 2, %s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });

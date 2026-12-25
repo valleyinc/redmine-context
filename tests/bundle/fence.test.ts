@@ -1206,7 +1206,8 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
   it.each([
     ['<PRE> antes da fence', 'texto <PRE>\n```\n&lt;x&gt;\n</pre>', 'texto <PRE>\n```\n&lt;x&gt;\n</pre>'],
     ['</pre> na linha da fence', 'texto <PRE>\n``` x</pre>\n&lt;x&gt;', 'texto <PRE>\n``` x</pre>\n&lt;x&gt;'],
-    ['<pre> e a fence de tis que fecha', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n&lt;y&gt;', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n<y>'],
+    // O &lt;y&gt; é lado seguro: no codeRanges o <pre esconde a abertura, e o ~~~ que fecha passa por abertura.
+    ['<pre> e a fence de tis que fecha', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n&lt;y&gt;', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n&lt;y&gt;'],
     ['<CODE> em volta da fence', 'a <CODE>\n~~~\n&lt;x&gt;\n~~~\n</CODE> &lt;y&gt;', 'a <CODE>\n~~~\n&lt;x&gt;\n~~~\n</CODE> <y>'],
   ])('tag no meio do parágrafo não esconde a fence da linha seguinte (%s): a fence é código no CommonMark', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
@@ -1274,7 +1275,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['marcadores de citação', `${'>'.repeat(1 << 24)} ~~~`],
     ['linha de traços com espaço', `${'- '.repeat(1 << 23)}\n    x`],
     ['controles', '\u0001'.repeat(1 << 24)],
-    ['comentário', `<!--${'x\n'.repeat(1 << 23)}-->\n    &lt;y&gt;`],
+    ['comentário', `texto\n<!--${'x'.repeat(1 << 24)}-->\n    &lt;y&gt;`],
   ])('16 MiB de %s não estouram a pilha', (_name, raw) => {
     expect(() => decodeEntitiesOutsideCode(raw)).not.toThrow();
   });

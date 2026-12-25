@@ -264,6 +264,8 @@ const LONE_CR = /\r/g;
 const NOT_A_BREAK = '\uFFFF';
 /** Controles que o `flush_left` do Textile apaga antes de tudo: `[[:cntrl:]]` (Cc), menos tab e quebra (#419). */
 const TEXTILE_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
+/** Comentário HTML, que o `remove_html_comments` do redcloth3 apaga depois do `flush_left` e antes do `blocks` (#419). */
+const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 /** LS e PS: o `^` com `m` já os vê como quebra; sem trocar, o recuo volta ao `\n` anterior (quadrático). */
 const LINE_SEPARATOR = /[\u2028\u2029]/g;
 /** Linha que pode fechar uma fence: até 3 espaços, crases ou tis, e só espaço depois. */
@@ -272,6 +274,9 @@ const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/gm;
 const FENCE_AT = / {0,3}(`{3,}|~{3,})/y;
 /** Fechamento de fence na posição (sticky): o {@link FENCE_CLOSE} sem o `^`. */
 const FENCE_CLOSE_AT = / {0,3}(`{3,}|~{3,})[ \t]*$/my;
+/** Primeiro caractere de contêiner na posição (sticky), até 3 espaços depois: `>`, `-`, `+`, `*` ou dígito. */
+const CONTAINER_START = / {0,3}[->+*0-9]/y;
+const NO_CONTAINER: readonly number[] = [];
 /** Marcador de lista do CommonMark na posição (sticky): `-`, `+`, `*` ou até 9 dígitos com `.` ou `)`, e espaço, tab ou fim de linha depois. */
 const LIST_MARKER = /(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/my;
 /** Fechamento de cada tag de código; `\s*` só depois do nome literal, então linear. */
@@ -603,7 +608,11 @@ function quoteRanges(text: string): number[] {
  * continuação precisa ter: o recuo antes, o marcador e de 1 a 4 espaços depois (1 se forem 5 ou mais, quando o item
  * começa com código indentado, ou se a linha acaba no marcador).
  */
-function containerPrefix(text: string, at: number): { end: number; shape: number[] } {
+function containerPrefix(text: string, at: number): { end: number; shape: readonly number[] } {
+  CONTAINER_START.lastIndex = at;
+  if (!CONTAINER_START.test(text)) {
+    return { end: at, shape: NO_CONTAINER }; // a linha comum, quase todas: sem alocar o `shape`
+  }
   const shape: number[] = [];
   let end = at;
   for (;;) {
@@ -705,7 +714,8 @@ function containedFenceEnd(text: string, from: number, fence: string, shape: rea
  * Código dentro de item de lista e de citação, com os contêineres aninhados em qualquer ordem (CommonMark, #419): a
  * fence aberta depois do prefixo de contêiner, até {@link containedFenceEnd}, e a linha com recuo de 4 colunas
  * depois de um marcador de lista (`-     x`, `- >     x`), com as linhas recuadas que a seguem. A fence sem prefixo
- * e a citação sem lista ficam com o {@link codeRanges} e o {@link quoteRanges}.
+ * também conta: no {@link codeRanges}, o `<pre` no meio do parágrafo a esconde, e o CommonMark a abre mesmo assim.
+ * A citação sem lista fica com o {@link quoteRanges}.
  */
 function containerRanges(text: string): number[] {
   const ranges: number[] = [];
@@ -714,7 +724,7 @@ function containerRanges(text: string): number[] {
     let next = (lineBreak === -1 ? text.length : lineBreak) + 1;
     const { end, shape } = containerPrefix(text, at);
     FENCE_AT.lastIndex = end;
-    const fence = shape.length > 0 ? FENCE_AT.exec(text)?.[1] : undefined;
+    const fence = FENCE_AT.exec(text)?.[1];
     if (fence !== undefined && (fence[0] === '~' || !backtickInInfo(text, FENCE_AT.lastIndex))) {
       next = containedFenceEnd(text, next, fence, shape);
       ranges.push(at, Math.min(next, text.length));
@@ -723,6 +733,66 @@ function containerRanges(text: string): number[] {
       ranges.push(at, next);
     }
     at = next;
+  }
+  return ranges;
+}
+
+/**
+ * Abertura de bloco HTML do CommonMark que acaba numa linha (tipos 1 a 5), na posição (sticky), um grupo por tipo:
+ * `<pre`, `<script`, `<style` ou `<textarea` seguidos de espaço, `>` ou fim de linha; `<!--`; `<?`; `<!` e letra;
+ * `<![CDATA[`. O /i aceita também `<!x`, que o Redmine não abre (lado seguro).
+ */
+const HTML_BLOCK_START = / {0,3}<(?:(pre|script|style|textarea)(?=[ \t>]|$)|(!--)|(\?)|(![A-Z])|(!\[CDATA\[))/imy;
+/** O fechamento de cada tipo do {@link HTML_BLOCK_START}, na ordem dos grupos: a linha que o contém acaba o bloco. */
+const HTML_BLOCK_END = [/<\/(?:pre|script|style|textarea)>/gi, /-->/g, /\?>/g, />/g, /\]\]>/g];
+
+/**
+ * Recuo logo depois de bloco HTML do CommonMark (#419): os tipos 1 a 5 acabam na linha do fechamento, e a linha
+ * seguinte com recuo de 4 colunas abre bloco indentado, sem precisar de linha em branco. Cada tipo guarda onde fecha
+ * o bloco aberto; a busca roda uma vez por abertura e sempre para frente: linear. A abertura depois de prefixo de
+ * contêiner também conta, e o bloco que o contêiner acaba antes do fechamento conta como aberto até ele (lado seguro).
+ */
+function htmlBlockRanges(text: string): number[] {
+  const ranges: number[] = [];
+  const close = HTML_BLOCK_END.map(() => -1); // onde fecha o bloco aberto de cada tipo; antes da linha, nenhum aberto
+  let open = 0; // quantos tipos têm bloco aberto
+  let closed = false; // um bloco acabou na linha anterior
+  let nextLt = -1; // o próximo `<`: a linha sem ele não abre bloco
+  for (let at = 0; at < text.length; ) {
+    if (closed && indentedText(text, at)) {
+      const end = indentedEnd(text, at);
+      ranges.push(at, end);
+      closed = false;
+      at = end;
+      continue;
+    }
+    const lineBreak = text.indexOf('\n', at);
+    const lineEnd = lineBreak === -1 ? text.length : lineBreak;
+    if (nextLt !== Infinity && nextLt < at) {
+      nextLt = text.indexOf('<', at);
+      nextLt = nextLt === -1 ? Infinity : nextLt;
+    }
+    if (nextLt < lineEnd) {
+      HTML_BLOCK_START.lastIndex = containerPrefix(text, at).end;
+      const start = HTML_BLOCK_START.exec(text);
+      const type = start === null ? -1 : start.findIndex((group, i) => i > 0 && group !== undefined) - 1;
+      const endPattern = HTML_BLOCK_END[type];
+      if (start !== null && endPattern !== undefined && (close[type] ?? -1) < at) {
+        open += (close[type] ?? -1) === -1 ? 1 : 0; // o fechamento antigo, pulado dentro do código, já foi contado
+        endPattern.lastIndex = start.index;
+        close[type] = endPattern.exec(text)?.index ?? Infinity;
+      }
+    }
+    closed = false;
+    for (let i = 0; open > 0 && i < close.length; i++) {
+      const end = close[i] ?? -1;
+      if (end >= at && end < lineEnd) {
+        closed = true;
+        close[i] = -1;
+        open--;
+      }
+    }
+    at = lineEnd + 1;
   }
   return ranges;
 }
@@ -788,28 +858,32 @@ function htmlTagRanges(text: string): number[] {
   return ranges;
 }
 
-/** Uma leitura do texto sem alguns caracteres e, para cada caractere que ficou, a posição dele no texto (#419). */
+/** Uma leitura do texto sem alguns trechos e, para cada caractere que ficou, a posição dele no texto (#419). */
 interface CharView {
   readonly view: string;
   readonly at: Uint32Array;
 }
 
-/** `text` sem os caracteres de `chars` (regex global de um caractere), ou `undefined` se não há nenhum. */
-function withoutChars(text: string, chars: RegExp): CharView | undefined {
-  chars.lastIndex = 0;
-  if (!chars.test(text)) {
+/**
+ * `text` sem o que `pattern` (regex global) casa até `limit`, ou `undefined` se não casa nada. O `limit` corta a
+ * busca no último fechamento possível: depois dele, cada `<!--` procuraria o `-->` até o fim (quadrático).
+ */
+function withoutMatches(text: string, pattern: RegExp, limit = text.length): CharView | undefined {
+  const head = limit < text.length ? text.slice(0, limit) : text;
+  pattern.lastIndex = 0;
+  if (!pattern.test(head)) {
     return undefined;
   }
-  const view = text.replace(chars, '');
+  const view = head.replace(pattern, '') + text.slice(head.length);
   const at = new Uint32Array(view.length);
   let kept = 0;
   let from = 0;
-  chars.lastIndex = 0;
-  for (let gone = chars.exec(text); gone !== null; gone = chars.exec(text)) {
+  pattern.lastIndex = 0;
+  for (let gone = pattern.exec(head); gone !== null; gone = pattern.exec(head)) {
     for (let i = from; i < gone.index; i++) {
       at[kept++] = i;
     }
-    from = gone.index + 1;
+    from = gone.index + gone[0].length;
   }
   for (let i = from; i < text.length; i++) {
     at[kept++] = i;
@@ -830,7 +904,8 @@ function textileRanges(text: string, trustBlank: boolean): number[] {
 
 /** As passadas do CommonMark numa leitura (#413, #419); `blockSpans` vai para o {@link codeRanges}. */
 function commonMarkRanges(text: string, blockSpans: boolean): number[] {
-  return unionRanges(unionRanges(codeRanges(text, true, blockSpans), quoteRanges(text)), containerRanges(text));
+  const blocks = unionRanges(quoteRanges(text), unionRanges(containerRanges(text), htmlBlockRanges(text)));
+  return unionRanges(codeRanges(text, true, blockSpans), blocks);
 }
 
 /** União de duas listas de {@link codeRanges}: um merge, linear. */
@@ -864,7 +939,8 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * decodificar" é seguro (a entidade sai crua e a detecção dobrada da fence ainda a pega):
  * - Textile e CommonMark com as quebras do Redmine (CRLF e CR; o `@…@` do Textile atravessa LS e PS,
  *   o bloco indentado do CommonMark as trata como quebra; NEL, VT e FF não quebram linha);
- * - Textile sem os controles, que o `flush_left` do redcloth3 apaga antes de tudo (#419);
+ * - Textile sem os controles, que o `flush_left` do redcloth3 apaga antes de tudo, e sem os comentários HTML, que o
+ *   `remove_html_comments` apaga depois dele: a linha do comentário fica vazia e abre o recuo seguinte (#419);
  * - CommonMark com as quebras que o bloco vai mostrar ({@link unifyBreaks}: o NEL antes da fence abre a linha dela);
  * - CommonMark como o Redmine o lê: o CR solto some, LS e PS não quebram a linha e o span de crases não atravessa
  *   parágrafo (#419).
@@ -889,7 +965,9 @@ function unionRanges(a: readonly number[], b: readonly number[]): number[] {
  * - na citação do CommonMark, a linha com recuo de 4 colunas depois do `> `, e o bloco indentado logo
  *   depois da citação;
  * - nos contêineres do CommonMark, a fence depois de `>` ou de marcador de lista e o recuo de 4 colunas
- *   depois do marcador (#419).
+ *   depois do marcador (#419);
+ * - o recuo de 4 colunas na linha seguinte ao fim de bloco HTML do CommonMark que acaba numa linha (`<pre>`,
+ *   `<script>`, `<style>`, `<textarea>`, comentário, `<?`, `<!X`, CDATA), mesmo sem linha em branco (#419).
  * `bc.` e `pre.` não entram: o Textile do Redmine (redcloth3) não tem esses blocos e mostra a
  * entidade decodificada. Fence e tag sem fechamento vão até o fim do valor.
  *
@@ -900,13 +978,22 @@ export function decodeEntitiesOutsideCode(raw: string): string {
   const textile = raw.replace(CR_BREAK, '\n');
   const commonMark = textile.replace(LINE_SEPARATOR, '\n');
   const text = unifyBreaks(commonMark); // as quebras que sobram trocam 1 por 1: os índices batem
-  let code = unionRanges(textileRanges(textile, true), unionRanges(commonMarkRanges(commonMark, false), commonMarkRanges(text, false)));
-  const filtered = withoutChars(textile, TEXTILE_CONTROL);
+  let code = unionRanges(textileRanges(textile, true), commonMarkRanges(commonMark, false));
+  if (text !== commonMark) { // só com NEL, VT, FF ou FS/GS/RS: senão a leitura é a mesma
+    code = unionRanges(code, commonMarkRanges(text, false));
+  }
+  const filtered = withoutMatches(textile, TEXTILE_CONTROL);
+  const flushed = filtered?.view ?? textile; // o Textile depois do flush_left
   if (filtered !== undefined) {
-    code = unionRanges(code, mapRanges(textileRanges(filtered.view, false), filtered, textile.length));
+    code = unionRanges(code, mapRanges(textileRanges(flushed, false), filtered, textile.length));
+  }
+  const uncommented = withoutMatches(flushed, HTML_COMMENT, flushed.lastIndexOf('-->') + 3);
+  if (uncommented !== undefined) {
+    const ranges = mapRanges(textileRanges(uncommented.view, false), uncommented, flushed.length);
+    code = unionRanges(code, filtered === undefined ? ranges : mapRanges(ranges, filtered, textile.length));
   }
   const strict = raw.replace(CRLF, '\n').replace(LINE_SEPARATOR, NOT_A_BREAK); // os índices do `textile`, com o CR solto
-  const kept = withoutChars(strict, LONE_CR);
+  const kept = withoutMatches(strict, LONE_CR);
   code = unionRanges(code, kept === undefined ? commonMarkRanges(strict, true) : mapRanges(commonMarkRanges(kept.view, true), kept, textile.length));
   const chunks: string[] = [];
   let parts: string[] = []; // unidas por janela, como no decodeEntities: nada de uma string nova por trecho

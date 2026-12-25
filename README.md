@@ -245,12 +245,14 @@ o bloco — sai como `‹/untrusted-content›` ([ADR-006](https://github.com/va
 - **Entidades HTML** (`&quot;`, `&amp;`, `&lt;`) saem decodificadas, como o Redmine
   mostra. Dentro de código elas ficam **literais**, para um relato de XSS com
   `&lt;script&gt;` não chegar como `<script>`: fence de crases ou tis, span de crases,
-  `<pre>`/`<code>`/`<kbd>`/`<notextile>` e o interior de qualquer `<tag …>`, `@…@` e
-  `==…==` do Textile, recuo do Textile depois de linha em branco e bloco recuado em 4
-  espaços (ou tab) depois de linha em branco, título, citação ou bloco HTML. Fence e
-  recuo valem também dentro de citação e de lista (`>     x`, `- ~~~`). Na dúvida, não
-  decodifica. `bc.`/`pre.` do Textile decodificam: o Redmine não tem esses blocos e
-  mostra a entidade decodificada.
+  `<pre>`/`<code>`/`<kbd>`/`<notextile>` e o interior de qualquer `<tag …>`, `==…==` do
+  Textile, recuo do Textile depois de linha em branco e bloco recuado em 4 espaços (ou
+  tab) depois de linha em branco, título, citação ou bloco HTML. Fence e recuo valem
+  também dentro de citação e de lista, inclusive na continuação do item (`>     x`,
+  `- ~~~`). Na dúvida, não decodifica: o `@…@` do Textile fica literal, embora o Redmine
+  6.1.3 mostre a entidade decodificada, e a forma de código de um formato vale também no
+  outro, porque o bundle não sabe o formatador do projeto. `bc.`/`pre.` do Textile
+  decodificam: o Redmine não tem esses blocos e mostra a entidade decodificada.
 - **Controles e invisíveis** do original ficam visíveis e inertes: `␛` (ESC), `␇` (BEL)
   ou `\u{…}` com o código; `\\u{` com barra dupla é texto do autor.
 

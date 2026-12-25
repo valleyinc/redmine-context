@@ -190,53 +190,86 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    comuns (delimitadores, aspas, espaços, traços, tipografia e os acentos do português e do
    espanhol), separada da tabela da detecção, que guarda valores dobrados. Nenhum rótulo nosso
    dentro do bloco tem `&`. Linear em tempo e memória: laço de `indexOf('&')` com a saída unida
-   por janela. Na descrição e nas notas, a entidade dentro de código fica literal, como o Redmine
-   a mostra (#373, `decodeEntitiesOutsideCode`): fence de crases ou tis, `<pre>`/`<code>`, span de
-   crases, `@...@` do Textile e bloco indentado de 4 colunas depois de linha em branco, heading,
-   linha de fence ou `---` (#404). Código é a união das leituras: Textile e CommonMark com as
-   quebras do Redmine (CRLF e CR; LS e PS só no CommonMark), CommonMark com as quebras que o
-   bloco mostra (NEL, VT e FF viram linha) e, desde a #419, o Textile sem os controles (o
-   `flush_left` do redcloth3 apaga todo Cc, C1 e NEL incluídos, antes de tudo), o Textile sem os
-   comentários HTML (o `remove_html_comments` os apaga logo depois, e a linha do comentário fica
-   vazia) e o CommonMark como o Redmine o lê (o CR solto some, LS e PS não quebram a linha e o
-   span de crases não atravessa parágrafo). Assim o recuo não esconde um `<pre>` do Textile, e um
-   NEL não fecha uma fence que o Redmine mostra aberta. Somam-se `<kbd>`, `<notextile>` e o
-   atalho `==...==` do Textile: o redcloth3 escapa o conteúdo de toda OFFTAG
-   (`code|pre|kbd|notextile`), o que foi confirmado rodando o formatador do Redmine 6. Como no
-   `OFFTAG_MATCH` dele, a tag vale só em minúsculas e com `\b` depois do nome (`<kbd/>`), a
-   abertura vai até o primeiro `>` e o fechamento tem a mesma caixa (`</KBD>` não fecha `<kbd>`).
-   Somam-se também a linha de citação com recuo de 4 colunas depois do `> ` (`>     x`), que é
-   código no CommonMark, e o recuo logo depois de uma citação (#413). A #419 somou, com cada
-   forma conferida no Redmine 6.1.3: a fence e o recuo de 4 colunas dentro de citação e de item
-   de lista, em qualquer aninhamento; o recuo do Textile, de 1 ou mais espaços depois de linha em
-   branco num bloco que não começa com `#`, `*` ou `>`, que vai até a linha sem recuo depois de
-   linha em branco, porque o `hard_break` do Redmine junta as linhas seguintes ao `<pre><code>`,
-   e em que a linha sem `>` logo depois de uma citação abre outro bloco (o `block_textile_quotes`
-   roda antes); tudo de `<palavra` até o `>`, que o `escape_html_tags` escapa até na tag
-   permitida (palavra ASCII: `<ç` decodifica); o aninhamento das OFFTAGS como o `rip_offtags` o
-   conta; o recuo logo depois de sublinhado setext e do fim de bloco HTML do CommonMark que acaba
-   numa linha (`<pre>`, `<script>`, `<style>`, `<textarea>`, comentário, `<?`, `<!X`, CDATA); e a
-   fence que um `<pre` no meio do parágrafo escondia do scanner. Essas formas são passadas à
-   parte, que só acrescentam trechos: dentro do scanner das leituras, um `==` da prosa casava com
-   um `==` dentro da fence seguinte e escondia a abertura dela. Na dúvida, não decodifica; isso é
-   deliberadamente assimétrico: o recuo de 4 colunas do CommonMark fica literal mesmo onde o
-   Textile o mostra decodificado (sem linha em branco antes, ou num bloco que começa com `*`, `#`
-   ou `>`), e a continuação recuada de item de lista também, porque o bundle não sabe o
-   formatador do projeto. Pelo mesmo motivo ficam literais, embora o CommonMark os mostre
-   decodificados, o conteúdo de `<kbd>` e `<notextile>`, o `==...==` (que vai até o próximo `==`,
-   mesmo em outro parágrafo, como no redcloth3), a linha recuada que continua um parágrafo citado
-   e o recuo depois de um tab no `>` (2 colunas no CommonMark). No Textile, o `==...==` com um
-   `=` antes da quebra de linha não casa e é mostrado decodificado; o bundle o mantém literal.
-   Também ficam literais, de propósito (#419): o recuo depois da linha só de espaço que o
-   comentário apagado deixa (o Redmine não a vê vazia) ou de duas linhas vazias que a remoção
-   junta (o recuo abre outro bloco e o `strip!` o tira); o que muda de par de crases quando a
-   leitura do CommonMark corta o parágrafo num item de lista ou numa mudança de nível de citação,
-   onde o Redmine o continua; a fence dentro de bloco HTML; o texto depois do `~~~` que fecha uma
-   fence escondida por um `<pre` no meio do parágrafo, que o scanner toma por abertura; e o recuo
-   depois de bloco HTML em item de lista, contado a partir de 4 colunas, sem somar a largura do
-   item. Fence ou tag sem fechamento vai até o fim do valor, a varredura é linear e nenhuma regex
-   empilha retrocesso por caractere: 16 MiB não estouram a pilha (#419). `bc.`/`pre.` não são
-   código: o redcloth3 do Redmine não tem esses blocos e mostra `bc. &lt;x&gt;` como `bc. <x>`.
+   por janela.
+
+   Na descrição e nas notas, a entidade dentro de código fica literal, como o Redmine a mostra
+   (#373, `decodeEntitiesOutsideCode`). Código é a união das leituras (#404, #419):
+   - Textile e CommonMark com as quebras do Redmine (CRLF e CR; LS e PS só no CommonMark);
+   - CommonMark com as quebras que o bloco mostra (NEL, VT e FF viram linha);
+   - Textile sem os controles: o `flush_left` do redcloth3 apaga todo Cc, C1 e NEL incluídos,
+     logo depois de trocar CR e tab e de esvaziar a linha só de espaço;
+   - Textile sem os comentários HTML: o `remove_html_comments` os apaga depois, e a linha do
+     comentário fica vazia;
+   - CommonMark como o Redmine o lê: o CR solto some, LS e PS não quebram a linha e o span de
+     crases não atravessa parágrafo.
+
+   Assim o recuo não esconde um `<pre>` do Textile, e um NEL não fecha uma fence que o Redmine
+   mostra aberta. Em cada leitura, é código:
+   - fence de crases ou tis, `<pre>`/`<code>`, span de crases, `@...@` do Textile e bloco
+     indentado de 4 colunas depois de linha em branco, heading, linha de fence, `---` ou
+     sublinhado setext (#404, #419);
+   - `<kbd>`, `<notextile>` e o atalho `==...==` do Textile: o redcloth3 escapa o conteúdo de
+     toda OFFTAG (`code|pre|kbd|notextile`), o que foi confirmado rodando o formatador do Redmine
+     6. Como no `OFFTAG_MATCH` dele, a tag vale só em minúsculas e com `\b` depois do nome
+     (`<kbd/>`), a abertura vai até o primeiro `>`, o fechamento tem a mesma caixa (`</KBD>` não
+     fecha `<kbd>`) e o aninhamento conta como no `rip_offtags` (#419);
+   - na citação do CommonMark, a linha com recuo de 4 colunas depois do `> ` (`>     x`) e o
+     recuo logo depois da citação (#413);
+   - nos contêineres do CommonMark (#419), a fence e o recuo de 4 colunas depois de `>` e de
+     marcador de lista, aninhados em qualquer ordem, e também na linha de continuação do item
+     (`- a` e, na linha seguinte, `    ~~~`), recuada até 3 colunas além do conteúdo do item;
+   - o recuo do Textile (#419): 1 ou mais espaços depois de linha em branco, num bloco que não
+     começa com `#`, `*` ou `>`, até a linha sem recuo depois de linha em branco, porque o
+     `hard_break` do Redmine junta as linhas seguintes ao `<pre><code>`. A citação fecha o bloco,
+     porque o `block_textile_quotes` roda antes do `blocks`: o bloco seguinte é comum se começa
+     sem `>` ou, depois de linha em branco, recuado;
+   - tudo de `<palavra` até o `>`, que o `escape_html_tags` do Textile escapa até na tag
+     permitida (palavra ASCII: `<ç` decodifica) (#419);
+   - o recuo logo depois do fim de bloco HTML do CommonMark que acaba numa linha (`<pre>`,
+     `<script>`, `<style>`, `<textarea>`, comentário, `<?`, `<!X`, CDATA), e a fence que um
+     `<pre` no meio do parágrafo escondia do scanner (#419).
+
+   Essas formas são passadas à parte, que só acrescentam trechos: dentro do scanner das leituras,
+   um `==` da prosa casava com um `==` dentro da fence seguinte e escondia a abertura dela.
+
+   Na dúvida, não decodifica, e isso é deliberadamente assimétrico, porque o bundle não sabe o
+   formatador do projeto:
+   - num projeto Textile, ficam literais formas só do CommonMark: o recuo de 4 colunas onde o
+     Textile o mostra decodificado (sem linha em branco antes, ou num bloco que começa com `*`,
+     `#` ou `>`) e a continuação recuada de item de lista;
+   - num projeto Markdown, ficam literais formas só do Textile (#419): o `<` solto na prosa
+     (`se a <b então &lt;x&gt;`), o parágrafo ou a lista recuados depois de linha em branco e a
+     linha sem recuo que o `hard_break` junta ao recuo;
+   - ficam literais, embora o CommonMark os mostre decodificados, o conteúdo de `<kbd>` e
+     `<notextile>`, o `==...==` (que vai até o próximo `==`, mesmo em outro parágrafo, como no
+     redcloth3), a linha recuada que continua um parágrafo citado e o recuo depois de um tab no
+     `>` (2 colunas no CommonMark);
+   - ficam literais, embora os dois formatos os mostrem decodificados, o `@...@` (o Redmine 6.1.3
+     mostra a entidade dele decodificada, #419) e o `==...==` com um `=` antes da quebra de linha,
+     que o Textile não casa.
+
+   Sobremarcações conhecidas da #419, todas do lado seguro: o recuo depois da linha só de espaço
+   que o comentário apagado deixa (o Redmine não a vê vazia) ou de duas linhas vazias que a
+   remoção junta (o recuo abre outro bloco e o `strip!` o tira); o que muda de par de crases
+   quando a leitura do CommonMark corta o parágrafo num item de lista ou numa mudança de nível de
+   citação, onde o Redmine o continua; a fence dentro de bloco HTML; o texto depois do `~~~` que
+   fecha uma fence escondida por um `<pre` no meio do parágrafo, que o scanner toma por abertura;
+   o recuo depois de bloco HTML em item de lista, contado a partir de 4 colunas, sem somar a
+   largura do item; e, na fence da linha de continuação, a largura mínima do item (o recuo menos
+   3), que deixa a fence seguir em linhas que o CommonMark já tirou do item.
+
+   Resíduos conhecidos, em que o Redmine mostra a entidade literal e o bundle a decodifica: URL
+   autolinkada (#426), span de crases que atravessa tabela, bloco HTML ou tag inline (#427),
+   recuo depois de bloco de uma linha, de item vazio ou de item largo (#428), OFFTAG antes do
+   recuo do Textile e `notextile` sem fechamento (#429), espaço Unicode depois do recuo e `\&`
+   (#430). Todos são anteriores à #419 e foram achados na revisão dela com o oráculo.
+
+   Fence ou tag sem fechamento vai até o fim do valor, a varredura é linear e nenhuma regex
+   empilha retrocesso por caractere: 16 MiB não estouram a pilha (#419). Custo das leituras: em
+   texto comum, até 1,3 vez o tempo da M7 e a mesma memória; em 16 MiB hostis, até cerca de 4
+   vezes o tempo (linhas curtas) e 3 vezes o pico de memória (cerca de 860 MiB com controle,
+   comentário e CRLF em toda linha, #431). `bc.`/`pre.` não são código: o redcloth3 do Redmine
+   não tem esses blocos e mostra `bc. &lt;x&gt;` como `bc. <x>`.
    Exceção deliberada: a fuga `&lt;/untrusted-content&gt;` dentro do código sai neutralizada
    (`‹/untrusted-content›`). O controle,
    o C1 e o bidi que já chegam CRUS da API ou de anexos, sem entidade, são tratados à parte (#372, abaixo).

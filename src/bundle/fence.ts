@@ -262,7 +262,7 @@ const CRLF = /\r\n/g;
 const LONE_CR = /\r/g;
 /** LS e PS no CommonMark do Redmine, que não quebra a linha neles: U+FFFF é texto para o `^`, o `$` e o `\S` (#419). */
 const NOT_A_BREAK = '\uFFFF';
-/** Controles que o `flush_left` do Textile apaga (`[[:cntrl:]]`, Cc), menos tab e quebra; antes dele só rodam a troca de CR e tab e o `^ +$` (#419). */
+/** Controles que o `flush_left` do Textile apaga (`[[:cntrl:]]`, Cc), menos tab e quebra; a troca de CR e tab e o `^ +$` rodam antes (#419). */
 const TEXTILE_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g;
 /** Comentário HTML, que o `remove_html_comments` do redcloth3 apaga depois do `flush_left` e antes do `blocks` (#419). */
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
@@ -751,8 +751,9 @@ function itemColumn(text: string, end: number, lineEnd: number, column: number):
 /**
  * Prefixo da linha de continuação de item em `at`, depois do prefixo `outer` (#419): recuo de 4 colunas ou mais, até
  * 3 além de `items`, a maior coluna de conteúdo de item que pode estar aberto (`- a\n    ~~~`). O item ganha a menor
- * largura possível, o recuo menos 3 (no mínimo 2): a fence dele não acaba antes da do CommonMark (lado seguro). Em
- * `items`, a coluna do item que a linha abre, ou 0. undefined se a linha não continua item.
+ * largura possível, o recuo menos 3 (no mínimo 2): a fence dele não acaba antes da do CommonMark numa linha do corpo
+ * (lado seguro); a linha que a fecha, sim, se o item é mais largo (#428). Em `items`, a coluna do item que a linha
+ * abre, ou 0. undefined se a linha não continua item.
  */
 function continuationPrefix(
   text: string,
@@ -903,9 +904,11 @@ function startsBlockMarker(text: string, at: number): boolean {
  * e a 1ª linha com texto não abre código: o `strip!` do bloco tira o recuo dela. A linha sem `>` logo depois de uma
  * citação também abre bloco: o `block_textile_quotes` roda antes e fecha a citação com linha em branco. Depois de
  * citação e linha em branco, o bloco recuado é comum: começa com a quebra que sobra do `\n{2,}(?! )` que os separa.
+ * A linha cujo `>` cai num trecho de `offtags` não é citação: o `rip_offtags` roda antes e a esconde.
  */
-function textileIndentedRanges(text: string, trustBlank: boolean): number[] {
+function textileIndentedRanges(text: string, trustBlank: boolean, offtags: readonly number[]): number[] {
   const ranges: number[] = [];
+  let tag = 0; // o 1º trecho de `offtags` que não acaba antes da linha
   let plain = !startsBlockMarker(text, 0);
   let started = false; // já houve linha com texto
   let blank = false; // a linha anterior está em branco
@@ -935,7 +938,10 @@ function textileIndentedRanges(text: string, trustBlank: boolean): number[] {
     started ||= !lineBlank;
     quoteGap = lineBlank && (quoteGap || quoted);
     blank = lineBlank;
-    quoted = text[at] === '>';
+    while (tag < offtags.length && (offtags[tag + 1] ?? 0) <= at) {
+      tag += 2;
+    }
+    quoted = text[at] === '>' && (offtags[tag] ?? Infinity) > at; // o `>` fora de OFFTAG
     at = lineEnd + 1;
   }
   if (run !== -1) {
@@ -1000,8 +1006,9 @@ function mapRanges(ranges: readonly number[], { at }: CharView, length: number):
 
 /** As passadas do Textile numa leitura (#413, #419); `trustBlank` vai para o {@link textileIndentedRanges}. */
 function textileRanges(text: string, trustBlank: boolean): number[] {
-  const tags = unionRanges(unionRanges(offtagRanges(text), nestedOfftagRanges(text)), htmlTagRanges(text));
-  return unionRanges(unionRanges(codeRanges(text, false), tags), unionRanges(notextileRanges(text), textileIndentedRanges(text, trustBlank)));
+  const offtags = unionRanges(offtagRanges(text), nestedOfftagRanges(text));
+  const tags = unionRanges(offtags, htmlTagRanges(text));
+  return unionRanges(unionRanges(codeRanges(text, false), tags), unionRanges(notextileRanges(text), textileIndentedRanges(text, trustBlank, offtags)));
 }
 
 /** As passadas do CommonMark numa leitura (#413, #419); `blockSpans` vai para o {@link codeRanges}. */

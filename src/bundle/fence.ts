@@ -808,13 +808,15 @@ function startsBlockMarker(text: string, at: number): boolean {
  * linhas seguintes sem recuo: o código vai até a linha sem recuo depois de linha em branco. Com `trustBlank` falso
  * (a leitura sem os controles), a linha só de espaço pode não ser vazia para o Redmine, que roda o `^ +$` antes de
  * apagá-los, e o bloco pode não ter começado: vale todo bloco. O 1º bloco do texto conta como comum (lado seguro),
- * e a 1ª linha com texto não abre código: o `strip!` do bloco tira o recuo dela.
+ * e a 1ª linha com texto não abre código: o `strip!` do bloco tira o recuo dela. A linha sem `>` e sem recuo logo
+ * depois de uma citação também abre bloco: o `block_textile_quotes` roda antes e fecha a citação com linha em branco.
  */
 function textileIndentedRanges(text: string, trustBlank: boolean): number[] {
   const ranges: number[] = [];
   let plain = !startsBlockMarker(text, 0);
   let started = false; // já houve linha com texto
   let blank = false; // a linha anterior está em branco
+  let quoted = false; // a linha anterior é de citação (`>` na coluna 0, o QUOTES_RE do redcloth3)
   let run = -1; // início do código aberto
   for (let at = 0; at < text.length; ) {
     const lineBreak = text.indexOf('\n', at);
@@ -829,11 +831,14 @@ function textileIndentedRanges(text: string, trustBlank: boolean): number[] {
       if (started) {
         plain = !startsBlockMarker(text, at); // linha em branco e linha sem recuo: outro bloco
       }
+    } else if (quoted && !lineBlank && !indented && text[at] !== '>') {
+      plain = !startsBlockMarker(text, at); // a citação acabou: outro bloco
     } else if (blank && indented && started && run === -1 && (plain || !trustBlank)) {
       run = at;
     }
     started ||= !lineBlank;
     blank = lineBlank;
+    quoted = text[at] === '>';
     at = lineEnd + 1;
   }
   if (run !== -1) {

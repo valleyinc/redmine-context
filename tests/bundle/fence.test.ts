@@ -5,12 +5,16 @@
  * formas da fence: inline (payload colado às tags reais, pega o prefixo sem `>`
  * que engole o fechamento) e bloco (payload no meio de texto comum).
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { decodeEntities, decodeEntitiesOutsideCode, fenceSection, fitBlock, fitQuoted, flatten, isBlank, neutralizeFence, oneLine, quoteLines } from '../../src/bundle/fence.js';
 import { fold } from '../../src/bundle/fence-fold.js';
 import { fenceBlock, fenceInline } from '../../src/bundle/markdown.js';
 import { countFenceTags, EOL_ENTITIES, EOLS, FENCE_ESCAPE_MATRIX, FENCE_SPLIT_PAIRS, LEGIT_TEXTS } from '../fixtures/fence-escape-matrix.js';
+
+// O arquivo é síncrono e tem formas de 1 a 32 MiB: sem devolver o event loop entre os testes, o worker do Vitest
+// passa de 60 s sem responder ao RPC `onTaskUpdate` (Windows com coverage) e o run falha (ver tests/packaging/exec-async.ts).
+beforeEach(() => new Promise((resolve) => setImmediate(resolve)));
 
 describe('matriz de fuga: só as duas tags reais sobrevivem', () => {
   it.each(FENCE_ESCAPE_MATRIX)('inline: $name', ({ payload }) => {
@@ -694,7 +698,7 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['@ seguido de espaço', '@ &amp; @', '@ & @'],
     ['@ fechando antes de letra', '@x@y &amp;', '@x@y &'],
     ['@…@ não atravessa linha', '@a &amp;\nb@ &amp;', '@a &\nb@ &'],
-    ['<prefixo não é <pre', '<prefixo &amp; <codex &amp;', '<prefixo & <codex &'],
+    ['<prefixo não é <pre', '<prefixo> &amp; <codex> &amp;', '<prefixo> & <codex> &'], // sem o >, o escape_html_tags deixa a entidade literal (#419)
     ['entidade de crase ou de < não abre código', '&#96;&lt;&#96; &lt;pre&gt;&amp;', '`<` <pre>&'],
   ])('%s não é código: decodifica', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
@@ -753,15 +757,18 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
 });
 
 describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404)', () => {
+  // A linha sem recuo logo depois do recuo também fica literal: o hard_break do Redmine a junta ao <pre><code> do
+  // Textile (#419, conferido no Redmine 6.1.3). Depois de linha em branco ela volta a decodificar.
   it.each([
-    ['bloco indentado depois de linha em branco', 'texto &amp;\n\n    &lt;script&gt;\nfim &amp;', 'texto &\n\n    &lt;script&gt;\nfim &'],
+    ['bloco indentado depois de linha em branco', 'texto &amp;\n\n    &lt;script&gt;\nfim &amp;', 'texto &\n\n    &lt;script&gt;\nfim &amp;'],
     ['bloco indentado no início do valor', '    &lt;x&gt;\n&amp;', '    &lt;x&gt;\n&'],
-    ['tab', 'a\n\n\t&lt;x&gt;\nb &amp;', 'a\n\n\t&lt;x&gt;\nb &'],
-    ['espaços e tab somando 4 colunas', 'a\n\n  \t&lt;x&gt;\nb &amp;', 'a\n\n  \t&lt;x&gt;\nb &'],
-    ['linha em branco feita de espaço e tab', 'a\n \t \n    &lt;x&gt;\nb &amp;', 'a\n \t \n    &lt;x&gt;\nb &'],
-    ['atravessa linhas em branco e recuos maiores', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &amp;', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &'],
+    ['tab', 'a\n\n\t&lt;x&gt;\nb &amp;', 'a\n\n\t&lt;x&gt;\nb &amp;'],
+    ['espaços e tab somando 4 colunas', 'a\n\n  \t&lt;x&gt;\nb &amp;', 'a\n\n  \t&lt;x&gt;\nb &amp;'],
+    ['linha em branco feita de espaço e tab', 'a\n \t \n    &lt;x&gt;\nb &amp;', 'a\n \t \n    &lt;x&gt;\nb &amp;'],
+    ['atravessa linhas em branco e recuos maiores', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &amp;', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &amp;'],
+    ['linha em branco antes da linha sem recuo: decodifica', 'a\n\n    &lt;x&gt;\n\nfim &amp;', 'a\n\n    &lt;x&gt;\n\nfim &'],
     ['continuação de item de lista: fica literal (lado seguro)', '- item &amp;\n\n    continuação &amp;', '- item &\n\n    continuação &amp;'],
-    ['crase e @ dentro do bloco não abrem nada', 'a\n\n    `&lt;` @x\n&amp;', 'a\n\n    `&lt;` @x\n&'],
+    ['crase e @ dentro do bloco não abrem nada', 'a\n\n    `&lt;` @x\n&amp;', 'a\n\n    `&lt;` @x\n&amp;'],
     ['linha vazia no início do valor', '\n    &lt;x&gt;\n&amp;', '\n    &lt;x&gt;\n&'],
     ['recuo depois de heading', '# Log\n    &lt;x&gt;\n&amp;', '# Log\n    &lt;x&gt;\n&'],
     ['recuo depois de fence fechada', '```\na\n```\n    &lt;x&gt;\n&amp;', '```\na\n```\n    &lt;x&gt;\n&'],
@@ -791,9 +798,10 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['NEL no meio do @…@', '@code\u0085&lt;script&gt;@ &amp;', '@code\n&lt;script&gt;@ &'],
     ['LS no meio do @…@: o redcloth3 não quebra nela', '@code\u2028&lt;x&gt;@ &amp;', '@code\n&lt;x&gt;@ &'],
     ['PS no meio do @…@', '@code\u2029&lt;x&gt;@ &amp;', '@code\n&lt;x&gt;@ &'],
-    ['NEL no bloco indentado: a linha do Redmine vai até o \\n', 'a\n\n    x\u0085&lt;y&gt;\n&amp;', 'a\n\n    x\n&lt;y&gt;\n&'],
-    ['<pre> dentro do bloco indentado vale até o </pre> (Textile)', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&'],
-    ['<code> dentro do bloco indentado', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;', 'a\n\n    x <code>\n&lt;b&gt;</code> &'],
+    ['NEL no bloco indentado: a linha do Redmine vai até o \\n', 'a\n\n    x\u0085&lt;y&gt;\n&amp;', 'a\n\n    x\n&lt;y&gt;\n&amp;'],
+    // O & do fim é lado seguro: o Redmine o decodifica porque o bloco interno começa com tag e o blocks o pula.
+    ['<pre> dentro do bloco indentado vale até o </pre> (Textile)', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;'],
+    ['<code> dentro do bloco indentado', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;'],
     ['<pre> recuado no início do valor, com tab', '   \t<pre>\n&lt;x&gt;\n</pre>', '   \t<pre>\n&lt;x&gt;\n</pre>'],
   ])('%s: código em qualquer leitura fica literal', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
@@ -801,7 +809,6 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
 
   it.each([
     ['recuo de 4 sem linha em branco antes (continua o parágrafo)', 'a &amp;\n    &lt;b&gt;', 'a &\n    <b>'],
-    ['recuo de 3', 'a\n\n   &lt;b&gt;', 'a\n\n   <b>'],
     ['linha só de espaço depois da linha em branco', 'a\n\n      \n&lt;b&gt;', 'a\n\n      \n<b>'],
     ['tab sem linha em branco antes', 'a\n\t&lt;x&gt;', 'a\n\t<x>'],
     ['bc. do Textile: o Redmine não tem o bloco e mostra decodificado', 'bc. &lt;script&gt;', 'bc. <script>'],
@@ -865,7 +872,7 @@ describe('decodeEntitiesOutsideCode: <kbd>, <notextile> e ==…== do Textile (#4
   });
 
   it.each([
-    ['<kbdx não é <kbd', '<kbdx &amp; <notextilex &amp;', '<kbdx & <notextilex &'],
+    ['<kbdx não é <kbd', '<kbdx> &amp; <notextilex> &amp;', '<kbdx> & <notextilex> &'],
     ['== colado em letra', 'a==&lt;x&gt;== &amp;', 'a==<x>== &'],
     ['=== não abre', '=== &lt;x&gt; ===', '=== <x> ==='],
     ['== sem fechamento', '==&lt;x&gt; &amp;', '==<x> &'],
@@ -1010,6 +1017,342 @@ describe('decodeEntitiesOutsideCode: bloco indentado dentro de citação (#413)'
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
   });
+});
+
+describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.1.3 (#419)', () => {
+  // Cada entrada rodou no formatador do Redmine 6.1.3 (Docker): o leitor vê a entidade literal em ao menos um
+  // formato, e o bundle a decodificava. Cada correção é uma passada à parte, somada com o unionRanges (#413).
+  it.each([
+    ['fence de tis dentro de citação (o "Citar" do Redmine)', '> ~~~\n> &lt;x&gt;\n> ~~~'],
+    ['fence de crases dentro de citação', '> ```\n> &lt;x&gt;\n> ```'],
+    ['fence dentro de item de lista', '- ~~~\n  &lt;x&gt;\n  ~~~'],
+    ['fence dentro de item numerado', '1. ~~~\n   &lt;x&gt;\n   ~~~'],
+    ['fence em lista dentro de citação', '> - ~~~\n>   &lt;x&gt;\n>   ~~~'],
+    ['fence em citação dentro de lista', '- > ~~~\n  > &lt;x&gt;\n  > ~~~'],
+    ['fence em citação dentro de item de marcador largo', '10. > ~~~\n    > &lt;x&gt;\n    > ~~~'],
+    ['recuo de 4 depois do "> " não fecha a fence citada', '> ~~~\n>     ~~~\n> &lt;x&gt;\n> ~~~'],
+    ['> a mais dentro da fence citada é conteúdo', '> ~~~\n>> &lt;x&gt;\n> ~~~'],
+  ])('item 1, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['a citação acaba e leva a fence junto', '> ~~~\n&lt;x&gt;', '> ~~~\n<x>'],
+    ['a linha sem o recuo do item acaba o item e a fence', '- ~~~\n&lt;x&gt;\n  ~~~', '- ~~~\n<x>\n  ~~~'],
+    ['a fence do item fecha com o recuo do item', '10. ~~~\n    &lt;x&gt;\n    ~~~\n&lt;z&gt;', '10. ~~~\n    &lt;x&gt;\n    ~~~\n<z>'],
+    ['a linha em branco acaba a citação do item e leva a fence junto', '* > ~~~\n\n  > &lt;x&gt;', '* > ~~~\n\n  > <x>'],
+  ])('item 1, %s', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['citação dentro de citação', '> > ~~~\n> > &lt;x&gt;\n> > ~~~'],
+    ['>> colados', '>> ~~~\n>> &lt;x&gt;\n>> ~~~'],
+    ['linha em branco dentro da fence do item', '- ~~~\n  x\n\n  &lt;x&gt;\n  ~~~'],
+    ['tab no recuo do item', '- ~~~\n\t&lt;x&gt;\n  ~~~'],
+    ['espaço e tab no recuo do item', '- ~~~\n \t&lt;x&gt;\n  ~~~'],
+  ])('item 1, fence no contêiner, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  // A fence na linha de continuação do item: recuo de 4 colunas ou mais, até 3 além da coluna de conteúdo do item.
+  it.each([
+    ['item aninhado', '- a\n  - b\n    ~~~\n    &lt;x&gt;\n    ~~~'],
+    ['três níveis, o último recuado em 4', '- a\n  - b\n    - c\n      ~~~\n      &lt;x&gt;\n      ~~~'],
+    ['item numerado de marcador largo', '10. a\n    ~~~\n    &lt;x&gt;\n    ~~~'],
+    ['item numerado dentro de item numerado', '1. a\n   1. b\n      ~~~\n      &lt;x&gt;\n      ~~~'],
+    ['item de marcador dentro de item numerado', '1. a\n   - b\n     ~~~\n     &lt;x&gt;\n     ~~~'],
+    ['fence 2 colunas além do conteúdo do item', '- a\n    ~~~\n    &lt;x&gt;'],
+    ['com *', '* a\n    ~~~\n    &lt;x&gt;'],
+    ['fence 3 colunas além do conteúdo', '10. a\n       ~~~\n    &lt;x&gt;\n    ~~~'],
+    ['corpo com o recuo do item', '- a\n    ~~~\n  &lt;x&gt;\n  ~~~'],
+    ['depois de parágrafo do item', '- a\n  b\n    ~~~\n    &lt;x&gt;'],
+    ['depois de linha preguiçosa', '- a\nPar\n    ~~~\n    &lt;x&gt;'],
+    ['recuo de tab', '- a\n\t~~~\n\t&lt;x&gt;\n\t~~~'],
+    ['item dentro de citação', '> - a\n>     ~~~\n>   &lt;x&gt;\n>   ~~~'],
+    ['~~~ recuado demais não fecha', '- a\n    ~~~\n    x\n        ~~~\n    &lt;x&gt;'],
+    ['citação na continuação do item', '10. a\n    > ~~~\n    > &lt;x&gt;'],
+    ['citação na continuação do item aninhado', '- a\n  - b\n    > ~~~\n    > &lt;x&gt;'],
+    ['código indentado na citação da continuação', '10. a\n    >     &lt;x&gt;'],
+    ['código indentado na citação do item aninhado', '- a\n  - b\n    >     &lt;x&gt;'],
+  ])('item 1, fence na continuação do item (%s): fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['sem lista, o recuo continua o parágrafo', 'x\n    ~~~\n    &lt;x&gt;', 'x\n    ~~~\n    <x>'],
+    ['linha sem recuo depois de linha em branco acaba a lista', '- a\n\nPar\n    ~~~\n    &lt;x&gt;', '- a\n\nPar\n    ~~~\n    <x>'],
+    ['recuo de 4 além do conteúdo continua o parágrafo do item', '- a\n        ~~~\n    &lt;x&gt;', '- a\n        ~~~\n    <x>'],
+    ['a linha sem recuo acaba o item e a fence', '- a\n    ~~~\n&lt;x&gt;', '- a\n    ~~~\n<x>'],
+    ['depois do fechamento', '- a\n  - b\n    ~~~\n    x\n    ~~~\n&lt;x&gt;', '- a\n  - b\n    ~~~\n    x\n    ~~~\n<x>'],
+  ])('item 1, fence na continuação do item, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['citação recuada dentro de item de lista', '- >     &lt;x&gt;'],
+    ['citação recuada dentro de item numerado', '1. >     &lt;x&gt;'],
+    ['item que começa com código indentado', '-     &lt;x&gt;'],
+    ['continuação do código indentado do item', '-     a\n      &lt;x&gt;'],
+  ])('item 11, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['um espaço depois de linha em branco', 'texto\n\n x &lt;x&gt;'],
+    ['dois espaços', 'texto\n\n  &lt;x&gt;'],
+    ['três espaços', 'a\n\n   &lt;b&gt;'],
+    ['linha em branco feita de espaços', 'texto\n \n &lt;x&gt;'],
+    ['linha sem recuo logo depois: o hard_break do Redmine a junta ao código', 'texto\n\n x\ny &lt;x&gt;'],
+    ['dois blocos recuados', 'texto\n\n x\n\n &lt;x&gt;'],
+    ['bloco depois de uma lista', '* a\n\n x\n\nb\n\n &lt;x&gt;'],
+    ['linha sem > depois da citação: o block_textile_quotes abre outro bloco', '> x\ny\n\n z &lt;x&gt;'],
+    ['citação vazia antes', '>\nx\n\n   &lt;x&gt;'],
+    ['citação aninhada antes', '>>\nx\n\n z &lt;x&gt;'],
+    ['bloco recuado depois de citação e linha em branco: começa com a quebra que sobra e é comum', '> a\n\n z\n\n w &lt;x&gt;'],
+    ['duas linhas em branco depois da citação', '> a\n\n\n z\n\n w &lt;x&gt;'],
+    ['> que fecha <code>: o rip_offtags roda antes e a linha não é citação', 'x <code>y\n> a</code>\n\n &lt;x&gt;'],
+    ['saída do irb em <pre> e o stack trace depois', 'Saída: <pre>\n>> 1 + 1\n> 2</pre>\n\n  from (irb):1:in &lt;main&gt;'],
+    ['> que fecha <kbd>, e lista depois', 'x <kbd>y\n> a</kbd>\n* b\n\n &lt;x&gt;'],
+    ['> que fecha <notextile>', 'x <notextile>y\n> a</notextile>\n\n &lt;x&gt;'],
+  ])('item 2, recuo do Textile, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['bloco que começa com *: o redcloth3 não faz código', '* item\n\n  &lt;x&gt;', '* item\n\n  <x>'],
+    ['bloco que começa com >', '> cit\n\n &lt;x&gt;', '> cit\n\n <x>'],
+    ['citação em duas linhas e o recuo depois da linha em branco', '>\n> x\n\n z &lt;x&gt;', '>\n> x\n\n z <x>'],
+    ['linha sem recuo depois de linha em branco acaba o código', 'texto\n\n x\n\n\ny &lt;x&gt;', 'texto\n\n x\n\n\ny <x>'],
+    ['1ª linha do bloco depois da citação: o strip! tira o recuo', '> a\n\n z &lt;x&gt;', '> a\n\n z <x>'],
+    ['recuo logo depois da citação: o bloco é o da citação', '> a\n y\n\n z &lt;x&gt;', '> a\n y\n\n z <x>'],
+    ['> dentro de ==…== é citação', 'x ==y\n> a==\n\n &lt;x&gt;', 'x ==y\n> a==\n\n <x>'],
+    ['> dentro de tag aberta é citação', 'x <b title="\n> a">\n\n &lt;x&gt;', 'x <b title="\n> a">\n\n <x>'],
+    ['> depois do <code> fechado é citação', 'x <code>y</code>\n> a\n\n &lt;x&gt;', 'x <code>y</code>\n> a\n\n <x>'],
+  ])('item 2, %s', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['entidade dentro de "<palavra" sem fechar', 'a <b &lt;x&gt; c'],
+    ['entidade em atributo de tag não permitida', '<span title="&lt;x&gt;">x</span>'],
+    ['<! e entidade', '<!x &lt;x&gt;>'],
+    ['fechamento com entidade', 'a </b &lt;x&gt;>'],
+    ['tab depois do nome', 'a <b\tc &lt;y&gt;'],
+    ['<kbdx> e <notextilex> sem fechar', '<kbdx &amp; <notextilex &amp;'],
+  ])('item 3, escape_html_tags do Textile, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['letra fora do ASCII não abre tag (o \\w do Ruby)', 'a <\u00e7 &lt;x&gt;', 'a <\u00e7 <x>'],
+    ['a quebra de linha acaba a tag', 'a <b\n&lt;x&gt;', 'a <b\n<x>'],
+    ['espaço depois do <', 'a < b &lt;x&gt;', 'a < b <x>'],
+    ['entidade depois do > da tag', '<span title="a">&lt;x&gt;</span>', '<span title="a"><x></span>'],
+  ])('item 3, %s', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['<kbd> dentro de <kbd>', '<kbd><kbd>x</kbd> &lt;x&gt; </kbd>'],
+    ['<pre> dentro de <pre>', '<pre><pre>x</pre> &lt;x&gt; </pre>'],
+    ['dois <pre> dentro de <kbd>', '<kbd><pre><pre>x</kbd> &lt;x&gt; </kbd>'],
+  ])('item 4, aninhamento do rip_offtags, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it('item 4, depois do fechamento equilibrado: decodifica', () => {
+    expect(decodeEntitiesOutsideCode('<kbd><kbd>x</kbd></kbd> &lt;x&gt;')).toBe('<kbd><kbd>x</kbd></kbd> <x>');
+  });
+
+  it.each([
+    ['-', '-'],
+    ['*', '*'],
+    ['_', '_'],
+    ['- com espaço', '- '],
+  ])('item 5, 8 MiB de "%s" antes do recuo não estouram a pilha da regex', (_name, unit) => {
+    const raw = `${unit.repeat((1 << 23) / unit.length)}\n    &lt;x&gt;`;
+    const start = performance.now();
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+  }, 30_000);
+
+  it.each([
+    ['<kbd> com SOH no nome', '<k\u0001bd>&lt;x&gt;</kbd>'],
+    ['<pre> com SOH no nome', '<p\u0001re>&lt;x&gt;</pre>'],
+    ['ENQ antes do ==', '\u0005==&lt;x&gt;=='],
+    ['SOH colado no ==', 'a \u0001==&lt;x&gt;== b'],
+    ['DEL no nome', '<k\u007Fbd>&lt;x&gt;</kbd>'],
+    ['linha só de SOH vira linha em branco', 'texto\n\u0001\n &lt;x&gt;'],
+  ])('item 6, o Textile apaga o controle antes, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['NEL no nome (é Cc: o Textile apaga)', '<k\u0085bd>&lt;x&gt;</kbd>', '<k\nbd>&lt;x&gt;</kbd>'],
+    ['NEL no início da linha recuada', 'texto\n\n\u0085 &lt;x&gt;', 'texto\n\n\n &lt;x&gt;'],
+  ])('item 6, %s: fica literal', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['ZWSP no nome (Cf, o Textile não apaga)', '<k\u200Bbd>&lt;x&gt;</kbd>', '<k\u200Bbd><x></kbd>'],
+    ['soft hyphen no nome', '<k\u00ADbd>&lt;x&gt;</kbd>', '<k\u00ADbd><x></kbd>'],
+  ])('item 6, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['CR solto na linha indentada', '\t&lt;a&gt;\r&lt;b&gt;', '\t&lt;a&gt;\n&lt;b&gt;'],
+    ['CR solto depois do código indentado', '    a\r&lt;x&gt;', '    a\n&lt;x&gt;'],
+    ['LS na linha indentada depois de linha em branco', 'texto\n\n    \u2028&lt;x&gt;', 'texto\n\n    \n&lt;x&gt;'],
+    ['LS no código indentado do início do valor', '    a\u2028&lt;x&gt;', '    a\n&lt;x&gt;'],
+  ])('itens 7 e 8, o CommonMark do Redmine não quebra no CR solto nem no LS, %s: fica literal', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it('item 7, CR solto fora de código: decodifica', () => {
+    expect(decodeEntitiesOutsideCode('a\r&lt;x&gt;')).toBe('a\n<x>');
+  });
+
+  it.each([
+    ['a fence interrompe o parágrafo do span', ' @```x\n```\nb &lt;y&gt;'],
+    ['o span não atravessa a linha em branco', 'O atalho é Ctrl+` no VS Code.\n\nUse `&lt;br&gt;` para quebrar.'],
+    ['o par certo é o do 2º parágrafo', 'x `a\n\nb`\nc &lt;y&gt; `d`'],
+    ['heading é um bloco de uma linha', '# x `a\nb` &lt;y&gt; `c`'],
+    ['item de lista', '- a `b\n- c` &lt;y&gt; `d`'],
+    ['a citação interrompe o parágrafo', 'a `b\n> c` &lt;y&gt; `d`'],
+    ['heading dentro de citação', '> # x `a\n> b` &lt;y&gt; `c`'],
+    ['sublinhado setext', 'a\n===\n\nb `c\n===\nd` &lt;y&gt; `e`'],
+  ])('itens 9 e 12, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['o span atravessa a quebra simples do parágrafo', 'a `b\nc` &lt;y&gt; `d`', 'a `b\nc` <y> `d`'],
+    ['o span atravessa três linhas do parágrafo', 'a `b\nc\nd` &lt;y&gt; `e`', 'a `b\nc\nd` <y> `e`'],
+    ['o span atravessa linhas da mesma citação', '> a `b\n> c` &lt;y&gt; `d`', '> a `b\n> c` <y> `d`'],
+  ])('itens 9 e 12, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['<pre>', '<pre>x</pre>\n    &lt;x&gt;'],
+    ['<script>', '<script>x</script>\n    &lt;x&gt;'],
+    ['<style>, com tab', '<style>x</style>\n\t&lt;x&gt;'],
+    ['<textarea>', '<textarea>x</textarea>\n    &lt;x&gt;'],
+    ['<PRE> em maiúsculas', '<PRE>x</PRE>\n    &lt;x&gt;'],
+    ['<pre> em várias linhas', '<pre>\nx\n</pre>\n    &lt;x&gt;'],
+    ['texto depois do </pre>', '<pre>x</pre> fim\n    &lt;x&gt;'],
+    ['<script sozinho na linha', '<script\n</script>\n    &lt;x&gt;'],
+    ['comentário', '<!-- c -->\n    &lt;x&gt;'],
+    ['<!--> já fecha', '<!-->\n    &lt;x&gt;'],
+    ['comentário recuado em várias linhas', '  <!-- a\nb -->\n    &lt;x&gt;'],
+    ['<?…?>', '<?php x\n?>\n    &lt;x&gt;'],
+    ['<!DOCTYPE>', '<!DOCTYPE x>\n    &lt;x&gt;'],
+    ['CDATA', '<![CDATA[x]]>\n    &lt;x&gt;'],
+    ['bloco que interrompe o parágrafo', 'texto\n<pre>x</pre>\n    &lt;x&gt;'],
+    ['bloco em item de lista', '- <pre>x</pre>\n      &lt;x&gt;'],
+    ['comentário em item numerado', '1. <!-- c -->\n       &lt;x&gt;'],
+    ['fechamento pulado dentro do código e bloco reaberto', '- <pre>\n<!-- c -->\n    x </pre>\n<pre>\n</pre>\n    &lt;x&gt;'],
+  ])('bloco HTML do CommonMark que fecha na linha (%s): o recuo seguinte é código e fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['<div> vai até a linha em branco', '<div>x</div>\n    &lt;x&gt;', '<div>x</div>\n    <x>'],
+    ['<pre> no meio da linha não abre bloco', 'texto <pre>x</pre>\n    &lt;x&gt;', 'texto <pre>x</pre>\n    <x>'],
+    ['recuo de 3', '<pre>x</pre>\n   &lt;x&gt;', '<pre>x</pre>\n   <x>'],
+    ['</pre > não fecha o bloco HTML', '<pre>x</pre >\n    &lt;x&gt;', '<pre>x</pre >\n    <x>'],
+    ['a linha sem recuo acaba o código', '<pre>x</pre>\n    &lt;x&gt;\nfim &lt;y&gt;', '<pre>x</pre>\n    &lt;x&gt;\nfim <y>'],
+  ])('bloco HTML do CommonMark, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['<PRE> antes da fence', 'texto <PRE>\n```\n&lt;x&gt;\n</pre>', 'texto <PRE>\n```\n&lt;x&gt;\n</pre>'],
+    ['</pre> na linha da fence', 'texto <PRE>\n``` x</pre>\n&lt;x&gt;', 'texto <PRE>\n``` x</pre>\n&lt;x&gt;'],
+    // O &lt;y&gt; é lado seguro: no codeRanges o <pre esconde a abertura, e o ~~~ que fecha passa por abertura.
+    ['<pre> e a fence de tis que fecha', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n&lt;y&gt;', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n&lt;y&gt;'],
+    ['<CODE> em volta da fence', 'a <CODE>\n~~~\n&lt;x&gt;\n~~~\n</CODE> &lt;y&gt;', 'a <CODE>\n~~~\n&lt;x&gt;\n~~~\n</CODE> <y>'],
+  ])('tag no meio do parágrafo não esconde a fence da linha seguinte (%s): a fence é código no CommonMark', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['comentário sozinho na linha', 'texto\n<!-- c -->\n &lt;x&gt;'],
+    ['comentário em várias linhas', 'texto\n<!-- a\nb -->\n &lt;x&gt;'],
+    ['dois comentários', 'texto\n<!-- c --><!-- d -->\n &lt;x&gt;'],
+    ['comentário vazio', 'texto\n<!---->\n &lt;x&gt;'],
+    ['controle antes, que o flush_left apaga primeiro', 'texto\n\u0001<!-- c -->\n &lt;x&gt;'],
+    ['linha sem recuo depois: o hard_break a junta', 'texto\n<!-- c -->\n x\ny &lt;x&gt;'],
+  ])('Textile apaga o comentário e a linha vazia que sobra abre o recuo (%s): fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['no início do texto', '<!-- c -->\n &lt;x&gt;', '<!-- c -->\n <x>'],
+    ['linha sem recuo depois', 'texto\n<!-- c -->\n&lt;x&gt;', 'texto\n<!-- c -->\n<x>'],
+    ['-- > não fecha o comentário', 'texto\n<!-- c -- >\n &lt;x&gt;', 'texto\n<!-- c -- >\n <x>'],
+    ['linha em branco depois do código', 'texto\n<!-- c -->\n x\n\ny &lt;x&gt;', 'texto\n<!-- c -->\n x\n\ny <x>'],
+  ])('Textile sem o comentário, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['===', 'Título\n===\n    &lt;x&gt;'],
+    ['- sozinho', 'Título\n-\n    &lt;x&gt;'],
+  ])('sublinhado setext %s antes do recuo abre o bloco indentado: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it('-*- não é linha de quebra: o recuo continua o parágrafo e decodifica', () => {
+    expect(decodeEntitiesOutsideCode('-*-\n    &lt;x&gt;')).toBe('-*-\n    <x>');
+  });
+
+  it.each([
+    ['> ~~~ em todas as linhas', '> ~~~\n'.repeat(1 << 17)],
+    ['- ~~~ em todas as linhas', '- ~~~\n'.repeat(1 << 17)],
+    ['fence citada sem fechamento', `> ~~~\n${'> x\n'.repeat(1 << 18)}`],
+    ['> aninhados antes da fence', `${'> '.repeat(1 << 19)}~~~\nx`],
+    ['- e > alternados', `${'- > '.repeat(1 << 18)}    x`],
+    ['recuo do Textile depois de linha em branco', 'a\n\n x\n'.repeat(1 << 17)],
+    ['<palavra sem fechar', '<a '.repeat(1 << 18)],
+    ['<kbd> aninhados', '<kbd>'.repeat(1 << 18)],
+    ['<kbd com o > muito longe', `<kbd>${'<kbd '.repeat(1 << 18)}>`],
+    ['crases sem par em parágrafos', 'a `b\n\n'.repeat(1 << 17)],
+    ['crases de tamanhos diferentes num parágrafo', Array.from({ length: 1400 }, (_, i) => '`'.repeat(i + 1)).join(' x ')],
+    ['linhas de lista com crase', '- `a\n'.repeat(1 << 17)],
+    ['controles', '<k\u0001bd>'.repeat(1 << 17)],
+    ['CR solto', 'a\r'.repeat(1 << 19)],
+    ['<!-- sem fechamento', '<!--'.repeat(1 << 18)],
+    ['linhas que abrem comentário sem fechar', '<!--\n'.repeat(1 << 18)],
+    ['linhas que abrem <pre sem fechar', '<pre\n'.repeat(1 << 18)],
+    ['comentários fechados e recuo', '<!---->\n x\n'.repeat(1 << 16)],
+    ['fence dentro de muitos itens e linhas em branco', `${'- '.repeat(1 << 18)}~~~${'\n'.repeat(1 << 19)}`],
+    ['fence dentro de muitos itens numerados e linhas em branco', `${'1. '.repeat(1 << 17)}\`\`\`${'\n'.repeat(1 << 19)}`],
+    ['fence dentro de muitos itens com tab', `${'-\t'.repeat(1 << 18)}~~~${'\n'.repeat(1 << 19)}`],
+    ['fence dentro de muitos itens e linhas só de espaço', `${'- '.repeat(1 << 18)}~~~${' \n'.repeat(1 << 18)}`],
+    ['fence dentro de muitos itens e uma linha de espaços', `${'- '.repeat(1 << 17)}~~~\n${' '.repeat(1 << 19)}x`],
+    ['continuações recuadas de item', `- a\n${'    > x\n'.repeat(1 << 17)}`],
+  ])('é linear: 1 MiB de %s', (_name, raw) => {
+    const start = performance.now();
+    decodeEntitiesOutsideCode(raw);
+    expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
+  }, 30_000);
+
+  it.each([
+    ['nome de tag', `<a${'b'.repeat(1 << 24)} &lt;y&gt;`],
+    ['atributos de tag', `<a ${'b'.repeat(1 << 24)} &lt;y&gt;`],
+    ['marcadores de citação', `${'>'.repeat(1 << 24)} ~~~`],
+    ['linha de traços com espaço', `${'- '.repeat(1 << 23)}\n    x`],
+    ['controles', '\u0001'.repeat(1 << 24)],
+    ['comentário', `texto\n<!--${'x'.repeat(1 << 24)}-->\n    &lt;y&gt;`],
+    ['comentário em várias linhas', `texto\n<!--\n${'x\n'.repeat(1 << 23)}-->\n    &lt;y&gt;`],
+    ['fence dentro de muitos itens e linhas em branco', `${'- '.repeat(1 << 22)}~~~${'\n'.repeat(1 << 23)}`],
+  ])('16 MiB de %s não estouram a pilha', (_name, raw) => {
+    expect(() => decodeEntitiesOutsideCode(raw)).not.toThrow();
+  }, 30_000);
 });
 
 describe('decodificação é opt-in: a fence não decodifica (#273)', () => {

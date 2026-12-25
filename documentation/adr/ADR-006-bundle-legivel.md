@@ -217,12 +217,14 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
      recuo logo depois da citação (#413);
    - nos contêineres do CommonMark (#419), a fence e o recuo de 4 colunas depois de `>` e de
      marcador de lista, aninhados em qualquer ordem, e também na linha de continuação do item
-     (`- a` e, na linha seguinte, `    ~~~`), recuada até 3 colunas além do conteúdo do item;
+     (`- a` e, na linha seguinte, `    ~~~`), com recuo de 4 colunas ou mais e até 3 além do
+     conteúdo do item;
    - o recuo do Textile (#419): 1 ou mais espaços depois de linha em branco, num bloco que não
      começa com `#`, `*` ou `>`, até a linha sem recuo depois de linha em branco, porque o
      `hard_break` do Redmine junta as linhas seguintes ao `<pre><code>`. A citação fecha o bloco,
      porque o `block_textile_quotes` roda antes do `blocks`: o bloco seguinte é comum se começa
-     sem `>` ou, depois de linha em branco, recuado;
+     sem `>` ou, depois de linha em branco, recuado. A linha cujo `>` está dentro de OFFTAG não é
+     citação, porque o `rip_offtags` roda antes e a esconde (`x <code>y` e `> a</code>`);
    - tudo de `<palavra` até o `>`, que o `escape_html_tags` do Textile escapa até na tag
      permitida (palavra ASCII: `<ç` decodifica) (#419);
    - o recuo logo depois do fim de bloco HTML do CommonMark que acaba numa linha (`<pre>`,
@@ -255,14 +257,21 @@ Restrições: a ferramenta lê instâncias 4.x, 5.x e 6.x, com usuários que nã
    citação, onde o Redmine o continua; a fence dentro de bloco HTML; o texto depois do `~~~` que
    fecha uma fence escondida por um `<pre` no meio do parágrafo, que o scanner toma por abertura;
    o recuo depois de bloco HTML em item de lista, contado a partir de 4 colunas, sem somar a
-   largura do item; e, na fence da linha de continuação, a largura mínima do item (o recuo menos
-   3), que deixa a fence seguir em linhas que o CommonMark já tirou do item.
+   largura do item; na fence da linha de continuação, a largura mínima do item (o recuo menos
+   3), que deixa a fence seguir em linhas que o CommonMark já tirou do item; a linha sem `>` que
+   o CommonMark lê como continuação preguiçosa da citação (`> - a` e `    ~~~`); a lista dentro
+   de citação, que não acaba na linha só com `>`; e o recuo depois da citação escondida por uma
+   OFFTAG que abre no início da linha (`<pre>y` e `> a</pre>`), cujo bloco o Redmine pula como
+   HTML.
 
    Resíduos conhecidos, em que o Redmine mostra a entidade literal e o bundle a decodifica: URL
-   autolinkada (#426), span de crases que atravessa tabela, bloco HTML ou tag inline (#427),
-   recuo depois de bloco de uma linha, de item vazio ou de item largo (#428), OFFTAG antes do
-   recuo do Textile e `notextile` sem fechamento (#429), espaço Unicode depois do recuo e `\&`
-   (#430). Todos são anteriores à #419 e foram achados na revisão dela com o oráculo.
+   autolinkada (#426); span de crases que atravessa tabela, bloco HTML ou tag inline (#427);
+   recuo depois de bloco de uma linha, de item vazio ou de item largo e, na continuação do item,
+   a fence fechada com recuo menor que o do item, a fence de recuo 2 ou 3 fechada sem recuo, o
+   item aberto dentro de trecho já marcado e o tab seguido de espaços depois do marcador (#428);
+   OFFTAG antes do recuo do Textile e `notextile` sem fechamento (#429); espaço Unicode depois do
+   recuo e `\&` (#430). Todos são anteriores à #419 e foram achados na revisão dela com o
+   oráculo.
 
    Fence ou tag sem fechamento vai até o fim do valor, a varredura é linear e nenhuma regex
    empilha retrocesso por caractere: 16 MiB não estouram a pilha (#419). Custo das leituras: em

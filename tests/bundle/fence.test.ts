@@ -1204,6 +1204,15 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
   });
 
   it.each([
+    ['<PRE> antes da fence', 'texto <PRE>\n```\n&lt;x&gt;\n</pre>', 'texto <PRE>\n```\n&lt;x&gt;\n</pre>'],
+    ['</pre> na linha da fence', 'texto <PRE>\n``` x</pre>\n&lt;x&gt;', 'texto <PRE>\n``` x</pre>\n&lt;x&gt;'],
+    ['<pre> e a fence de tis que fecha', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n&lt;y&gt;', 'a <pre>\n~~~ </pre>\n&lt;x&gt;\n~~~\n<y>'],
+    ['<CODE> em volta da fence', 'a <CODE>\n~~~\n&lt;x&gt;\n~~~\n</CODE> &lt;y&gt;', 'a <CODE>\n~~~\n&lt;x&gt;\n~~~\n</CODE> <y>'],
+  ])('tag no meio do parágrafo não esconde a fence da linha seguinte (%s): a fence é código no CommonMark', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
     ['comentário sozinho na linha', 'texto\n<!-- c -->\n &lt;x&gt;'],
     ['comentário em várias linhas', 'texto\n<!-- a\nb -->\n &lt;x&gt;'],
     ['dois comentários', 'texto\n<!-- c --><!-- d -->\n &lt;x&gt;'],

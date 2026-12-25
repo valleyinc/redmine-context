@@ -1041,6 +1041,50 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
   });
 
   it.each([
+    ['citação dentro de citação', '> > ~~~\n> > &lt;x&gt;\n> > ~~~'],
+    ['>> colados', '>> ~~~\n>> &lt;x&gt;\n>> ~~~'],
+    ['linha em branco dentro da fence do item', '- ~~~\n  x\n\n  &lt;x&gt;\n  ~~~'],
+    ['tab no recuo do item', '- ~~~\n\t&lt;x&gt;\n  ~~~'],
+    ['espaço e tab no recuo do item', '- ~~~\n \t&lt;x&gt;\n  ~~~'],
+  ])('item 1, fence no contêiner, %s: fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  // A fence na linha de continuação do item: recuo de 4 colunas ou mais, até 3 além da coluna de conteúdo do item.
+  it.each([
+    ['item aninhado', '- a\n  - b\n    ~~~\n    &lt;x&gt;\n    ~~~'],
+    ['três níveis, o último recuado em 4', '- a\n  - b\n    - c\n      ~~~\n      &lt;x&gt;\n      ~~~'],
+    ['item numerado de marcador largo', '10. a\n    ~~~\n    &lt;x&gt;\n    ~~~'],
+    ['item numerado dentro de item numerado', '1. a\n   1. b\n      ~~~\n      &lt;x&gt;\n      ~~~'],
+    ['item de marcador dentro de item numerado', '1. a\n   - b\n     ~~~\n     &lt;x&gt;\n     ~~~'],
+    ['fence 2 colunas além do conteúdo do item', '- a\n    ~~~\n    &lt;x&gt;'],
+    ['com *', '* a\n    ~~~\n    &lt;x&gt;'],
+    ['fence 3 colunas além do conteúdo', '10. a\n       ~~~\n    &lt;x&gt;\n    ~~~'],
+    ['corpo com o recuo do item', '- a\n    ~~~\n  &lt;x&gt;\n  ~~~'],
+    ['depois de parágrafo do item', '- a\n  b\n    ~~~\n    &lt;x&gt;'],
+    ['depois de linha preguiçosa', '- a\nPar\n    ~~~\n    &lt;x&gt;'],
+    ['recuo de tab', '- a\n\t~~~\n\t&lt;x&gt;\n\t~~~'],
+    ['item dentro de citação', '> - a\n>     ~~~\n>   &lt;x&gt;\n>   ~~~'],
+    ['~~~ recuado demais não fecha', '- a\n    ~~~\n    x\n        ~~~\n    &lt;x&gt;'],
+    ['citação na continuação do item', '10. a\n    > ~~~\n    > &lt;x&gt;'],
+    ['citação na continuação do item aninhado', '- a\n  - b\n    > ~~~\n    > &lt;x&gt;'],
+    ['código indentado na citação da continuação', '10. a\n    >     &lt;x&gt;'],
+    ['código indentado na citação do item aninhado', '- a\n  - b\n    >     &lt;x&gt;'],
+  ])('item 1, fence na continuação do item (%s): fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['sem lista, o recuo continua o parágrafo', 'x\n    ~~~\n    &lt;x&gt;', 'x\n    ~~~\n    <x>'],
+    ['linha sem recuo depois de linha em branco acaba a lista', '- a\n\nPar\n    ~~~\n    &lt;x&gt;', '- a\n\nPar\n    ~~~\n    <x>'],
+    ['recuo de 4 além do conteúdo continua o parágrafo do item', '- a\n        ~~~\n    &lt;x&gt;', '- a\n        ~~~\n    <x>'],
+    ['a linha sem recuo acaba o item e a fence', '- a\n    ~~~\n&lt;x&gt;', '- a\n    ~~~\n<x>'],
+    ['depois do fechamento', '- a\n  - b\n    ~~~\n    x\n    ~~~\n&lt;x&gt;', '- a\n  - b\n    ~~~\n    x\n    ~~~\n<x>'],
+  ])('item 1, fence na continuação do item, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
     ['citação recuada dentro de item de lista', '- >     &lt;x&gt;'],
     ['citação recuada dentro de item numerado', '1. >     &lt;x&gt;'],
     ['item que começa com código indentado', '-     &lt;x&gt;'],
@@ -1060,6 +1104,8 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['linha sem > depois da citação: o block_textile_quotes abre outro bloco', '> x\ny\n\n z &lt;x&gt;'],
     ['citação vazia antes', '>\nx\n\n   &lt;x&gt;'],
     ['citação aninhada antes', '>>\nx\n\n z &lt;x&gt;'],
+    ['bloco recuado depois de citação e linha em branco: começa com a quebra que sobra e é comum', '> a\n\n z\n\n w &lt;x&gt;'],
+    ['duas linhas em branco depois da citação', '> a\n\n\n z\n\n w &lt;x&gt;'],
   ])('item 2, recuo do Textile, %s: fica literal', (_name, raw) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
   });
@@ -1069,6 +1115,8 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['bloco que começa com >', '> cit\n\n &lt;x&gt;', '> cit\n\n <x>'],
     ['citação em duas linhas e o recuo depois da linha em branco', '>\n> x\n\n z &lt;x&gt;', '>\n> x\n\n z <x>'],
     ['linha sem recuo depois de linha em branco acaba o código', 'texto\n\n x\n\n\ny &lt;x&gt;', 'texto\n\n x\n\n\ny <x>'],
+    ['1ª linha do bloco depois da citação: o strip! tira o recuo', '> a\n\n z &lt;x&gt;', '> a\n\n z <x>'],
+    ['recuo logo depois da citação: o bloco é o da citação', '> a\n y\n\n z &lt;x&gt;', '> a\n y\n\n z <x>'],
   ])('item 2, %s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
   });
@@ -1115,7 +1163,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     const start = performance.now();
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
-  });
+  }, 30_000);
 
   it.each([
     ['<kbd> com SOH no nome', '<k\u0001bd>&lt;x&gt;</kbd>'],
@@ -1193,6 +1241,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['bloco que interrompe o parágrafo', 'texto\n<pre>x</pre>\n    &lt;x&gt;'],
     ['bloco em item de lista', '- <pre>x</pre>\n      &lt;x&gt;'],
     ['comentário em item numerado', '1. <!-- c -->\n       &lt;x&gt;'],
+    ['fechamento pulado dentro do código e bloco reaberto', '- <pre>\n<!-- c -->\n    x </pre>\n<pre>\n</pre>\n    &lt;x&gt;'],
   ])('bloco HTML do CommonMark que fecha na linha (%s): o recuo seguinte é código e fica literal', (_name, raw) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
   });
@@ -1267,11 +1316,17 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['linhas que abrem comentário sem fechar', '<!--\n'.repeat(1 << 18)],
     ['linhas que abrem <pre sem fechar', '<pre\n'.repeat(1 << 18)],
     ['comentários fechados e recuo', '<!---->\n x\n'.repeat(1 << 16)],
+    ['fence dentro de muitos itens e linhas em branco', `${'- '.repeat(1 << 18)}~~~${'\n'.repeat(1 << 19)}`],
+    ['fence dentro de muitos itens numerados e linhas em branco', `${'1. '.repeat(1 << 17)}\`\`\`${'\n'.repeat(1 << 19)}`],
+    ['fence dentro de muitos itens com tab', `${'-\t'.repeat(1 << 18)}~~~${'\n'.repeat(1 << 19)}`],
+    ['fence dentro de muitos itens e linhas só de espaço', `${'- '.repeat(1 << 18)}~~~${' \n'.repeat(1 << 18)}`],
+    ['fence dentro de muitos itens e uma linha de espaços', `${'- '.repeat(1 << 17)}~~~\n${' '.repeat(1 << 19)}x`],
+    ['continuações recuadas de item', `- a\n${'    > x\n'.repeat(1 << 17)}`],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
     const start = performance.now();
     decodeEntitiesOutsideCode(raw);
     expect(performance.now() - start).toBeLessThan(10_000); // folgado: o runner de macOS é lento
-  });
+  }, 30_000);
 
   it.each([
     ['nome de tag', `<a${'b'.repeat(1 << 24)} &lt;y&gt;`],
@@ -1280,9 +1335,11 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['linha de traços com espaço', `${'- '.repeat(1 << 23)}\n    x`],
     ['controles', '\u0001'.repeat(1 << 24)],
     ['comentário', `texto\n<!--${'x'.repeat(1 << 24)}-->\n    &lt;y&gt;`],
+    ['comentário em várias linhas', `texto\n<!--\n${'x\n'.repeat(1 << 23)}-->\n    &lt;y&gt;`],
+    ['fence dentro de muitos itens e linhas em branco', `${'- '.repeat(1 << 22)}~~~${'\n'.repeat(1 << 23)}`],
   ])('16 MiB de %s não estouram a pilha', (_name, raw) => {
     expect(() => decodeEntitiesOutsideCode(raw)).not.toThrow();
-  });
+  }, 30_000);
 });
 
 describe('decodificação é opt-in: a fence não decodifica (#273)', () => {

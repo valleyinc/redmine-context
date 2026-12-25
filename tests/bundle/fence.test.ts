@@ -694,7 +694,7 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
     ['@ seguido de espaço', '@ &amp; @', '@ & @'],
     ['@ fechando antes de letra', '@x@y &amp;', '@x@y &'],
     ['@…@ não atravessa linha', '@a &amp;\nb@ &amp;', '@a &\nb@ &'],
-    ['<prefixo não é <pre', '<prefixo &amp; <codex &amp;', '<prefixo & <codex &'],
+    ['<prefixo não é <pre', '<prefixo> &amp; <codex> &amp;', '<prefixo> & <codex> &'], // sem o >, o escape_html_tags deixa a entidade literal (#419)
     ['entidade de crase ou de < não abre código', '&#96;&lt;&#96; &lt;pre&gt;&amp;', '`<` <pre>&'],
   ])('%s não é código: decodifica', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
@@ -753,15 +753,18 @@ describe('decodeEntitiesOutsideCode: entidade dentro de código fica literal (#3
 });
 
 describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404)', () => {
+  // A linha sem recuo logo depois do recuo também fica literal: o hard_break do Redmine a junta ao <pre><code> do
+  // Textile (#419, conferido no Redmine 6.1.3). Depois de linha em branco ela volta a decodificar.
   it.each([
-    ['bloco indentado depois de linha em branco', 'texto &amp;\n\n    &lt;script&gt;\nfim &amp;', 'texto &\n\n    &lt;script&gt;\nfim &'],
+    ['bloco indentado depois de linha em branco', 'texto &amp;\n\n    &lt;script&gt;\nfim &amp;', 'texto &\n\n    &lt;script&gt;\nfim &amp;'],
     ['bloco indentado no início do valor', '    &lt;x&gt;\n&amp;', '    &lt;x&gt;\n&'],
-    ['tab', 'a\n\n\t&lt;x&gt;\nb &amp;', 'a\n\n\t&lt;x&gt;\nb &'],
-    ['espaços e tab somando 4 colunas', 'a\n\n  \t&lt;x&gt;\nb &amp;', 'a\n\n  \t&lt;x&gt;\nb &'],
-    ['linha em branco feita de espaço e tab', 'a\n \t \n    &lt;x&gt;\nb &amp;', 'a\n \t \n    &lt;x&gt;\nb &'],
-    ['atravessa linhas em branco e recuos maiores', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &amp;', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &'],
+    ['tab', 'a\n\n\t&lt;x&gt;\nb &amp;', 'a\n\n\t&lt;x&gt;\nb &amp;'],
+    ['espaços e tab somando 4 colunas', 'a\n\n  \t&lt;x&gt;\nb &amp;', 'a\n\n  \t&lt;x&gt;\nb &amp;'],
+    ['linha em branco feita de espaço e tab', 'a\n \t \n    &lt;x&gt;\nb &amp;', 'a\n \t \n    &lt;x&gt;\nb &amp;'],
+    ['atravessa linhas em branco e recuos maiores', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &amp;', 'a\n\n    &lt;1&gt;\n\n      &lt;2&gt;\n    &lt;3&gt;\nfim &amp;'],
+    ['linha em branco antes da linha sem recuo: decodifica', 'a\n\n    &lt;x&gt;\n\nfim &amp;', 'a\n\n    &lt;x&gt;\n\nfim &'],
     ['continuação de item de lista: fica literal (lado seguro)', '- item &amp;\n\n    continuação &amp;', '- item &\n\n    continuação &amp;'],
-    ['crase e @ dentro do bloco não abrem nada', 'a\n\n    `&lt;` @x\n&amp;', 'a\n\n    `&lt;` @x\n&'],
+    ['crase e @ dentro do bloco não abrem nada', 'a\n\n    `&lt;` @x\n&amp;', 'a\n\n    `&lt;` @x\n&amp;'],
     ['linha vazia no início do valor', '\n    &lt;x&gt;\n&amp;', '\n    &lt;x&gt;\n&'],
     ['recuo depois de heading', '# Log\n    &lt;x&gt;\n&amp;', '# Log\n    &lt;x&gt;\n&'],
     ['recuo depois de fence fechada', '```\na\n```\n    &lt;x&gt;\n&amp;', '```\na\n```\n    &lt;x&gt;\n&'],
@@ -791,9 +794,10 @@ describe('decodeEntitiesOutsideCode: bloco indentado e as quebras do bloco (#404
     ['NEL no meio do @…@', '@code\u0085&lt;script&gt;@ &amp;', '@code\n&lt;script&gt;@ &'],
     ['LS no meio do @…@: o redcloth3 não quebra nela', '@code\u2028&lt;x&gt;@ &amp;', '@code\n&lt;x&gt;@ &'],
     ['PS no meio do @…@', '@code\u2029&lt;x&gt;@ &amp;', '@code\n&lt;x&gt;@ &'],
-    ['NEL no bloco indentado: a linha do Redmine vai até o \\n', 'a\n\n    x\u0085&lt;y&gt;\n&amp;', 'a\n\n    x\n&lt;y&gt;\n&'],
-    ['<pre> dentro do bloco indentado vale até o </pre> (Textile)', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&'],
-    ['<code> dentro do bloco indentado', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;', 'a\n\n    x <code>\n&lt;b&gt;</code> &'],
+    ['NEL no bloco indentado: a linha do Redmine vai até o \\n', 'a\n\n    x\u0085&lt;y&gt;\n&amp;', 'a\n\n    x\n&lt;y&gt;\n&amp;'],
+    // O & do fim é lado seguro: o Redmine o decodifica porque o bloco interno começa com tag e o blocks o pula.
+    ['<pre> dentro do bloco indentado vale até o </pre> (Textile)', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;', 'a\n\n    <pre>\n&lt;script&gt;\n</pre>\n&amp;'],
+    ['<code> dentro do bloco indentado', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;', 'a\n\n    x <code>\n&lt;b&gt;</code> &amp;'],
     ['<pre> recuado no início do valor, com tab', '   \t<pre>\n&lt;x&gt;\n</pre>', '   \t<pre>\n&lt;x&gt;\n</pre>'],
   ])('%s: código em qualquer leitura fica literal', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);

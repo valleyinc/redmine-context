@@ -1057,6 +1057,9 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['linha sem recuo logo depois: o hard_break do Redmine a junta ao código', 'texto\n\n x\ny &lt;x&gt;'],
     ['dois blocos recuados', 'texto\n\n x\n\n &lt;x&gt;'],
     ['bloco depois de uma lista', '* a\n\n x\n\nb\n\n &lt;x&gt;'],
+    ['linha sem > depois da citação: o block_textile_quotes abre outro bloco', '> x\ny\n\n z &lt;x&gt;'],
+    ['citação vazia antes', '>\nx\n\n   &lt;x&gt;'],
+    ['citação aninhada antes', '>>\nx\n\n z &lt;x&gt;'],
   ])('item 2, recuo do Textile, %s: fica literal', (_name, raw) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
   });
@@ -1064,6 +1067,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
   it.each([
     ['bloco que começa com *: o redcloth3 não faz código', '* item\n\n  &lt;x&gt;', '* item\n\n  <x>'],
     ['bloco que começa com >', '> cit\n\n &lt;x&gt;', '> cit\n\n <x>'],
+    ['citação em duas linhas e o recuo depois da linha em branco', '>\n> x\n\n z &lt;x&gt;', '>\n> x\n\n z <x>'],
     ['linha sem recuo depois de linha em branco acaba o código', 'texto\n\n x\n\n\ny &lt;x&gt;', 'texto\n\n x\n\n\ny <x>'],
   ])('item 2, %s', (_name, raw, expected) => {
     expect(decodeEntitiesOutsideCode(raw)).toBe(expected);

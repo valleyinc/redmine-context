@@ -1172,6 +1172,58 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
   });
 
   it.each([
+    ['<pre>', '<pre>x</pre>\n    &lt;x&gt;'],
+    ['<script>', '<script>x</script>\n    &lt;x&gt;'],
+    ['<style>, com tab', '<style>x</style>\n\t&lt;x&gt;'],
+    ['<textarea>', '<textarea>x</textarea>\n    &lt;x&gt;'],
+    ['<PRE> em maiúsculas', '<PRE>x</PRE>\n    &lt;x&gt;'],
+    ['<pre> em várias linhas', '<pre>\nx\n</pre>\n    &lt;x&gt;'],
+    ['texto depois do </pre>', '<pre>x</pre> fim\n    &lt;x&gt;'],
+    ['<script sozinho na linha', '<script\n</script>\n    &lt;x&gt;'],
+    ['comentário', '<!-- c -->\n    &lt;x&gt;'],
+    ['<!--> já fecha', '<!-->\n    &lt;x&gt;'],
+    ['comentário recuado em várias linhas', '  <!-- a\nb -->\n    &lt;x&gt;'],
+    ['<?…?>', '<?php x\n?>\n    &lt;x&gt;'],
+    ['<!DOCTYPE>', '<!DOCTYPE x>\n    &lt;x&gt;'],
+    ['CDATA', '<![CDATA[x]]>\n    &lt;x&gt;'],
+    ['bloco que interrompe o parágrafo', 'texto\n<pre>x</pre>\n    &lt;x&gt;'],
+    ['bloco em item de lista', '- <pre>x</pre>\n      &lt;x&gt;'],
+    ['comentário em item numerado', '1. <!-- c -->\n       &lt;x&gt;'],
+  ])('bloco HTML do CommonMark que fecha na linha (%s): o recuo seguinte é código e fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['<div> vai até a linha em branco', '<div>x</div>\n    &lt;x&gt;', '<div>x</div>\n    <x>'],
+    ['<pre> no meio da linha não abre bloco', 'texto <pre>x</pre>\n    &lt;x&gt;', 'texto <pre>x</pre>\n    <x>'],
+    ['recuo de 3', '<pre>x</pre>\n   &lt;x&gt;', '<pre>x</pre>\n   <x>'],
+    ['</pre > não fecha o bloco HTML', '<pre>x</pre >\n    &lt;x&gt;', '<pre>x</pre >\n    <x>'],
+    ['a linha sem recuo acaba o código', '<pre>x</pre>\n    &lt;x&gt;\nfim &lt;y&gt;', '<pre>x</pre>\n    &lt;x&gt;\nfim <y>'],
+  ])('bloco HTML do CommonMark, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
+    ['comentário sozinho na linha', 'texto\n<!-- c -->\n &lt;x&gt;'],
+    ['comentário em várias linhas', 'texto\n<!-- a\nb -->\n &lt;x&gt;'],
+    ['dois comentários', 'texto\n<!-- c --><!-- d -->\n &lt;x&gt;'],
+    ['comentário vazio', 'texto\n<!---->\n &lt;x&gt;'],
+    ['controle antes, que o flush_left apaga primeiro', 'texto\n\u0001<!-- c -->\n &lt;x&gt;'],
+    ['linha sem recuo depois: o hard_break a junta', 'texto\n<!-- c -->\n x\ny &lt;x&gt;'],
+  ])('Textile apaga o comentário e a linha vazia que sobra abre o recuo (%s): fica literal', (_name, raw) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(raw);
+  });
+
+  it.each([
+    ['no início do texto', '<!-- c -->\n &lt;x&gt;', '<!-- c -->\n <x>'],
+    ['linha sem recuo depois', 'texto\n<!-- c -->\n&lt;x&gt;', 'texto\n<!-- c -->\n<x>'],
+    ['-- > não fecha o comentário', 'texto\n<!-- c -- >\n &lt;x&gt;', 'texto\n<!-- c -- >\n <x>'],
+    ['linha em branco depois do código', 'texto\n<!-- c -->\n x\n\ny &lt;x&gt;', 'texto\n<!-- c -->\n x\n\ny <x>'],
+  ])('Textile sem o comentário, %s: decodifica', (_name, raw, expected) => {
+    expect(decodeEntitiesOutsideCode(raw)).toBe(expected);
+  });
+
+  it.each([
     ['===', 'Título\n===\n    &lt;x&gt;'],
     ['- sozinho', 'Título\n-\n    &lt;x&gt;'],
   ])('sublinhado setext %s antes do recuo abre o bloco indentado: fica literal', (_name, raw) => {
@@ -1197,6 +1249,10 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['linhas de lista com crase', '- `a\n'.repeat(1 << 17)],
     ['controles', '<k\u0001bd>'.repeat(1 << 17)],
     ['CR solto', 'a\r'.repeat(1 << 19)],
+    ['<!-- sem fechamento', '<!--'.repeat(1 << 18)],
+    ['linhas que abrem comentário sem fechar', '<!--\n'.repeat(1 << 18)],
+    ['linhas que abrem <pre sem fechar', '<pre\n'.repeat(1 << 18)],
+    ['comentários fechados e recuo', '<!---->\n x\n'.repeat(1 << 16)],
   ])('é linear: 1 MiB de %s', (_name, raw) => {
     const start = performance.now();
     decodeEntitiesOutsideCode(raw);
@@ -1209,6 +1265,7 @@ describe('decodeEntitiesOutsideCode: resíduos da #413, conferidos no Redmine 6.
     ['marcadores de citação', `${'>'.repeat(1 << 24)} ~~~`],
     ['linha de traços com espaço', `${'- '.repeat(1 << 23)}\n    x`],
     ['controles', '\u0001'.repeat(1 << 24)],
+    ['comentário', `<!--${'x\n'.repeat(1 << 23)}-->\n    &lt;y&gt;`],
   ])('16 MiB de %s não estouram a pilha', (_name, raw) => {
     expect(() => decodeEntitiesOutsideCode(raw)).not.toThrow();
   });
